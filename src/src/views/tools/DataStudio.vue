@@ -24,7 +24,7 @@
 
       <textarea v-model="input" rows="8" spellcheck="false"
         class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"
-        :placeholder="tab === 'json2csv' ? '[{&quot;name&quot;:&quot;张三&quot;,&quot;age&quot;:28},{&quot;name&quot;:&quot;李四&quot;,&quot;age&quot;:31}]' : 'name,age&#10;张三,28&#10;李四,31'"></textarea>
+        :placeholder="placeholderText"></textarea>
 
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
 
@@ -69,6 +69,9 @@ const tabs = [
 const tab = ref('json2csv');
 const input = ref('');
 const copied = ref(false);
+const placeholderText = computed(() => tab.value === 'json2csv'
+  ? '[{"name":"张三","age":28},{"name":"李四","age":31}]'
+  : 'name,age\n张三,28\n李四,31');
 
 async function onFile(e) {
   const f = e.target.files[0];
