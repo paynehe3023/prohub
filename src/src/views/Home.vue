@@ -1,14 +1,14 @@
 <template>
   <div class="theme-page">
-  <section class="relative pt-12 pb-12 md:pt-14 md:pb-14">
+  <section class="relative pt-6 pb-7 md:pt-14 md:pb-14">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-[1]">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 text-glass-sm mb-6 tracking-[-0.01em]">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium hero-text-soft mb-4 md:mb-6 tracking-[-0.01em]">
         <IconSparkles class="w-3.5 h-3.5 text-ios-blue" /> 免费 · 开源 · 安全
       </div>
-      <h1 class="text-4xl md:text-6xl lg:text-7xl font-extrabold text-slate-950 dark:text-white leading-[1.05] tracking-[-0.03em] text-glass">
+      <h1 class="text-[2rem] md:text-6xl lg:text-7xl font-extrabold hero-text leading-[1.05] tracking-[-0.03em]">
         你的<span class="text-ios-blue">全能工具箱</span>
       </h1>
-      <p class="mt-5 text-base md:text-lg font-medium text-slate-700 dark:text-zinc-200 leading-relaxed tracking-[-0.01em] max-w-xl mx-auto text-glass-sm">
+      <p class="mt-3 md:mt-5 text-[0.9375rem] md:text-lg font-medium hero-text-soft leading-relaxed tracking-[-0.01em] max-w-xl mx-auto">
         社交媒体无水印解析 · 文本处理 · 图片工具 · 实用计算<br/>
         一站解决，无需安装，即开即用
       </p>
@@ -21,7 +21,7 @@
         >
           关于
         </button>
-        <a href="https://github.com/paynehe3023/prohub" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200 dark:hover:bg-slate-700">
+        <a href="https://github.com/paynehe3023/prohub" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40">
           <IconBrandGithub class="w-4 h-4" /> GitHub
         </a>
       </div>
@@ -30,14 +30,14 @@
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
     <div v-if="recentTools.length && activeCategory === 'all'" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-      <span class="shrink-0 text-[0.8125rem] text-slate-500 dark:text-zinc-400 text-glass-sm">最近使用</span>
+      <span class="shrink-0 text-[0.8125rem] font-medium hero-text-soft">最近使用</span>
       <router-link v-for="tool in recentTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
         class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 active:scale-[0.96] transition text-glass-sm">
         {{ tool.title }}
       </router-link>
     </div>
-    <div class="flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-      <button v-for="cat in categories" :key="cat.id" @click="activeCategory = cat.id"
+    <div ref="catRow" class="scroll-fade-x flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+      <button v-for="cat in categories" :key="cat.id" @click="selectCategory(cat.id, $event)"
         class="shrink-0 whitespace-nowrap min-h-[44px] px-5 py-2 rounded-full text-[0.875rem] font-semibold tracking-[-0.01em] motion-interactive active:scale-[0.96] text-glass-sm"
         :class="activeCategory === cat.id
           ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20'
@@ -45,7 +45,7 @@
         {{ cat.label }}
       </button>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
       <ToolCard v-for="tool in filteredTools" :key="tool.id" :tool="tool" @click="rememberTool(tool.id)" />
     </div>
     <div v-if="filteredTools.length === 0" class="text-center py-20">
@@ -54,7 +54,7 @@
     </div>
   </section>
 
-  <section class="liquid-glass-strong mt-8 mb-2 mx-4 sm:mx-6 lg:mx-8">
+  <section class="liquid-glass-strong mt-2 mb-4 mx-4 sm:mx-6 lg:mx-8">
     <div class="px-6 py-8">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="flex items-start gap-3.5">
@@ -98,6 +98,11 @@ import { tools, categories, getToolsByCategory } from '../config/tools';
 import ToolCard from '../components/ToolCard.vue';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const activeCategory = ref('all');
+const catRow = ref(null);
+function selectCategory(id, event) {
+  activeCategory.value = id;
+  event?.currentTarget?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+}
 const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
 const RECENT_KEY = 'prohub-recent-tools';
 const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());

@@ -20,7 +20,11 @@
       <div v-if="open" class="liquid-glass p-3 flex flex-col gap-3 w-64 max-h-[min(72vh,560px)] overflow-y-auto" @click.stop>
         <div class="flex items-center justify-between gap-3">
           <p class="text-xs font-semibold text-slate-900 dark:text-white text-glass">背景设置</p>
-          <span class="text-[0.625rem] text-slate-500 dark:text-zinc-400 text-glass-sm">自动保存</span>
+          <span class="flex items-center gap-2">
+            <span class="text-[0.625rem] text-slate-500 dark:text-zinc-400 text-glass-sm">自动保存</span>
+            <button type="button" @click="open = false" aria-label="关闭背景设置"
+              class="flex h-7 w-7 items-center justify-center rounded-full liquid-glass-inset text-slate-600 dark:text-zinc-300 active:scale-95 transition">✕</button>
+          </span>
         </div>
 
         <section>
@@ -150,6 +154,7 @@ function applyBodyBackground(background) {
   const imageUrl = background.imageUrl || '';
   rootStyle.setProperty('--prohub-background-image', imageUrl ? `url("${imageUrl}")` : 'none');
   rootStyle.setProperty('--prohub-background-color', background.color || (imageUrl ? '#111827' : '#F2F2F7'));
+  rootStyle.setProperty('--prohub-hero-text', background.textColor || '#FFFFFF');
   bodyStyle.backgroundImage = 'none';
   bodyStyle.backgroundColor = 'transparent';
   document.body.dataset.backgroundId = background.id;
@@ -247,10 +252,15 @@ onMounted(() => {
   }
   loadBingWallpapers();
   document.addEventListener('click', onClickOutside);
+  document.addEventListener('keydown', onEsc);
 });
+function onEsc(event) {
+  if (event.key === 'Escape') open.value = false;
+}
 
 onUnmounted(() => {
   document.removeEventListener('click', onClickOutside);
+  document.removeEventListener('keydown', onEsc);
 });
 </script>
 

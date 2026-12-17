@@ -30,7 +30,7 @@
             <div v-if="searchOpen" data-mobile-search class="relative w-[min(58vw,220px)] md:hidden">
               <div class="relative">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus placeholder="找不到？点击搜一搜" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus placeholder="搜工具，如：二维码" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
                 <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
                     <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ tool.title }}</span>
@@ -41,14 +41,14 @@
               </div>
             </div>
           </Transition>
-          <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
+          <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-10 w-10 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
             <IconSearch class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
           </button>
           <router-link to="/notifications" class="relative flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button @click="cycleTheme" class="w-8 h-8 rounded-full liquid-glass-inset flex items-center justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="cycleTheme" class="w-10 h-10 rounded-full liquid-glass-inset flex items-center justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前主题：${themeMode}`">
             <IconSun v-if="isDark" class="w-3.5 h-3.5 text-yellow-500" />
             <IconMoon v-else class="w-3.5 h-3.5 text-slate-500 dark:text-white/70" />

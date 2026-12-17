@@ -19,7 +19,7 @@
 
       <div class="grid grid-cols-5 gap-2">
         <button v-for="r in relations" :key="r" type="button" @click="add(r)"
-          class="py-3 rounded-[16px] liquid-glass-inset text-[0.9375rem] font-medium text-zinc-100 hover:text-white active:scale-[0.96] transition">
+          class="py-3 rounded-[16px] liquid-glass-inset text-[0.9375rem] font-medium text-zinc-100 active:bg-ios-blue active:text-white active:scale-[0.96] transition">
           {{ r }}
         </button>
       </div>
