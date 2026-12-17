@@ -92,7 +92,11 @@ function runAction(action) {
       resultText.value = transforms[action](inputText.value);
       statusMessage.value = '文本处理完成';
     } else { resultText.value = inputText.value; statusMessage.value = '统计已更新'; }
-  } catch (error) { resultText.value = inputText.value; statusMessage.value = `处理失败：${error.message}`; }
+  } catch (error) {
+    resultText.value = '';
+    const hints = { json: 'JSON 格式错误，请检查括号、引号和逗号是否完整', base64: 'Base64 内容无效，请确认粘贴的是完整的 Base64 文本', url: 'URL 编码内容无效，请检查 % 后面的字符' };
+    statusMessage.value = hints[activeMode.value] || '处理失败，请检查输入内容';
+  }
 }
 function encodeBase64(value) { const bytes = new TextEncoder().encode(value); let binary = ''; bytes.forEach((byte) => { binary += String.fromCharCode(byte); }); return btoa(binary); }
 function decodeBase64(value) { const binary = atob(value); const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0)); return new TextDecoder().decode(bytes); }

@@ -9,7 +9,7 @@
       @click="feedbackOpen = true"
     >
       <IconMessageCircle class="h-4 w-4 text-ios-blue" />
-      反馈
+      <span class="hidden sm:inline">反馈</span>
     </button>
     <button
       type="button"
@@ -17,7 +17,7 @@
       @click="donateOpen = true"
     >
       <IconCoffee class="h-4 w-4 text-orange-500" />
-      赞赏支持
+      <span class="hidden sm:inline">赞赏支持</span>
     </button>
   </div>
 

@@ -13,7 +13,7 @@
       :aria-expanded="open"
     >
       <IconPhoto class="h-4 w-4" />
-      换背景
+      <span class="hidden sm:inline">换背景</span>
     </button>
 
     <Transition name="switcher">
