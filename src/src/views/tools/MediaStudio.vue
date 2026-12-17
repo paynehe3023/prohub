@@ -10,7 +10,7 @@
             全链路 · 灵感 → AI → 合规 → 预览 → 分发
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-[-0.03em] text-glass">自媒体全流程创作与安全工作台</h1>
-          <p class="mt-2 text-sm text-zinc-400 text-glass-sm">素材收集、DeepSeek 创作、违禁词清洗、防折叠实机预览与多平台分发，全部在浏览器完成。</p>
+          <p class="mt-2 text-sm text-zinc-400 text-glass-sm">素材收集、违禁词清洗、防折叠实机预览与多平台分发，全部在浏览器完成。</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" class="btn-ios btn-ios-glass" @click="clearAll">清空全部</button>
@@ -45,7 +45,7 @@
           <textarea
             v-model="draft"
             rows="12"
-            placeholder="在这里输入或粘贴初稿，AI 润色、违禁词扫描、预览与导出都基于此内容…"
+            placeholder="在这里输入或粘贴初稿，违禁词扫描、预览与导出都基于此内容…"
             class="w-full rounded-[16px] liquid-glass-inset px-3 py-3 text-sm text-white outline-none resize-y min-h-[260px] leading-relaxed"
           />
           <div class="flex flex-wrap gap-2">
@@ -103,74 +103,6 @@
                 <button type="button" class="rounded-lg bg-ios-red/15 text-ios-red px-2 py-1 text-xs hover:bg-ios-red/25 ml-auto" @click="removeNote(note.id)">删除</button>
               </div>
             </div>
-          </div>
-        </section>
-
-        <!-- Tab 2: DeepSeek AI 润色 -->
-        <section v-if="activeTab === 'ai'" class="liquid-glass p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-base font-semibold text-white text-glass">DeepSeek AI 润色与脚本创作</h2>
-              <p class="text-[0.75rem] text-zinc-500 mt-1">Key 仅存本地 LocalStorage，前端直连 DeepSeek，流式输出。</p>
-            </div>
-            <label class="flex items-center gap-2 text-xs text-zinc-400">
-              API Key 状态
-              <span class="rounded-lg liquid-glass-inset px-2 py-1 text-xs" :class="hasApiKey ? 'text-ios-green' : 'text-ios-red'">{{ hasApiKey ? '已配置' : '未配置' }}</span>
-            </label>
-          </div>
-
-          <div class="rounded-[16px] liquid-glass-inset p-3">
-            <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
-              <span>API Key</span>
-              <button type="button" class="text-ios-blue hover:underline" @click="configureKey">{{ apiKey ? '修改' : '配置' }}</button>
-            </div>
-            <input v-if="editingKey" v-model="apiKeyInput" type="password" placeholder="sk-..." class="w-full rounded-xl liquid-glass-inset px-3 py-2 text-sm text-white outline-none" @keyup.enter="saveKey" />
-            <p v-else class="text-sm text-zinc-500">{{ apiKey ? apiKey.slice(0, 6) + '••••••' : '未配置，点击右侧按钮配置' }}</p>
-            <div v-if="editingKey" class="flex gap-2 mt-2">
-              <button type="button" class="btn-ios btn-ios-primary py-1.5 px-3 text-xs" @click="saveKey">保存</button>
-              <button type="button" class="rounded-xl liquid-glass-inset px-3 py-1.5 text-xs text-zinc-300" @click="editingKey = false">取消</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <button v-for="mode in aiModes" :key="mode.id" type="button" class="rounded-[16px] p-3 text-left transition-all" :class="activeAiMode === mode.id ? 'bg-ios-blue text-white shadow-lg shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:bg-white/10'" @click="activeAiMode = mode.id">
-              <p class="text-sm font-medium">{{ mode.label }}</p>
-              <p class="text-[0.6875rem] mt-1 opacity-70">{{ mode.desc }}</p>
-            </button>
-          </div>
-
-          <div v-if="aiModeNeedSecondary()" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="rounded-[16px] liquid-glass-inset p-3">
-              <p class="text-xs text-zinc-400 mb-2">对标文案（粘贴要查重/降重的原文）</p>
-              <textarea v-model="comparisonText" rows="8" placeholder="粘贴对标文案…" class="w-full bg-transparent text-sm text-white outline-none resize-none" />
-            </div>
-            <div class="rounded-[16px] liquid-glass-inset p-3">
-              <p class="text-xs text-zinc-400 mb-2">我的草稿（来自共享创作区）</p>
-              <textarea :value="draft" readonly rows="8" placeholder="共享创作区的内容" class="w-full bg-transparent text-sm text-zinc-300 outline-none resize-none" />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn-ios btn-ios-primary" :disabled="!canRunAi || aiStreaming" @click="runAi">
-              <IconLoader2 v-if="aiStreaming" class="w-4 h-4 animate-spin" />
-              <IconSparkles v-else class="w-4 h-4" />
-              {{ aiStreaming ? 'AI 生成中…' : '开始 AI 创作' }}
-            </button>
-            <button type="button" class="btn-ios btn-ios-glass" :disabled="!aiResult" @click="useAiResult">应用到创作区</button>
-            <button type="button" class="btn-ios btn-ios-glass" :disabled="!aiResult" @click="copyAiResult"><IconCopy class="w-3.5 h-3.5 mr-1 inline" />复制</button>
-          </div>
-
-          <div class="rounded-[16px] liquid-glass-inset p-4">
-            <div class="flex items-center justify-between mb-2">
-              <p class="text-xs text-zinc-400">AI 输出</p>
-              <span v-if="aiStreaming" class="inline-flex items-center gap-1.5 text-ios-blue text-xs"><span class="w-3 h-3 rounded-full bg-ios-blue animate-pulse" />流式生成中</span>
-            </div>
-            <pre class="text-sm text-zinc-100 whitespace-pre-wrap break-words leading-relaxed min-h-[120px]">{{ aiResult || 'AI 输出会显示在这里…' }}</pre>
-          </div>
-
-          <div v-if="activeAiMode === 'rewrite'" class="rounded-[16px] liquid-glass-inset p-3 text-xs text-zinc-400">
-            文本相似度：<span class="text-white font-medium">{{ similarityText }}</span>
-            <span class="text-zinc-500">（基于字符 N-Gram，仅供参考）</span>
           </div>
         </section>
 
@@ -312,12 +244,11 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useHead } from '@vueuse/head';
 import {
-  IconCopy, IconPlus, IconRefresh, IconClipboard, IconSparkles, IconLoader2, IconZodiacPisces,
+  IconCopy, IconPlus, IconRefresh, IconClipboard, IconSparkles, IconZodiacPisces,
 } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
-type StudioTab = 'inspire' | 'ai' | 'compliance' | 'preview' | 'export';
-type AiMode = 'xiaohongshu' | 'golden3s' | 'titles5' | 'rewrite';
+type StudioTab = 'inspire' | 'compliance' | 'preview' | 'export';
 
 interface FireNote {
   id: string;
@@ -338,24 +269,13 @@ interface ComplianceHit {
   count: number;
 }
 
-const API_KEY_STORAGE = 'prohub-deepseek-key';
-const DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
-const DEEPSEEK_MODEL = 'deepseek-chat';
 
 const tabs: Array<{ id: StudioTab; label: string; symbol: string }> = [
-  { id: 'inspire', label: '灵感素材', symbol: '📥' },
-  { id: 'ai', label: 'AI 润色', symbol: '✨' },
-  { id: 'compliance', label: '合规清洗', symbol: '🛡️' },
+  { id: 'inspire', label: '灵感素材', symbol: '📥' },  { id: 'compliance', label: '合规清洗', symbol: '🛡️' },
   { id: 'preview', label: '实机预览', symbol: '📱' },
   { id: 'export', label: '多平台分发', symbol: '🚀' },
 ];
 const fireTags = ['#选题', '#爆款开头', '#对标案例', '#金句'];
-const aiModes: Array<{ id: AiMode; label: string; desc: string }> = [
-  { id: 'xiaohongshu', label: '小红书种草风', desc: '加 Emoji、活泼口吻、分段留白与热门标签' },
-  { id: 'golden3s', label: '短视频黄金 3 秒脚本', desc: '吸睛开头 + 痛点 + 方案 + 互动' },
-  { id: 'titles5', label: '爆款标题 5 连发', desc: '悬念 / 数据 / 避坑 / 清单 / 情绪 5 组标题' },
-  { id: 'rewrite', label: '查重与对标重写', desc: '双栏相似度计算 + AI 二次原创降重' },
-];
 const previewPlatforms = [
   { id: 'xiaohongshu', label: '小红书双列卡片', symbol: '📕' },
   { id: 'wechat', label: '公众号消息列表', symbol: '💬' },
@@ -377,15 +297,6 @@ const noteImages: string[] = [];
 const selectedTags = ref<string[]>([]);
 const notes = ref<FireNote[]>([]);
 
-// ---- AI ----
-const apiKey = ref(localStorage.getItem(API_KEY_STORAGE) || '');
-const apiKeyInput = ref(apiKey.value);
-const editingKey = ref(!apiKey.value);
-const activeAiMode = ref<AiMode>('xiaohongshu');
-const comparisonText = ref('');
-const aiResult = ref('');
-const aiStreaming = ref(false);
-const hasApiKey = computed(() => Boolean(apiKey.value));
 
 // ---- 违禁词 ----
 const customWord = ref('');
@@ -416,11 +327,6 @@ const previewPlatform = ref('xiaohongshu');
 const firstLine = computed(() => firstLineOf(draft.value));
 const lastLine = computed(() => lastLineOf(draft.value));
 const truncatedTitle = computed(() => (firstLine.value.length > 18 ? firstLine.value.slice(0, 18) + '…' : firstLine.value));
-const similarityText = computed(() => {
-  if (!comparisonText.value || !draft.value) return '—';
-  return `${Math.round(vectorSimilarity(comparisonText.value, draft.value) * 100)}%`;
-});
-const canRunAi = computed(() => Boolean(apiKey.value && (draft.value.trim() || comparisonText.value.trim())));
 
 useHead({ title: '自媒体全流程创作与安全工作台 - proHub' });
 
@@ -463,46 +369,6 @@ function lastLineOf(text: string): string {
   const line = lines[lines.length - 1] || '';
   return line.length > 40 ? line.slice(0, 40) + '…' : line;
 }
-function vectorSimilarity(a: string, b: string): number {
-  const nGram = (text: string, size: number): Map<string, number> => {
-    const map = new Map<string, number>();
-    for (let i = 0; i <= text.length - size; i += 1) {
-      const gram = text.slice(i, i + size);
-      map.set(gram, (map.get(gram) || 0) + 1);
-    }
-    return map;
-  };
-  const gramsA = nGram(a.replace(/\s+/g, ''), 2);
-  const gramsB = nGram(b.replace(/\s+/g, ''), 2);
-  let intersection = 0;
-  let unionValues = 0;
-  const allKeys = new Set<string>([...gramsA.keys(), ...gramsB.keys()]);
-  allKeys.forEach((key) => {
-    const vA = gramsA.get(key) || 0;
-    const vB = gramsB.get(key) || 0;
-    intersection += Math.min(vA, vB);
-    unionValues += Math.max(vA, vB);
-  });
-  if (unionValues === 0) return 0;
-  const jaccard = intersection / unionValues;
-  const lenRatio = Math.min(a.length, b.length) / Math.max(1, Math.max(a.length, b.length));
-  return jaccard * 0.7 + lenRatio * 0.3;
-}
-function aiModeNeedSecondary(): boolean {
-  return activeAiMode.value === 'rewrite';
-}function platformPrompt(mode: AiMode): string {
-  const content = draft.value.trim();
-  if (mode === 'xiaohongshu') {
-    return `你是一位资深小红书博主。请把下面的文案润色成「小红书种草风」：精致 Emoji、活泼口吻、分段留白、结尾附 5 个热门标签（#开头）。只输出润色后的文案。\n\n原始文案：\n${content}`;
-  }
-  if (mode === 'golden3s') {
-    return `你是一位短视频编导。请把下面的主题/文案改写为「黄金 3 秒」短视频脚本，结构：吸睛开头（0-3秒）→ 痛点制造 → 解决方案 → 互动引导。分镜式输出，标注镜头与时长。\n\n内容：\n${content}`;
-  }
-  if (mode === 'titles5') {
-    return `根据下面的主题，一次性生成 5 个爆款标题，分别属于：悬念型、数据型、避坑型、清单型、情绪型。每个标题一行，直接输出，不要序号解释。\n\n主题：\n${content}`;
-  }
-  return `请基于下面的对标文案和我的草稿：1) 判断相似度与重复段落；2) 用你自己的表达二次原创改写我的草稿，保留原意但避免与对标文案雷同。\n\n对标文案：\n${comparisonText.value}\n\n我的草稿：\n${content}`;
-}
 
 // ---- 素材操作 ----
 function toggleTag(tag: string): void {
@@ -534,8 +400,6 @@ function insertFromNotes(): void {
 function clearAll(): void {
   draft.value = '';
   notes.value = [];
-  aiResult.value = '';
-  comparisonText.value = '';
   noteInput.value = '';
   setToast('已清空全部内容');
 }
@@ -550,84 +414,8 @@ async function copyText(value: string, successMessage: string): Promise<void> {
   }
 }
 function copyDraft(): void { void copyText(draft.value, '已复制草稿'); }
-function copyAiResult(): void { void copyText(aiResult.value, '已复制 AI 输出'); }
 
-// ---- AI 配置 ----
-function configureKey(): void {
-  editingKey.value = true;
-  apiKeyInput.value = apiKey.value;
-}
-function saveKey(): void {
-  const key = apiKeyInput.value.trim();
-  if (!key) { setToast('请输入 API Key'); return; }
-  apiKey.value = key;
-  localStorage.setItem(API_KEY_STORAGE, key);
-  editingKey.value = false;
-  setToast('API Key 已保存到本地');
-}
-function useAiResult(): void {
-  if (!aiResult.value) return;
-  draft.value = aiResult.value;
-  setToast('已应用 AI 结果到创作区');
-}
 
-// ---- DeepSeek 流式调用 ----
-async function runAi(): Promise<void> {
-  if (!apiKey.value) { setToast('请先配置 DeepSeek API Key'); return; }
-  if (!draft.value.trim() && !comparisonText.value.trim()) { setToast('创作区或对标文案为空'); return; }
-  aiResult.value = '';
-  aiStreaming.value = true;
-  try {
-    const response = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey.value}` },
-      body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
-        stream: true,
-        messages: [
-          { role: 'system', content: '你是一个专业的新媒体内容创作助手，输出要精炼、实用、可直接使用。' },
-          { role: 'user', content: platformPrompt(activeAiMode.value) },
-        ],
-      }),
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`API 请求失败（${response.status}）：${errorText.slice(0, 200)}`);
-    }
-    if (!response.body) throw new Error('当前浏览器不支持流式读取');
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const chunks = buffer.split('\n');
-      buffer = chunks.pop() || '';
-      for (const line of chunks) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        const payload = trimmed.slice(5).trim();
-        if (payload === '[DONE]') continue;
-        try {
-          const json = JSON.parse(payload);
-          const delta = json.choices?.[0]?.delta?.content;
-          if (delta) aiResult.value += delta;
-        } catch {
-          // 跳过不完整分片
-        }
-      }
-    }
-    aiStreaming.value = false;
-    if (!aiResult.value) setToast('AI 返回为空，请检查 Key 或网络');
-    else setToast('AI 生成完成');
-  } catch (error) {
-    aiStreaming.value = false;
-    setToast(error instanceof Error ? error.message : 'AI 调用失败');
-  }
-}
-
-// ---- 违禁词 ----
 function refreshWordList(): void {
   void fetch('/api/forbidden-words', { headers: { Accept: 'application/json' } })
     .then((response) => (response.ok ? response.json() : Promise.resolve(null)))

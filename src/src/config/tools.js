@@ -61,13 +61,13 @@ export const tools = [
   {
     id: 'media-studio',
     title: '自媒体创作安全工作台',
-    desc: '灵感收集 + AI 润色（需自备 DeepSeek Key）+ 违禁词清洗 + 防折叠预览 + 多平台分发',
+    desc: '灵感收集 + 违禁词清洗 + 防折叠预览 + 多平台分发',
     category: '媒体/去水印',
     icon: 'IconSparkles',
     route: '/tools/media-studio',
     status: 'online',
     isNew: true,
-    keywords: ['自媒体', '小红书', '抖音', '公众号', 'AI润色', 'DeepSeek', '违禁词', '排版预览'],
+    keywords: ['自媒体', '小红书', '抖音', '公众号', '违禁词', '排版预览'],
   },
   {
     id: 'video-extractor-studio',
