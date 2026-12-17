@@ -116,10 +116,10 @@ function metaContent($, selector) {
 }
 
 // ==================== 小红书解析 ====================
-// 小红书 CDN: !h5_1080 = 缩略图, !nd_dft = 无水印原图
+// 小红书图片 URL 带签名哈希，改后缀（如 !h5_1080jpg -> !nd_dftjpg）会 403，
+// 必须保留原始签名链接；h5_1080 本身无可见水印（水印是独立 scene）
 function xhsToNdDft(url) {
-  const s = String(url || '');
-  return /!h5_1080/i.test(s) ? s.replace(/!h5_1080/i, '!nd_dft') : s;
+  return String(url || '');
 }
 
 function parseXiaohongshu(html) {
@@ -189,16 +189,8 @@ function parseXiaohongshu(html) {
             ...(img.info_list?.map((i) => i.url) || []),
           ].filter(Boolean);
 
-          // 对含 !h5_1080 的 URL 生成 !nd_dft 无水印原图变体（小红书 CDN 约定）
-          const ndDftVariants = rawCandidates
-            .filter((u) => /!h5_1080/i.test(String(u)))
-            .map((u) => String(u).replace(/!h5_1080/i, '!nd_dft'));
-
-          // 统一先去掉查询参数（部分图床仅在 query 拼加水印标识）
-          const strippedCandidates = [
-            ...ndDftVariants, // nd_dft 变体优先
-            ...rawCandidates.map((u) => String(u).replace(/\?.*$/, '')),
-          ];
+          // 签名 URL 不能改后缀，去掉查询参数即可
+          const strippedCandidates = rawCandidates.map((u) => String(u).replace(/\?.*$/, ''));
 
           // 优先取显式无水印/原始版本（nd_dft、WB_DFT、noWatermark 关键词），再退回 pickNoWatermark
           const preferred = strippedCandidates.find((u) =>
