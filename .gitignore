@@ -13,3 +13,16 @@ Umi-OCR/
 
 server/data-dev/
 server/uploads-dev/
+
+# 本地测试/调试产物，勿入库
+.npm-cache/
+.dbg/
+test-*
+test-videos/
+rembg-out-*.png
+quality-check/
+impeccable/
+liquid-glass-react/
+douyin-dl-ref/
+
+imgs/
