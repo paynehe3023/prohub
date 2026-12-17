@@ -964,7 +964,7 @@ ps1 -StopDev`
 - 修复实时收包边界：SSE 连接携带 Host Token、设备类型和地区信息；历史同步使用 `SYNC_HISTORY_STATE` 全量覆盖；发送者收到自己的 `clip:sync` 回包，避免发送端不显示或产生重复记录。
 - 修复房间配置同步：Host 修改 TTL 或持久化模式时同步 `ROOM_CONFIG_SYNC`，Guest 使用绝对过期时间启动本地倒计时；永久房间使用 `0` 分钟并停止计时器。
 - 新增 `FeedbackModal.vue`：支持反馈类型、500 字内容限制、PNG/JPG 拖拽/选择/粘贴附件、3MB 单图校验、联系方式、60 秒本地提交冷却和蜜罐字段。
-- 新增后端 `/api/feedback`：使用 Nodemailer 通过 QQ SMTP 向 `947919822@qq.com` 发送格式化 HTML 邮件和图片附件；支持通过 `VITE_FEEDBACK_FALLBACK_URL` 配置前端备用接口。
+- 新增后端 `/api/feedback`：使用 Nodemailer 通过 QQ SMTP 向 `<已移除>` 发送格式化 HTML 邮件和图片附件；支持通过 `VITE_FEEDBACK_FALLBACK_URL` 配置前端备用接口。
 - Header“关于”卡片增加反馈入口和高层级成功提示；Docker Compose 增加 SMTP 环境变量透传，未配置授权码时接口明确返回配置提示，不泄露密钥。
 - 验证：前端 `npm run build`、`node --check server/index.js`、`node --check server/realtime/clipboard.js`、`node --check server/routes/feedback.js`、`git diff --check` 通过。服务器本机运行冒烟测试受 `server/node_modules` 未安装影响，需在 Docker 或安装后端依赖的环境中验证 SMTP 和实时连接。
 
