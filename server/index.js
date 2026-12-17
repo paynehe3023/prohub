@@ -191,6 +191,29 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
+// ---- API 限流（内存滑动窗口，按客户端 IP）----
+// 站点在 Cloudflare Tunnel 后，优先取 CF-Connecting-IP；直连时回退 req.ip
+function rateLimit({ windowMs, max }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const ip = req.headers['cf-connecting-ip'] || req.ip || 'unknown';
+    const now = Date.now();
+    const list = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+    if (list.length >= max) {
+      return res.status(429).json({ ok: false, error: '请求太频繁，请稍后再试' });
+    }
+    list.push(now);
+    hits.set(ip, list);
+    if (hits.size > 10000) hits.clear();
+    return next();
+  };
+}
+app.use('/api/parse', rateLimit({ windowMs: 60 * 1000, max: 30 }));
+app.use('/api/feedback', rateLimit({ windowMs: 10 * 60 * 1000, max: 5 }));
+app.use('/api/admin/notifications/login', rateLimit({ windowMs: 10 * 60 * 1000, max: 10 }));
+app.use('/api/remove-bg', rateLimit({ windowMs: 60 * 1000, max: 20 }));
+app.use('/api/replace-bg', rateLimit({ windowMs: 60 * 1000, max: 20 }));
+
 // ---- API routes ----
 app.use('/api', parseRoute);
 app.use('/api', removeBgRoute);

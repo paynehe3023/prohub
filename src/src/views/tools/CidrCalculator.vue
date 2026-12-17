@@ -425,9 +425,12 @@ function parseCidr(rawValue, index, id) {
     return { id, index, input: '', valid: false, error: '请输入 CIDR 网段' };
   }
 
-  const match = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(3[0-2]|[12]?\d)$/);
+  const match = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
   if (!match) {
     return { id, index, input: normalized, valid: false, error: '格式应为 10.10.1.0/24' };
+  }
+  if (Number(match[2]) > 32) {
+    return { id, index, input: normalized, valid: false, error: '前缀长度应在 0-32 之间' };
   }
 
   const ip = parseIpv4(match[1]);

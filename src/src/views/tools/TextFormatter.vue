@@ -35,8 +35,8 @@
           <div class="flex items-center justify-between gap-3">
             <div><h2 class="text-base font-semibold text-white text-glass">处理结果</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">{{ statusMessage }}</p></div>
             <div class="flex gap-2">
-              <button type="button" @click="copyResult" class="btn-ios btn-ios-glass inline-flex items-center gap-2"><IconCheck v-if="copyHint" class="w-4 h-4 text-ios-green" /><IconCopy v-else class="w-4 h-4" />{{ copyHint || '复制' }}</button>
-              <button type="button" @click="downloadResult" class="btn-ios btn-ios-glass inline-flex items-center gap-2"><IconDownload class="w-4 h-4" />下载</button>
+              <button type="button" @click="copyResult" class="btn-ios btn-ios-glass inline-flex shrink-0 items-center gap-2 whitespace-nowrap"><IconCheck v-if="copyHint" class="w-4 h-4 text-ios-green" /><IconCopy v-else class="w-4 h-4" />{{ copyHint || '复制' }}</button>
+              <button type="button" @click="downloadResult" class="btn-ios btn-ios-glass inline-flex shrink-0 items-center gap-2 whitespace-nowrap"><IconDownload class="w-4 h-4" />下载</button>
             </div>
           </div>
           <textarea v-model="resultText" readonly spellcheck="false" class="w-full min-h-[360px] resize-y rounded-[20px] liquid-glass-inset p-4 text-[0.875rem] leading-relaxed text-white outline-none font-mono"></textarea>
