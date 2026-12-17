@@ -113,9 +113,9 @@
               <h2 class="text-base font-semibold text-white text-glass">DeepSeek AI 润色与脚本创作</h2>
               <p class="text-[0.75rem] text-zinc-500 mt-1">Key 仅存本地 LocalStorage，前端直连 DeepSeek，流式输出。</p>
             </div>
-            <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
-              已配置
-              <button type="button" class="rounded-lg liquid-glass-inset px-2 py-1 text-xs" :class="hasApiKey ? 'text-ios-green' : 'text-ios-red'" @click="configureKey">{{ hasApiKey ? '是' : '否' }}</button>
+            <label class="flex items-center gap-2 text-xs text-zinc-400">
+              API Key 状态
+              <span class="rounded-lg liquid-glass-inset px-2 py-1 text-xs" :class="hasApiKey ? 'text-ios-green' : 'text-ios-red'">{{ hasApiKey ? '已配置' : '未配置' }}</span>
             </label>
           </div>
 
@@ -397,7 +397,9 @@ const complianceHits = computed<ComplianceHit[]>(() => {
     const count = countOccurrences(draft.value, fw.word);
     if (count > 0) map.set(fw.word, { word: fw.word, replacement: fw.replacement, count });
   }
-  return Array.from(map.values());
+  // 去重叠：短词已被命中的长词包含时不重复计数（如「加微信」与「微信」）
+  const hits = Array.from(map.values()).sort((a, b) => b.word.length - a.word.length);
+  return hits.filter((hit, index) => !hits.slice(0, index).some((longer) => longer.word.includes(hit.word)));
 });
 const highlightedDraft = computed(() => {
   if (!draft.value) return '';

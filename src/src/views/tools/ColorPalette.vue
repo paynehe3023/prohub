@@ -46,7 +46,7 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button v-for="format in formats" :key="format.key" type="button" @click="copyExport(format.key)" class="btn-ios btn-ios-glass inline-flex items-center gap-2">
-              <IconCheck v-if="copyHint === format.label" class="w-4 h-4 text-ios-green" />
+              <IconCheck v-if="copyHint === `${format.label} 已复制`" class="w-4 h-4 text-ios-green" />
               <IconCopy v-else class="w-4 h-4" />
               {{ format.label }}
             </button>
@@ -86,7 +86,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconPalette, IconCopy, IconCheck } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -99,7 +99,9 @@ const copyHint = ref('');
 const schemes = [{ key: 'complementary', label: '互补色', desc: '高对比 · 视觉醒目' }, { key: 'analogous', label: '类似色', desc: '协调 · 自然柔和' }, { key: 'triadic', label: '三角色', desc: '平衡 · 活泼丰富' }, { key: 'monochromatic', label: '单色阶', desc: '统一 · 简洁优雅' }];
 const formats = [{ key: 'css', label: 'CSS' }, { key: 'json', label: 'JSON' }, { key: 'tailwind', label: 'Tailwind' }];
 const isValidColor = computed(() => /^#[\da-f]{6}$/i.test(baseColor.value));
-const normalizedColor = computed(() => isValidColor.value ? baseColor.value.toUpperCase() : '#3B82F6');
+const lastValidColor = ref('#3B82F6');
+watch(baseColor, (value) => { if (/^#[\da-f]{6}$/i.test(value)) lastValidColor.value = value.toUpperCase(); });
+const normalizedColor = computed(() => isValidColor.value ? baseColor.value.toUpperCase() : lastValidColor.value);
 const activeScheme = computed(() => schemes.find((item) => item.key === schemeKey.value) || schemes[0]);
 
 function hexToHsl(hex) {
@@ -109,12 +111,12 @@ function hexToHsl(hex) {
   return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
 }
 function hslToHex(h, s, l) { const c = (1 - Math.abs(2 * l - 1)) * s; const x = c * (1 - Math.abs((h / 60) % 2 - 1)); const m = l - c / 2; const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return `#${rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase(); }
-const palette = computed(() => { const [h, s] = hexToHsl(normalizedColor.value); const hues = { complementary: [h, h + 180, h + 180, h], analogous: [h - 30, h, h + 30, h + 60], triadic: [h, h + 120, h + 240, h + 60], monochromatic: [h, h, h, h] }[schemeKey.value]; const lightness = schemeKey.value === 'monochromatic' ? [0.28, 0.45, 0.62, 0.78] : [0.26, 0.42, 0.58, 0.74]; return hues.map((hue, index) => index === 1 && schemeKey.value !== 'monochromatic' ? normalizedColor.value : hslToHex((hue + 360) % 360, Math.max(s, 0.38), lightness[index])); });
-const gradient = computed(() => `linear-gradient(135deg, ${palette.value[0]} 0%, ${palette.value[1]} 50%, ${palette.value[palette.value.length - 1]} 100%)`);
+const palette = computed(() => { const [h, s] = hexToHsl(normalizedColor.value); const hues = { complementary: [h, h + 180, h + 180, h], analogous: [h - 30, h, h + 30, h + 60], triadic: [h, h + 120, h + 240, h + 60], monochromatic: [h, h, h, h] }[schemeKey.value]; const lightness = schemeKey.value === 'monochromatic' ? [0.28, 0.45, 0.62, 0.78] : [0.26, 0.42, 0.58, 0.74]; return hues.map((hue, index) => index === 1 && schemeKey.value !== 'monochromatic' ? normalizedColor.value : hslToHex((hue + 360) % 360, Math.max(s, 0.38), schemeKey.value === 'complementary' && index === 2 ? 0.5 : lightness[index])); });
+const gradient = computed(() => `linear-gradient(135deg, ${palette.value.map((color, index) => `${color} ${Math.round(index / (palette.value.length - 1) * 100)}%`).join(', ')})`);
 
 function randomize() { baseColor.value = `#${Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')}`.toUpperCase(); }
 async function copyText(text, hint) { try { await navigator.clipboard.writeText(text); copyHint.value = hint; window.setTimeout(() => { copyHint.value = ''; }, 1800); } catch { copyHint.value = '复制失败'; } }
-function copyColor(color) { copyText(color, color); }
+function copyColor(color) { copyText(color, `${color} 已复制`); }
 function copyGradient() { copyText(`background: ${gradient.value};`, '渐变已复制'); }
-function copyExport(format) { const colors = palette.value; const content = format === 'css' ? `:root {\n${colors.map((color, index) => `  --color-${index + 1}: ${color};`).join('\n')}\n}` : format === 'json' ? JSON.stringify({ scheme: activeScheme.value.key, colors }, null, 2) : `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${colors.map((color, index) => `        palette-${index + 1}: '${color}',`).join('\n')}\n      }\n    }\n  }\n}`; copyText(content, formats.find((item) => item.key === format).label); }
+function copyExport(format) { const colors = palette.value; const content = format === 'css' ? `:root {\n${colors.map((color, index) => `  --color-${index + 1}: ${color};`).join('\n')}\n}` : format === 'json' ? JSON.stringify({ scheme: activeScheme.value.key, colors }, null, 2) : `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${colors.map((color, index) => `        palette-${index + 1}: '${color}',`).join('\n')}\n      }\n    }\n  }\n}`; copyText(content, `${formats.find((item) => item.key === format).label} 已复制`); }
 </script>
