@@ -166,6 +166,36 @@ const routes = [
     },
   },
   {
+    path: '/tools/pdf-studio',
+    name: 'PdfStudio',
+    component: () => import('../views/tools/PdfStudio.vue'),
+    meta: {
+      title: 'PDF 工具 - 合并拆分图片转PDF - proHub',
+      description: '免费在线 PDF 工具：合并多个 PDF、按页拆分提取、图片转 PDF，纯前端本地处理，文件不上传。',
+      keywords: 'PDF合并,PDF拆分,图片转PDF,PDF提取页,免费PDF工具',
+    },
+  },
+  {
+    path: '/tools/time-tools',
+    name: 'TimeTools',
+    component: () => import('../views/tools/TimeTools.vue'),
+    meta: {
+      title: '时间戳换算与 Cron 解析 - proHub',
+      description: 'Unix 时间戳与日期时间互转，Cron 表达式解析并计算接下来 5 次执行时间。',
+      keywords: '时间戳,timestamp,Cron表达式,定时任务,日期换算',
+    },
+  },
+  {
+    path: '/tools/password-tools',
+    name: 'PasswordTools',
+    component: () => import('../views/tools/PasswordTools.vue'),
+    meta: {
+      title: '强密码生成器与哈希计算 - proHub',
+      description: '本地生成高强度随机密码，计算 MD5、SHA-1、SHA-256、SHA-512 哈希，数据不上传。',
+      keywords: '密码生成器,强密码,MD5,SHA256,哈希计算',
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('../views/NotFound.vue'),
