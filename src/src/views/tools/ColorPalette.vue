@@ -59,7 +59,7 @@
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">方案</p><p class="mt-1 text-lg font-bold text-white text-glass">{{ activeScheme.label }}</p></div>
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">颜色数量</p><p class="mt-1 text-2xl font-bold text-white text-glass">{{ palette.length }}</p></div>
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">基础色</p><p class="mt-1 text-lg font-bold text-white uppercase text-glass">{{ normalizedColor }}</p></div>
-          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">对比色</p><p class="mt-1 text-lg font-bold text-white uppercase text-glass">{{ palette[palette.length - 1] }}</p></div>
+          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">对比色</p><p class="mt-1 text-lg font-bold text-white uppercase text-glass">{{ palette[2] }}</p></div>
         </div>
 
         <div class="liquid-glass p-5 space-y-4">
@@ -76,7 +76,7 @@
         </div>
 
         <div class="liquid-glass p-5 space-y-4">
-          <div><h2 class="text-base font-semibold text-white text-glass">渐变预览</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">使用生成的首尾颜色创建 CSS 渐变</p></div>
+          <div><h2 class="text-base font-semibold text-white text-glass">渐变预览</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">使用调色板颜色创建 CSS 渐变</p></div>
           <div class="h-36 rounded-[22px] border border-white/10 shadow-inner" :style="{ background: gradient }"></div>
           <div class="flex items-center justify-between gap-3 rounded-[16px] liquid-glass-inset px-4 py-3"><code class="min-w-0 truncate text-[0.75rem] text-zinc-300 text-glass-sm">{{ gradient }}</code><button type="button" @click="copyGradient" class="shrink-0 text-[0.75rem] text-ios-blue hover:text-white transition-colors">复制</button></div>
         </div>

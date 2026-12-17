@@ -14,7 +14,7 @@
             <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">JSON、Base64、URL 与文本统计，一站式完成常见文本处理。</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button v-for="mode in modes" :key="mode.key" type="button" @click="activeMode = mode.key" class="px-3 py-2 rounded-full text-[0.8125rem] font-medium transition-all" :class="activeMode === mode.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ mode.label }}</button>
+            <button v-for="mode in modes" :key="mode.key" type="button" @click="switchMode(mode.key)" class="px-3 py-2 rounded-full text-[0.8125rem] font-medium transition-all" :class="activeMode === mode.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ mode.label }}</button>
           </div>
         </div>
       </section>
@@ -96,6 +96,7 @@ function runAction(action) {
 }
 function encodeBase64(value) { const bytes = new TextEncoder().encode(value); let binary = ''; bytes.forEach((byte) => { binary += String.fromCharCode(byte); }); return btoa(binary); }
 function decodeBase64(value) { const binary = atob(value); const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0)); return new TextDecoder().decode(bytes); }
+function switchMode(key) { if (activeMode.value === key) return; activeMode.value = key; resultText.value = ''; statusMessage.value = '输入内容后选择操作'; }
 function clearText() { inputText.value = ''; resultText.value = ''; statusMessage.value = '已清空'; }
 async function copyResult() { try { await navigator.clipboard.writeText(resultText.value); copyHint.value = '已复制'; window.setTimeout(() => { copyHint.value = ''; }, 1600); } catch { copyHint.value = '复制失败'; } }
 function downloadResult() { const blob = new Blob([resultText.value], { type: 'text/plain;charset=utf-8' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `prohub-${activeMode.value}.txt`; link.click(); URL.revokeObjectURL(url); }

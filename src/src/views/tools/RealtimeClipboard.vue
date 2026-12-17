@@ -49,7 +49,7 @@
               <div v-if="isLocalShareOrigin" class="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
                 当前地址是本机地址，手机扫码会连不上。请把“外部访问地址”改成电脑局域网 IP 或正式域名。
               </div>
-              <div class="grid gap-4 md:grid-cols-3">
+              <div class="grid gap-4" :class="isLocalShareOrigin ? 'md:grid-cols-3' : 'md:grid-cols-2'">
                 <div class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
                   <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
@@ -82,13 +82,13 @@
                   <p class="mt-3 text-xs text-slate-500">房间无活动后自动清空，避免持久化隐私残留。</p>
                 </div>
 
-                <div class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
+                <div v-if="isLocalShareOrigin" class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <p class="text-xs uppercase tracking-[0.24em] text-slate-400">外部访问地址</p>
                       <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white break-all">{{ shareOrigin }}</p>
                     </div>
-                    <button type="button" @click="resetShareOrigin" class="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-sky-600 transition-colors hover:bg-slate-50 hover:text-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800">
+                    <button type="button" @click="resetShareOrigin" class="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-sky-600 transition-colors hover:bg-slate-50 hover:text-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800">
                       <IconRefresh size="14" />
                       恢复默认
                     </button>
@@ -100,16 +100,16 @@
             </div>
 
             <div class="mobile-glass-card w-full xl:w-72 shrink-0 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 p-4 shadow-lg">
-              <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p class="text-xs uppercase tracking-[0.24em] text-slate-400">房间二维码</p>
                   <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">手机扫码直接进入同一房间</p>
                 </div>
                 <div class="flex items-center gap-2">
-                <button type="button" @click="refreshQr" class="text-xs font-medium text-sky-600 hover:text-sky-500 inline-flex items-center gap-1">
+                <button type="button" @click="refreshQr" class="shrink-0 whitespace-nowrap text-xs font-medium text-sky-600 hover:text-sky-500 inline-flex items-center gap-1">
                   <IconRefresh size="14" /> 刷新
                 </button>
-                <button type="button" @click="destroyRoomAndExit" class="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-900/30">
+                <button type="button" @click="destroyRoomAndExit" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 px-2 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-900/30">
                   <IconDoorExit size="14" />
                   退出并销毁
                 </button>
@@ -484,7 +484,6 @@ const uploadTimeoutMs = 120000;
 const sessionRequestTimeoutMs = 10000;
 
 // #region debug-point A:runtime-report
-const debugClipboard = (hypothesisId, msg, data = {}) => fetch('http://127.0.0.1:7777/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'clipboard-reconnect', runId: 'pre-fix', hypothesisId, location: 'RealtimeClipboard.vue', msg: `[DEBUG] ${msg}`, data, ts: Date.now() }) }).catch(() => {});
 // #endregion
 const maxUploadRetries = 2;
 const maxFileBytes = 50 * 1024 * 1024;
@@ -590,7 +589,7 @@ const sortedClips = computed(() => [...clips.value].sort((left, right) => right.
 const shareOrigin = computed(() => normalizeBaseUrl(shareOriginDraft.value) || defaultShareOrigin);
 const roomUrl = computed(() => (roomId.value ? shareOrigin.value + '/clipboard/' + roomId.value : ''));
 const displayRoomId = computed(() => (roomCodeVisible.value ? roomId.value : maskRoomId(roomId.value)));
-const displayRoomUrl = computed(() => roomUrl.value);
+const displayRoomUrl = computed(() => (roomCodeVisible.value || !roomId.value ? roomUrl.value : shareOrigin.value + '/clipboard/' + maskRoomId(roomId.value)));
 const isLocalShareOrigin = computed(() => {
   try {
     return isLoopbackHost(new URL(shareOrigin.value).hostname);
@@ -717,7 +716,6 @@ function clearRoomSessionRetry({ resetAttempts = true } = {}) {
 }
 
 async function requestRoomSession(nextRoomId, intent = 'join', { forceGuest = false } = {}) {
-  debugClipboard('A', 'room session request', { roomId: normalizeRoomId(nextRoomId), intent, forceGuest, role: role.value, hasHostToken: Boolean(hostToken.value), persisted: readPersistedRoomState() });
   const normalizedRoomId = normalizeRoomId(nextRoomId);
   if (!normalizedRoomId) throw new Error('房间号无效');
   const shouldCreate = intent === 'create' && !forceGuest;
@@ -756,7 +754,6 @@ async function requestRoomSession(nextRoomId, intent = 'join', { forceGuest = fa
   }
 
   roomId.value = normalizedRoomId;
-    debugClipboard('A', 'room session success', { roomId: normalizedRoomId, role: data.role, hasHostToken: Boolean(data.hostToken) });
   const confirmedHost = !forceGuest && data.role === 'host' && Boolean(data.hostToken);
   isHost.value = confirmedHost;
   role.value = confirmedHost ? 'host' : 'guest';
@@ -1090,7 +1087,6 @@ function handleRoomJoinFailure(message) {
 }
 
 function connectSocket() {
-  debugClipboard('B', 'connect socket', { roomId: roomId.value, clientId: selfClientId, hasHostToken: Boolean(hostToken.value), role: role.value });
   disconnectSocket();
   if (!roomId.value) return;
 
@@ -1112,18 +1108,15 @@ function connectSocket() {
   });
 
   socketInstance.on('connect', () => {
-    debugClipboard('B', 'socket connected', { roomId: roomId.value, socketId: socketInstance?.id });
     socketState.value = 'connected';
     joinSocketRoom();
   });
 
   socketInstance.on('disconnect', (reason) => {
-    debugClipboard('B', 'socket disconnected', { reason, roomId: roomId.value });
     socketState.value = 'offline';
   });
 
   socketInstance.io.on('reconnect_attempt', (attempt) => {
-    debugClipboard('B', 'socket reconnect attempt', { attempt, roomId: roomId.value });
     socketState.value = 'reconnecting';
   });
 
@@ -1134,7 +1127,6 @@ function connectSocket() {
   });
 
   socketInstance.on('connect_error', (error) => {
-    debugClipboard('D', 'socket connect error', { message: error?.message, description: error?.description, context: error?.context, roomId: roomId.value, clientId: selfClientId, hasHostToken: Boolean(hostToken.value) });
     socketState.value = 'offline';
     showToast('error', '连接失败', error.message || 'Socket 连接失败');
   });
@@ -1204,7 +1196,6 @@ function destroyHostRoomOnRouteLeave() {
   const activeSocket = socketInstance;
   if (!isHost.value || !activeSocket || !roomId.value || !hostToken.value) return Promise.resolve();
   const payload = { roomId: roomId.value, hostToken: hostToken.value };
-  debugClipboard('A', 'host route leave destroys room', { roomId: roomId.value });
   return new Promise((resolve) => {
     let settled = false;
     const finish = () => {
