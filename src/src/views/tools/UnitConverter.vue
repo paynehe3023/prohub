@@ -49,7 +49,7 @@
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">类型</p><p class="mt-1 text-lg font-bold text-white text-glass">{{ activeCategory.label }}</p></div>
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">输入</p><p class="mt-1 text-2xl font-bold text-white text-glass">{{ amount || '0' }}</p></div>
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">结果</p><p class="mt-1 text-2xl font-bold text-ios-blue text-glass">{{ formattedResult }}</p></div>
-          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">换算关系</p><p class="mt-1 text-sm font-semibold text-white text-glass">1 {{ fromUnitInfo.label }} = {{ formatNumber(conversionFactor) }} {{ toUnitInfo.label }}</p></div>
+          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">换算关系</p><p class="mt-1 text-sm font-semibold text-white text-glass">{{ relationText }}</p></div>
         </div>
 
         <div class="liquid-glass p-5 space-y-5">
@@ -83,7 +83,7 @@ const definitions = {
   volume: [['ml', '毫升', 0.001], ['l', '升', 1], ['m3', '立方米', 1000], ['cm3', '立方厘米', 0.001], ['gal', '美制加仑', 3.785411784], ['cup', '杯', 0.2365882365]],
   speed: [['mps', '米/秒', 1], ['kph', '千米/小时', 0.2777777778], ['mph', '英里/小时', 0.44704], ['knot', '节', 0.5144444444]],
   time: [['ms', '毫秒', 0.001], ['s', '秒', 1], ['min', '分钟', 60], ['h', '小时', 3600], ['day', '天', 86400], ['week', '周', 604800]],
-  data: [['bit', '比特', 0.125], ['byte', '字节', 1], ['kb', 'KB', 1024], ['mb', 'MB', 1048576], ['gb', 'GB', 1073741824], ['tb', 'TB', 1099511627776]],
+  data: [['bit', '比特', 0.125], ['byte', '字节', 1], ['kb', 'KiB', 1024], ['mb', 'MiB', 1048576], ['gb', 'GiB', 1073741824], ['tb', 'TiB', 1099511627776]],
 };
 const temperatureUnits = [['c', '摄氏度'], ['f', '华氏度'], ['k', '开尔文']];
 const fallbackRates = { USD: 1, CNY: 7.2, EUR: 0.92, JPY: 150, GBP: 0.79, HKD: 7.8, KRW: 1350, AUD: 1.52, CAD: 1.36 };
@@ -94,6 +94,9 @@ const activeCategory = computed(() => categories.find((item) => item.key === cat
 const activeUnits = computed(() => isCurrency.value ? Object.keys(rates.value).map((key) => [key, key]) : categoryKey.value === 'temperature' ? temperatureUnits : definitions[categoryKey.value].map((item) => item.slice(0, 2)));
 const unitList = computed(() => activeUnits.value.map(([key, label]) => ({ key, label })));
 const fromUnitInfo = computed(() => unitList.value.find((item) => item.key === fromUnit.value) || unitList.value[0]); const toUnitInfo = computed(() => unitList.value.find((item) => item.key === toUnit.value) || unitList.value[1] || unitList.value[0]);
+const relationText = computed(() => activeCategory.value === 'temperature'
+  ? '°F = °C × 9/5 + 32 · K = °C + 273.15'
+  : `1 ${fromUnitInfo.value.label} = ${formatNumber(conversionFactor.value)} ${toUnitInfo.value.label}`);
 const conversionFactor = computed(() => isCurrency.value ? rates.value[toUnit.value] / rates.value[fromUnit.value] : convertValue(1, fromUnit.value, toUnit.value));
 const result = computed(() => convertValue(Number(amount.value) || 0, fromUnit.value, toUnit.value));
 const formattedResult = computed(() => formatNumber(result.value));

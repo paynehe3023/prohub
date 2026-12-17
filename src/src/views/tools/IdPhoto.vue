@@ -23,7 +23,7 @@
       >
         <IconUpload size="48" class="mx-auto mb-4 text-slate-400" />
         <p class="text-lg font-medium text-slate-600 dark:text-slate-300 mb-1">拖拽照片到此处，或点击上传</p>
-        <p class="text-sm text-slate-400 dark:text-slate-500">支持 JPG、PNG、WebP，最大 20MB</p>
+        <p class="text-sm text-slate-600 dark:text-slate-400">支持 JPG、PNG、WebP，最大 20MB</p>
         <input
           ref="fileInput"
           type="file"
@@ -46,7 +46,7 @@
               :style="{ width: uploadProgress + '%' }"
             />
           </div>
-          <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">大图已自动压缩加速上传，通常 3-10 秒完成，请勿关闭页面</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400 mt-2">大图已自动压缩加速上传，通常 3-10 秒完成，请勿关闭页面</p>
         </div>
       </div>
 
@@ -90,7 +90,7 @@
               <IconEye size="16" class="text-blue-500" />
               <span class="text-sm font-medium text-slate-600 dark:text-slate-300">成品预览 — {{ selectedColor?.name || '自定义' }} · {{ selectedSize?.label }}</span>
             </div>
-            <span v-if="previewDims" class="text-xs text-slate-400 dark:text-slate-500">{{ previewDims }}</span>
+            <span v-if="previewDims" class="text-xs text-slate-600 dark:text-slate-400">{{ previewDims }}</span>
           </div>
           <div class="flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-900 min-h-[280px]">
             <div
@@ -158,7 +158,7 @@
               <IconRuler size="18" />
               选择尺寸
             </h3>
-            <span class="text-xs text-slate-400 dark:text-slate-500">标准 300dpi</span>
+            <span class="text-xs text-slate-600 dark:text-slate-400">标准 300dpi</span>
           </div>
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
             <button
