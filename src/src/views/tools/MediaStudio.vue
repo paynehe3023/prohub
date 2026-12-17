@@ -7,7 +7,7 @@
         <div>
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
             <IconSparkles class="w-4 h-4 text-ios-blue" />
-            全链路 · 灵感 → AI → 合规 → 预览 → 分发
+            全链路 · 灵感 → 合规 → 预览 → 分发
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-[-0.03em] text-glass">自媒体全流程创作与安全工作台</h1>
           <p class="mt-2 text-sm text-zinc-400 text-glass-sm">素材收集、违禁词清洗、防折叠实机预览与多平台分发，全部在浏览器完成。</p>
