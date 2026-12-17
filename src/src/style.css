@@ -272,6 +272,9 @@ body {
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 .btn-ios:active { transform: scale(0.985); }
+.btn-ios:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn-ios:disabled:active { transform: none; }
+.btn-ios-primary:disabled:hover { background: #007AFF; }
 .btn-ios-primary {
   background: #007AFF;
   color: white;

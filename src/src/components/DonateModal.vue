@@ -41,7 +41,7 @@
                 <img
                   :src="method.qrUrl"
                   :alt="`${method.label}二维码`"
-                  class="aspect-square w-full rounded-xl object-contain"
+                  class="aspect-square w-full rounded-xl bg-slate-100 object-contain dark:bg-slate-800" loading="eager" decoding="async"
                   draggable="false"
                 />
               </button>

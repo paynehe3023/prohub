@@ -1,7 +1,7 @@
 <template>
   <div
     ref="switcherRef"
-    class="floating-bar-root fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-[80] flex flex-col gap-2"
+    class="floating-bar-root fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-[80] flex flex-col-reverse gap-2"
     :class="{ 'floating-bar-hidden': barHidden }"
   >
     <button
@@ -134,7 +134,7 @@ const allKnownBackgrounds = computed(() => [
 function previewStyle(background) {
   const style = {
     color: background.textColor || '#FFFFFF',
-    backgroundColor: background.color || '#111827',
+    backgroundColor: background.color || '#334155',
   };
   if (background.imageUrl) {
     style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.45)), url("${background.imageUrl}")`;
