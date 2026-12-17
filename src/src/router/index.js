@@ -165,6 +165,16 @@ const routes = [
       keywords: '即将上线,proHub,工具箱',
     },
   },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('../views/NotFound.vue'),
+    meta: {
+      title: '页面不存在 - proHub',
+      description: '你访问的页面不存在，回到 proHub 首页查看全部工具。',
+      keywords: '404,proHub,工具箱',
+    },
+  },
 ];
 
 const router = createRouter({
