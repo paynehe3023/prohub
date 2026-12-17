@@ -163,6 +163,18 @@ def extract_bgm(video_path: str, output_dir: str) -> dict:
         identification = asyncio.run(_recognize_file(mp3_path))
     except ImportError:
         identification = {"status": "unavailable", "error": "请安装 shazamio 以启用音乐识别。"}
+    if identification.get("status") != "matched":
+        # 人声盖过 BGM 时整段识别常失败：分离出伴奏后再识别一次
+        try:
+            wav_path = output / "audio-sep.wav"
+            subprocess.run(["ffmpeg", "-y", "-i", video_path, "-vn", "-ac", "1", "-ar", "22050", str(wav_path)],
+                           check=True, capture_output=True)
+            separated = _separate_bgm(wav_path, output / "bgm-separated.wav")
+            retry = asyncio.run(_recognize_file(separated))
+            if retry.get("status") == "matched":
+                identification = {**retry, "via": "separation"}
+        except Exception:
+            pass
 
     mp3_path = _rename_audio(mp3_path, identification)
     return {
@@ -171,6 +183,21 @@ def extract_bgm(video_path: str, output_dir: str) -> dict:
         "source_url": identification.get("source_url"),
         "audio": {"filename": mp3_path.name, "path": str(mp3_path), "format": "mp3"},
     }
+
+
+def _separate_bgm(wav_path: Path, bgm_path: Path) -> Path:
+    import torch
+    from demucs.apply import apply_model
+    from demucs.audio import AudioFile
+    from demucs.pretrained import get_model
+    model = get_model("htdemucs")
+    model.cpu().eval()
+    wav = AudioFile(str(wav_path)).read(streams=0, samplerate=model.samplerate, channels=model.audio_channels)
+    with torch.no_grad():
+        separated = apply_model(model, wav[None], device="cpu", shifts=0, overlap=0.1)[0]
+    bgm = sum(separated[i] for i, name in enumerate(model.sources) if name != "vocals")
+    _export_audio(bgm, bgm_path, model.samplerate)
+    return bgm_path
 
 
 def analyze_bgm(video_path: str, output_dir: str) -> dict:
@@ -203,19 +230,8 @@ def analyze_bgm(video_path: str, output_dir: str) -> dict:
     bgm_path = output / "bgm-separated.wav"
     mp3_path = output / "bgm-separated.mp3"
     try:
-        import torch
-        from demucs.apply import apply_model
-        from demucs.audio import AudioFile
-        from demucs.pretrained import get_model
-        model = get_model("htdemucs")
-        model.cpu().eval()
-        wav = AudioFile(str(wav_path)).read(streams=0, samplerate=model.samplerate, channels=model.audio_channels)
-        with torch.no_grad():
-            separated = apply_model(model, wav[None], device="cpu")[0]
-        sources = list(model.sources)
-        bgm = sum(separated[i] for i, name in enumerate(sources) if name != "vocals")
-        _export_audio(bgm, bgm_path, model.samplerate)
-        result["separation"] = {"status": "completed", "sources": sources, "path": str(bgm_path)}
+        _separate_bgm(wav_path, bgm_path)
+        result["separation"] = {"status": "completed", "sources": ["drums", "bass", "other", "vocals"], "path": str(bgm_path)}
     except ImportError:
         result["separation"] = {"status": "unavailable", "error": "请安装 demucs 以启用人声/BGM 源分离。"}
         bgm_path = wav_path
@@ -257,8 +273,20 @@ def analyze_bgm(video_path: str, output_dir: str) -> dict:
                     merged[-1]["end"] = seg["end"]
                 else:
                     merged.append({**seg, "_key": key})
-            for seg in merged:
+            for index, seg in enumerate(merged):
                 seg.pop("_key", None)
+                # 每段切一份 MP3 供单独下载
+                label = _safe_filename(seg.get("title_zh") or seg.get("title") or "未识别")
+                seg_name = f"segment-{index + 1:02d}-{label}.mp3"
+                seg_path = output / seg_name
+                try:
+                    subprocess.run(
+                        ["ffmpeg", "-y", "-ss", str(seg["start"]), "-to", str(seg["end"]),
+                         "-i", str(bgm_path), "-codec:a", "libmp3lame", "-q:a", "2", str(seg_path)],
+                        check=True, capture_output=True)
+                    seg["file"] = {"filename": seg_name, "format": "mp3"}
+                except Exception:
+                    pass
             result["segments"] = merged
         except ImportError:
             result["segments"] = [{"start": start, "end": end, "status": "unavailable", "error": "请安装 shazamio 以启用音乐识别。"} for start, end, _ in slices]

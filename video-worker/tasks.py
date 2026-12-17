@@ -52,6 +52,10 @@ class JobManager:
                 audio = bgm.get("audio") if isinstance(bgm, dict) else None
                 if isinstance(audio, dict) and audio.get("filename"):
                     audio["url"] = f"/jobs/{job.id}/files/{audio['filename']}"
+                for segment in (bgm.get("segments") or []) if isinstance(bgm, dict) else []:
+                    seg_file = segment.get("file") if isinstance(segment, dict) else None
+                    if isinstance(seg_file, dict) and seg_file.get("filename"):
+                        seg_file["url"] = f"/jobs/{job.id}/files/{seg_file['filename']}"
             job.status = "completed"
         except Exception as exc:
             job.status = "failed"

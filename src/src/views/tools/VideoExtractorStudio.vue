@@ -93,6 +93,7 @@
                   <a v-if="seg.status === 'matched' && seg.source_url" :href="seg.source_url" target="_blank" rel="noreferrer" class="min-w-0 truncate text-ios-blue">{{ seg.title_zh || seg.title }}<span v-if="seg.artist_zh || seg.artist" class="text-zinc-500"> · {{ seg.artist_zh || seg.artist }}</span></a>
                   <span v-else-if="seg.status === 'matched'" class="min-w-0 truncate text-zinc-200">{{ seg.title_zh || seg.title }}</span>
                   <span v-else class="text-zinc-500">未识别出音乐</span>
+                  <button v-if="seg.file?.url" type="button" class="ml-auto shrink-0 rounded-lg border border-ios-blue/50 bg-ios-blue/10 px-2 py-1 text-[0.625rem] text-ios-blue" @click="downloadSegment(seg)">下载本段</button>
                 </div>
               </div>
               <div class="flex flex-wrap gap-2 text-xs">
@@ -112,10 +113,11 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { IconCopy, IconDownload, IconFileText, IconLoader2, IconUpload, IconVideo, IconX } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 type TaskId = 'subtitle' | 'transcript' | 'bgm' | 'bgm_separation';
 type ResultKind = TaskId;
-interface SegmentInfo { start: number; end: number; status?: string; title?: string; title_zh?: string; artist?: string; artist_zh?: string; source_url?: string }
+interface SegmentInfo { start: number; end: number; status?: string; title?: string; title_zh?: string; artist?: string; artist_zh?: string; source_url?: string; file?: { filename?: string; url?: string } }
 interface Task { id: TaskId; label: string; description: string; icon: unknown }
 interface LogEntry { time: string; message: string; type?: 'info' | 'success' | 'error' }
 interface TrackInfo { title?: string; title_zh?: string; artist?: string; artist_zh?: string; album?: string; source?: 'netease' | 'qq' | 'shazam'; source_url?: string; status?: string }
@@ -159,6 +161,13 @@ function onDrop(event: DragEvent) { dragging.value = false; acceptFile(event.dat
 function onMetadata(event: Event) { const video = event.target as HTMLVideoElement; videoMeta.value = `${Math.floor(video.duration / 60)}:${String(Math.floor(video.duration % 60)).padStart(2, '0')} · ${video.videoWidth} × ${video.videoHeight}`; }
 function onPreviewError() { previewError.value = true; videoMeta.value = '无法预览当前视频编码'; }
 function toggleAll() { selectedTasks.value = allSelected.value ? [] : tasks.map(task => task.id); }
+async function downloadSegment(seg: SegmentInfo) {
+  if (!seg.file?.url) return;
+  try {
+    const blob = await (await fetch(resolveWorkerUrl(seg.file.url))).blob();
+    await saveBlob(blob, seg.file.filename || 'segment.mp3');
+  } catch { statusMessage.value = '本段下载失败，请重试'; }
+}
 function fmtTime(sec: number) { const m = Math.floor(sec / 60); const s = Math.floor(sec % 60); return `${m}:${String(s).padStart(2, '0')}`; }
 function iconFor(kind: ResultKind) { return kind === 'bgm' || kind === 'bgm_separation' ? IconVideo : IconFileText; }
 function displayTrackTitle(track?: TrackInfo) { return track?.title_zh || track?.title || '暂未识别歌曲名称'; }
@@ -221,7 +230,7 @@ function applyWorkerResults(incoming: WorkerResult | WorkerResult[]) {
 function finishExtraction() { eventSource?.close(); eventSource = null; activeJobId = ''; sseState.value = 'closed'; processing.value = false; progress.value = 100; statusMessage.value = `已完成 ${results.value.length} 项提取`; addLog('全部任务完成，可下载或复制结果', 'success'); }
 function resolveWorkerUrl(url: string) { return url.startsWith('http') ? url : `${workerUrl.value.replace(/\/$/, '')}/${url.replace(/^\//, '')}`; }
 function safeFilename(value: string) { return value.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim() || '未命名'; }
-function downloadResult(result: ExtractionResult) { const extension = result.kind === 'subtitle' ? 'srt' : result.kind === 'bgm' || result.kind === 'bgm_separation' ? 'mp3' : 'txt'; if (result.url) { const link = document.createElement('a'); link.href = resolveWorkerUrl(result.url); link.download = result.kind === 'bgm' || result.kind === 'bgm_separation' ? `${safeFilename(displayTrackTitle(result.track))}_${safeFilename(result.track?.artist || '未知作者')}.${extension}` : result.filename || `${result.kind}.${extension}`; link.target = '_blank'; link.click(); return; } if (result.kind === 'bgm' || result.kind === 'bgm_separation') { statusMessage.value = 'BGM 音频地址不可用，请检查 Worker 输出'; return; } const blob = new Blob([result.content], { type: 'text/plain;charset=utf-8' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${videoFile.value?.name.replace(/\.[^.]+$/, '') || 'video'}-${result.kind}.${extension}`; link.click(); URL.revokeObjectURL(link.href); }
+async function downloadResult(result: ExtractionResult) { const extension = result.kind === 'subtitle' ? 'srt' : result.kind === 'bgm' || result.kind === 'bgm_separation' ? 'mp3' : 'txt'; if (result.url) { const name = result.kind === 'bgm' || result.kind === 'bgm_separation' ? `${safeFilename(displayTrackTitle(result.track))}_${safeFilename(result.track?.artist || '未知作者')}.${extension}` : result.filename || `${result.kind}.${extension}`; try { const blob = await (await fetch(resolveWorkerUrl(result.url))).blob(); await saveBlob(blob, name); } catch { statusMessage.value = '下载失败，请重试'; } return; } if (result.kind === 'bgm' || result.kind === 'bgm_separation') { statusMessage.value = 'BGM 音频地址不可用，请检查 Worker 输出'; return; } const blob = new Blob([result.content], { type: 'text/plain;charset=utf-8' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${videoFile.value?.name.replace(/\.[^.]+$/, '') || 'video'}-${result.kind}.${extension}`; link.click(); URL.revokeObjectURL(link.href); }
 async function copyResult(result: ExtractionResult) { await navigator.clipboard?.writeText(result.content); statusMessage.value = '结果已复制到剪贴板'; }
 function reset() { eventSource?.close(); eventSource = null; if (reconnectTimer) window.clearTimeout(reconnectTimer); reconnectTimer = null; activeJobId = ''; if (videoUrl.value) URL.revokeObjectURL(videoUrl.value); videoFile.value = null; videoUrl.value = ''; videoMeta.value = '等待读取时长'; previewError.value = false; results.value = []; logs.value = []; progress.value = 0; processing.value = false; statusMessage.value = ''; sseState.value = 'idle'; }
 onBeforeUnmount(reset);
