@@ -61,6 +61,7 @@
 import { ref, computed } from 'vue';
 import { IconTable } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const tabs = [
   { key: 'json2csv', label: 'JSON → 表格 / CSV' },
@@ -157,12 +158,9 @@ async function copy(t) {
   copied.value = true;
   setTimeout(() => { copied.value = false; }, 1500);
 }
-function download() {
+async function download() {
   const isCsv = tab.value === 'json2csv';
   const blob = new Blob([(isCsv ? '\ufeff' : '') + output.value], { type: isCsv ? 'text/csv' : 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = isCsv ? 'data.csv' : 'data.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  await saveBlob(blob, isCsv ? 'data.csv' : 'data.json');
 }
 </script>

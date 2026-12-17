@@ -39,8 +39,10 @@
         <audio v-else :src="result.url" controls class="w-full"></audio>
         <div class="flex items-center justify-between gap-3">
           <span class="text-[0.8125rem] text-zinc-400">{{ result.filename }} · {{ fmtSize(result.size) }}</span>
-          <a :href="result.url" :download="result.filename"
-            class="px-5 py-2.5 rounded-full bg-ios-blue text-white text-[0.875rem] font-semibold active:scale-[0.97] transition">下载</a>
+          <button type="button" @click="saveResult" :disabled="saving"
+            class="px-5 py-2.5 rounded-full bg-ios-blue text-white text-[0.875rem] font-semibold active:scale-[0.97] transition disabled:opacity-50">
+            {{ saving ? '保存中…' : '保存文件' }}
+          </button>
         </div>
       </div>
 
@@ -56,6 +58,7 @@
 import { ref, computed } from 'vue';
 import { IconTransform, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const tasks = [
   { key: 'gif', label: '视频转 GIF', accept: 'video/*', hint: '取前 30 秒，12fps、宽 480px，适合做表情动图。' },
@@ -74,6 +77,19 @@ const progress = ref(0);
 const stageText = ref('');
 const error = ref('');
 const result = ref(null);
+const saving = ref(false);
+async function saveResult() {
+  if (!result.value || saving.value) return;
+  saving.value = true;
+  try {
+    const blob = await (await fetch(result.value.url)).blob();
+    await saveBlob(blob, result.value.filename);
+  } catch {
+    error.value = '保存失败，请重试';
+  } finally {
+    saving.value = false;
+  }
+}
 const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 function onFile(e) {

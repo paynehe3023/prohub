@@ -60,6 +60,7 @@
 import { ref, watch, nextTick } from 'vue';
 import { IconMoodSmile, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const canvasRef = ref(null);
 const img = ref(null);
@@ -136,11 +137,8 @@ function draw() {
 watch([topText, bottomText, fontScale, fill, stroke, bottomBar], draw);
 
 function download() {
-  canvasRef.value.toBlob((blob) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'meme.png'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  canvasRef.value.toBlob(async (blob) => {
+    if (blob) await saveBlob(blob, 'meme.png');
   }, 'image/png');
 }
 </script>

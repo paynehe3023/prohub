@@ -11,7 +11,7 @@
       </div>
 
       <div class="flex flex-wrap gap-2">
-        <button v-for="t in tabs" :key="t.key" type="button" @click="tab = t.key"
+        <button v-for="t in tabs" :key="t.key" type="button" @click="switchTab(t.key)"
           class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
           :class="tab === t.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
           {{ t.label }}
@@ -43,10 +43,17 @@
       <div v-if="error" class="p-4 rounded-[16px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red">{{ error }}</div>
       <div v-if="done" class="p-4 rounded-[16px] bg-ios-green/15 border border-ios-green/30 text-[0.875rem] text-ios-green">{{ done }}</div>
 
-      <button type="button" :disabled="!files.length || busy" @click="run"
-        class="w-full sm:w-auto px-6 py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
-        {{ busy ? '处理中…' : actionLabel }}
-      </button>
+      <div class="flex flex-wrap gap-2.5">
+        <button type="button" :disabled="!files.length || busy" @click="run"
+          class="px-6 py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
+          {{ busy ? '处理中…' : actionLabel }}
+        </button>
+        <button v-if="resultBlob" type="button" @click="saveResult"
+          class="px-6 py-3 rounded-[16px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">
+          保存文件（{{ resultName }}）
+        </button>
+      </div>
+      <p v-if="resultBlob" class="text-[0.8125rem] text-zinc-500">手机上点「保存文件」后，在分享面板里选「存储到文件」即可保存。</p>
     </div>
   </div>
 </template>
@@ -55,6 +62,7 @@
 import { ref, computed } from 'vue';
 import { IconFileTypePdf, IconUpload, IconArrowUp, IconArrowDown, IconX } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const tabs = [
   { key: 'merge', label: '合并 PDF' },
@@ -62,13 +70,21 @@ const tabs = [
   { key: 'img2pdf', label: '图片转 PDF' },
 ];
 const tab = ref('merge');
+function switchTab(key) {
+  if (tab.value === key) return;
+  tab.value = key;
+  files.value = [];
+  resultBlob.value = null;
+  error.value = '';
+  done.value = '';
+}
 const files = ref([]);
 const pageRange = ref('');
 const busy = ref(false);
 const error = ref('');
 const done = ref('');
 
-const actionLabel = computed(() => ({ merge: '合并并下载', split: '拆分并下载', img2pdf: '生成 PDF 并下载' }[tab.value]));
+const actionLabel = computed(() => ({ merge: '开始合并', split: '开始拆分', img2pdf: '生成 PDF' }[tab.value]));
 const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 async function onFiles(e) {
@@ -89,11 +105,14 @@ function move(i, d) {
   const [x] = files.value.splice(i, 1);
   files.value.splice(i + d, 0, x);
 }
-function download(bytes, name) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+const resultBlob = ref(null);
+const resultName = ref('');
+function setResult(bytes, name, type = 'application/pdf') {
+  resultBlob.value = new Blob([bytes], { type });
+  resultName.value = name;
+}
+async function saveResult() {
+  if (resultBlob.value) await saveBlob(resultBlob.value, resultName.value);
 }
 function parseRange(text, total) {
   const pages = new Set();
@@ -108,7 +127,7 @@ function parseRange(text, total) {
 }
 
 async function run() {
-  busy.value = true; error.value = ''; done.value = '';
+  busy.value = true; error.value = ''; done.value = ''; resultBlob.value = null;
   try {
     const { PDFDocument } = await import('pdf-lib');
     if (tab.value === 'merge') {
@@ -118,7 +137,7 @@ async function run() {
         const src = await PDFDocument.load(await f.file.arrayBuffer());
         (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
       }
-      download(await out.save(), 'merged.pdf');
+      setResult(await out.save(), 'merged.pdf');
       done.value = `已合并 ${files.value.length} 个文件，共 ${out.getPageCount()} 页`;
     } else if (tab.value === 'split') {
       let count = 0;
@@ -129,19 +148,22 @@ async function run() {
           const idx = parseRange(pageRange.value, src.getPageCount());
           const out = await PDFDocument.create();
           (await out.copyPages(src, idx)).forEach((p) => out.addPage(p));
-          download(await out.save(), `${base}-extract.pdf`);
+          setResult(await out.save(), `${base}-extract.pdf`);
           count += 1;
         } else {
+          const JSZip = (await import('jszip')).default;
+          const zip = new JSZip();
           for (let i = 0; i < src.getPageCount(); i++) {
             const out = await PDFDocument.create();
-            const [p] = await out.copyPages(src, [i]);
-            out.addPage(p);
-            download(await out.save(), `${base}-p${i + 1}.pdf`);
+            const [pg] = await out.copyPages(src, [i]);
+            out.addPage(pg);
+            zip.file(`${base}-p${i + 1}.pdf`, await out.save());
             count += 1;
           }
+          setResult(await zip.generateAsync({ type: 'uint8array' }), `${base}-split.zip`, 'application/zip');
         }
       }
-      done.value = `已生成 ${count} 个 PDF 文件`;
+      done.value = `已生成 ${count} 个 PDF 文件，点下方「保存文件」下载`;
     } else {
       const out = await PDFDocument.create();
       for (const f of files.value) {
@@ -161,7 +183,7 @@ async function run() {
         const page = out.addPage([img.width, img.height]);
         page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
       }
-      download(await out.save(), 'images.pdf');
+      setResult(await out.save(), 'images.pdf');
       done.value = `已生成 PDF，共 ${out.getPageCount()} 页`;
     }
   } catch (e) {

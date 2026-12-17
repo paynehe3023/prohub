@@ -1137,13 +1137,13 @@ async function downloadQrGen(format: 'png' | 'svg'): Promise<void> {
   const text = qrGenText.value.trim();
   if (!text) return;
   try {
-    const url = format === 'png'
-      ? qrGenDataUrl.value
-      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await QRCode.toString(text, { type: 'svg', margin: 2, errorCorrectionLevel: qrGenLevel.value, color: { dark: qrGenFg.value, light: qrGenBg.value } }))}`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `qrcode.${format}`;
-    a.click();
+    if (format === 'png') {
+      const blob = await (await fetch(qrGenDataUrl.value)).blob();
+      await saveBlob(blob, 'qrcode.png');
+    } else {
+      const svg = await QRCode.toString(text, { type: 'svg', margin: 2, errorCorrectionLevel: qrGenLevel.value, color: { dark: qrGenFg.value, light: qrGenBg.value } });
+      await saveBlob(new Blob([svg], { type: 'image/svg+xml' }), 'qrcode.svg');
+    }
   } catch {
     qrGenError.value = '生成失败，请缩短内容后重试。';
   }

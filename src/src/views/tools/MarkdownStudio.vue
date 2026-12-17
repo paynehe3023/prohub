@@ -42,6 +42,7 @@
 import { ref, computed, watch } from 'vue';
 import { IconMarkdown } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const KEY = 'prohub-markdown-draft';
 const SAMPLE = `# 欢迎使用 Markdown 编辑器
@@ -141,11 +142,8 @@ async function copyHtml() {
   copied.value = 'html';
   setTimeout(() => { copied.value = ''; }, 1500);
 }
-function downloadMd() {
-  const url = URL.createObjectURL(new Blob([text.value], { type: 'text/markdown' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = 'document.md'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+async function downloadMd() {
+  await saveBlob(new Blob([text.value], { type: 'text/markdown' }), 'document.md');
 }
 function clearAll() { text.value = ''; }
 </script>
