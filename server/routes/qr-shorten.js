@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 
 const router = express.Router();
 
@@ -10,13 +12,49 @@ const router = express.Router();
 //      后直接塞进 /pay-merge?w=...&a=... 的 URL，再编码到二维码，
 //      经常会超过 QR 库（qrcode）的 Version 40 容量，报"内容过长"。
 // 解决：服务端生成 8 位短 ID 映射到 { w, a }，扫码端通过 /pay-merge?s=ID
-//      再拉取展开。TTL 默认 30 天，容量上限 10 万条（简单 Map + LRU 清理）。
+//      再拉取展开。记录落盘持久化（JSON 文件，数据卷挂载），不设过期，
+//      打印的聚合码可永久使用；容量上限 10 万条（简单 Map + LRU 清理）。
 // ============================================================
 
 /** @type {Map<string, { w: string, a: string, createdAt: number }>} */
 const store = new Map();
 const MAX_ENTRIES = 100_000;
-const TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 天
+const DATA_FILE = process.env.QR_DATA_FILE || path.join(__dirname, '..', 'data', 'qr-links.json');
+
+function loadStore() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    for (const [id, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry.w === 'string' && typeof entry.a === 'string') {
+        store.set(id, entry);
+      }
+    }
+    console.log(`[QR shorten] 已加载 ${store.size} 条持久化短链`);
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('[QR shorten] 加载短链文件失败:', err.message);
+  }
+}
+
+let saveTimer = null;
+function persistStore() {
+  // 防抖落盘：批量生成时合并写入，原子替换避免写一半损坏
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(store)));
+      fs.renameSync(tmp, DATA_FILE);
+    } catch (err) {
+      console.error('[QR shorten] 短链落盘失败:', err.message);
+    }
+  }, 500);
+  saveTimer.unref?.();
+}
+
+loadStore();
 const SAFE_PATTERN = /^(wxp:\/\/|alipays:\/\/|alipayqr:\/\/|https?:\/\/|qqpay:\/\/|uppay:\/\/|weixin:\/\/|wx:\/\/)/i;
 
 function createShortId() {
@@ -40,14 +78,6 @@ function evictIfNeeded() {
   }
 }
 
-function purgeExpired(now = Date.now()) {
-  for (const [id, entry] of store.entries()) {
-    if (now - entry.createdAt > TTL_MS) store.delete(id);
-  }
-}
-
-// 周期性清理过期条目（每小时一次，避免内存因过期条目膨胀）
-setInterval(() => purgeExpired(), 60 * 60 * 1000).unref?.();
 
 function safeValue(raw) {
   if (typeof raw !== 'string' || !raw) return '';
@@ -69,8 +99,6 @@ router.post('/qr/shorten', (req, res) => {
       return res.status(400).json({ error: '缺少微信或支付宝二维码内容' });
     }
 
-    purgeExpired();
-
     let id;
     let attempts = 0;
     do {
@@ -84,11 +112,9 @@ router.post('/qr/shorten', (req, res) => {
     const createdAt = Date.now();
     store.set(id, { w, a, createdAt });
     evictIfNeeded();
+    persistStore();
 
-    res.json({
-      id,
-      expiresAt: new Date(createdAt + TTL_MS).toISOString(),
-    });
+    res.json({ id, permanent: true });
   } catch (err) {
     console.error('[QR shorten]', err.message);
     res.status(500).json({ error: '短链生成失败', message: err.message });
@@ -104,11 +130,7 @@ router.get('/qr/expand', (req, res) => {
     }
     const entry = store.get(id);
     if (!entry) {
-      return res.status(404).json({ error: '短链不存在或已过期' });
-    }
-    if (Date.now() - entry.createdAt > TTL_MS) {
-      store.delete(id);
-      return res.status(404).json({ error: '短链已过期' });
+      return res.status(404).json({ error: '短链不存在' });
     }
     res.json({ w: entry.w, a: entry.a });
   } catch (err) {

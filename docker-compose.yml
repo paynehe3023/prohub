@@ -27,6 +27,7 @@ services:
     volumes:
       - video-worker-data:/app/data
       - video-upload-staging:/app/upload-staging
+      - prohub-data:/app/server/data
       - ./models/faster-whisper:/models/faster-whisper:ro
     restart: unless-stopped
 
@@ -64,6 +65,7 @@ services:
 volumes:
   video-worker-data:
   video-upload-staging:
+  prohub-data:
 
 
 
