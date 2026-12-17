@@ -93,8 +93,7 @@ body {
   width: min(58vw, 30rem);
   height: min(58vw, 30rem);
   border-radius: 9999px;
-  filter: blur(70px);
-  /* 固定不透明度，移除 pulse 呼吸动画 — 这是滚动抽搐的主要元凶 */
+  /* 柔光用径向渐变模拟，不再用 filter: blur(70px)——大半径滤镜在滚动合成时很吃 GPU */
   opacity: 0.16;
   pointer-events: none;
   contain: layout paint style;
@@ -103,13 +102,13 @@ body {
 .app-ambient-glow-emerald {
   top: -13rem;
   left: -8rem;
-  background: rgba(16, 185, 129, 0.34);
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.34) 0%, rgba(16, 185, 129, 0) 70%);
 }
 
 .app-ambient-glow-cyan {
   top: 18%;
   right: -12rem;
-  background: rgba(6, 182, 212, 0.28);
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.28) 0%, rgba(6, 182, 212, 0) 70%);
 }
 
 .app-ambient-glow-slate {
@@ -117,7 +116,13 @@ body {
   left: 28%;
   width: min(64vw, 34rem);
   height: min(64vw, 34rem);
-  background: rgba(71, 85, 105, 0.18);
+  background: radial-gradient(circle, rgba(71, 85, 105, 0.18) 0%, rgba(71, 85, 105, 0) 70%);
+}
+
+/* 工具卡片：屏幕外的跳过渲染，滚动时少算 backdrop-filter；预留高度防滚动条跳动 */
+.tool-card-link {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
 }
 
 /* =============================================================
