@@ -87,7 +87,13 @@ router.post('/admin/notifications/login', (req, res) => {
   const username = String(process.env.ADMIN_USERNAME || '').trim();
   const password = String(process.env.ADMIN_PASSWORD || '');
   if (!username || !password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
-  if (String(req.body?.username || '') !== username || String(req.body?.password || '') !== password) {
+  const givenUser = Buffer.from(String(req.body?.username || ''));
+  const givenPass = Buffer.from(String(req.body?.password || ''));
+  const userBuf = Buffer.from(username);
+  const passBuf = Buffer.from(password);
+  const userOk = givenUser.length === userBuf.length && crypto.timingSafeEqual(givenUser, userBuf);
+  const passOk = givenPass.length === passBuf.length && crypto.timingSafeEqual(givenPass, passBuf);
+  if (!userOk || !passOk) {
     return res.status(401).json({ ok: false, error: '账号或密码错误' });
   }
   const token = crypto.randomBytes(32).toString('hex');
