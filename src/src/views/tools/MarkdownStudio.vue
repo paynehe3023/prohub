@@ -151,22 +151,22 @@ function clearAll() { text.value = ''; }
 </script>
 
 <style scoped>
-.md-preview { color: #e4e4e7; line-height: 1.75; font-size: 0.9375rem; word-break: break-word; }
-.md-preview :deep(h1) { font-size: 1.625rem; font-weight: 700; margin: 0.6em 0 0.4em; color: #fff; }
-.md-preview :deep(h2) { font-size: 1.375rem; font-weight: 700; margin: 0.9em 0 0.4em; color: #fff; }
-.md-preview :deep(h3) { font-size: 1.125rem; font-weight: 600; margin: 0.9em 0 0.35em; color: #fff; }
-.md-preview :deep(h4), .md-preview :deep(h5), .md-preview :deep(h6) { font-weight: 600; margin: 0.8em 0 0.3em; color: #fff; }
+.md-preview { color: inherit; line-height: 1.75; font-size: 0.9375rem; word-break: break-word; }
+.md-preview :deep(h1) { font-size: 1.625rem; font-weight: 700; margin: 0.6em 0 0.4em; color: inherit; }
+.md-preview :deep(h2) { font-size: 1.375rem; font-weight: 700; margin: 0.9em 0 0.4em; color: inherit; }
+.md-preview :deep(h3) { font-size: 1.125rem; font-weight: 600; margin: 0.9em 0 0.35em; color: inherit; }
+.md-preview :deep(h4), .md-preview :deep(h5), .md-preview :deep(h6) { font-weight: 600; margin: 0.8em 0 0.3em; color: inherit; }
 .md-preview :deep(p) { margin: 0.55em 0; }
 .md-preview :deep(a) { color: #60a5fa; text-decoration: underline; }
-.md-preview :deep(code) { background: rgba(255,255,255,0.1); padding: 0.1em 0.35em; border-radius: 6px; font-size: 0.85em; }
-.md-preview :deep(pre) { background: rgba(0,0,0,0.35); padding: 14px 16px; border-radius: 14px; overflow-x: auto; margin: 0.7em 0; }
+.md-preview :deep(code) { background: rgba(127,127,127,0.18); padding: 0.1em 0.35em; border-radius: 6px; font-size: 0.85em; }
+.md-preview :deep(pre) { background: rgba(127,127,127,0.14); padding: 14px 16px; border-radius: 14px; overflow-x: auto; margin: 0.7em 0; }
 .md-preview :deep(pre code) { background: none; padding: 0; }
-.md-preview :deep(blockquote) { border-left: 3px solid rgba(96,165,250,0.6); padding-left: 14px; margin: 0.7em 0; color: #a1a1aa; }
+.md-preview :deep(blockquote) { border-left: 3px solid rgba(96,165,250,0.6); padding-left: 14px; margin: 0.7em 0; opacity: 0.75; }
 .md-preview :deep(ul), .md-preview :deep(ol) { padding-left: 1.4em; margin: 0.55em 0; }
 .md-preview :deep(ul) { list-style: disc; }
 .md-preview :deep(ol) { list-style: decimal; }
-.md-preview :deep(hr) { border: none; border-top: 1px solid rgba(255,255,255,0.15); margin: 1.2em 0; }
+.md-preview :deep(hr) { border: none; border-top: 1px solid rgba(127,127,127,0.3); margin: 1.2em 0; }
 .md-preview :deep(table) { border-collapse: collapse; margin: 0.7em 0; width: 100%; }
-.md-preview :deep(th), .md-preview :deep(td) { border: 1px solid rgba(255,255,255,0.15); padding: 6px 10px; text-align: left; }
-.md-preview :deep(th) { background: rgba(255,255,255,0.06); }
+.md-preview :deep(th), .md-preview :deep(td) { border: 1px solid rgba(127,127,127,0.3); padding: 6px 10px; text-align: left; }
+.md-preview :deep(th) { background: rgba(127,127,127,0.12); }
 </style>
