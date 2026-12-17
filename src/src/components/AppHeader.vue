@@ -258,7 +258,7 @@ function handleAboutRequest() {
 
 defineExpose({ refreshNotificationReadState });
 
-const { headerHidden } = useHideOnScroll();
+const { hidden: headerHidden } = useHideOnScroll({ idleTimeout: 0 });
 
 onMounted(() => {
   loadNotificationStatus();

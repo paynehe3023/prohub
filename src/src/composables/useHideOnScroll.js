@@ -42,6 +42,7 @@ export function useHideOnScroll(options = {}) {
 
   function resetIdleTimer() {
     clearIdleTimer();
+    if (!idleTimeout) return;
     idleTimer = window.setTimeout(() => {
       // 静置到达：只要不在顶部附近，就隐藏
       if (window.scrollY >= topOffset) {
