@@ -30,7 +30,7 @@
               <input v-model="amount" type="number" inputmode="decimal" step="any" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none" placeholder="输入数值" />
             </div>
             <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
-              <div><label class="block text-[0.75rem] text-zinc-500 text-glass-sm mb-2">从</label><select v-model="fromUnit" class="w-full px-3 py-3 rounded-[16px] liquid-glass-inset text-white outline-none"><option v-for="unit in activeUnits" :key="unit.key" :value="unit.key">{{ unit.label }}</option></select></div>
+              <div><label class="block text-[0.75rem] text-zinc-500 text-glass-sm mb-2">从</label><select v-model="fromUnit" class="w-full px-3 py-3 rounded-[16px] liquid-glass-inset text-white outline-none"><option v-for="unit in unitList" :key="unit.key" :value="unit.key">{{ unit.label }}</option></select></div>
               <button type="button" @click="swapUnits" class="mb-0.5 p-3 rounded-full liquid-glass-inset text-ios-blue hover:text-white transition-colors" aria-label="交换单位"><IconArrowsExchange class="w-4 h-4" /></button>
               <div><label class="block text-[0.75rem] text-zinc-500 text-glass-sm mb-2">到</label><select v-model="toUnit" class="w-full px-3 py-3 rounded-[16px] liquid-glass-inset text-white outline-none"><option v-for="unit in unitList" :key="unit.key" :value="unit.key">{{ unit.label }}</option></select></div>
             </div>

@@ -19,12 +19,12 @@ export const tools = [
   {
     id: 'media-downloader',
     title: '社交平台无水印解析',
-    desc: '支持小红书、微博链接识别，提取无水印原图/视频与文案',
+    desc: '支持小红书、微博、抖音链接识别，提取无水印原图/视频与文案',
     category: '媒体/去水印',
     icon: 'IconDownload',
     route: '/tools/media-downloader',
     status: 'online',
-    keywords: ['无水印', '小红书', '微博', '解析', '下载', '视频'],
+    keywords: ['无水印', '小红书', '微博', '抖音', '解析', '下载', '视频'],
   },
   {
     id: 'photo-bg-changer',
@@ -61,7 +61,7 @@ export const tools = [
   {
     id: 'media-studio',
     title: '自媒体创作安全工作台',
-    desc: '灵感收集 + DeepSeek AI 润色 + 违禁词清洗 + 防折叠实机预览 + 多平台分发',
+    desc: '灵感收集 + AI 润色（需自备 DeepSeek Key）+ 违禁词清洗 + 防折叠预览 + 多平台分发',
     category: '媒体/去水印',
     icon: 'IconSparkles',
     route: '/tools/media-studio',
