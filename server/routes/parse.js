@@ -1103,6 +1103,8 @@ router.get('/proxy-image', async (req, res) => {
 const VIDEO_PROXY_HOSTS = new Set([
   'weibo.com', 'weibo.cn', 'weibocdn.com', 'sinaimg.cn',
   'douyin.com', 'iesdouyin.com', 'pstatp.com', 'ixigua.com', 'bytecdn.com',
+  'douyinvod.com', 'douyinpic.com', 'douyincdn.com', 'douyinstatic.com',
+  'zjcdn.com', 'bytedance.com', 'snssdk.com',
   'xiaohongshu.com', 'xhscdn.com',
 ]);
 function isPrivateIp(address) {

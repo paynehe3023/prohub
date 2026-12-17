@@ -54,8 +54,8 @@
       <!-- 视频卡片 -->
       <div v-if="result.type === 'video' && (result.cover || result.video)" class="liquid-glass overflow-hidden">
         <div class="relative bg-black/20">
-          <video v-if="result.video" :src="proxyVideo(result.video)" :poster="result.cover ? proxyImage(result.cover) : ''"
-            controls preload="metadata" class="w-full max-h-[420px] object-contain mx-auto bg-black" @error="onVideoError($event)">
+          <video v-if="result.video && !videoFailed" :src="proxyVideo(result.video)" :poster="result.cover ? proxyImage(result.cover) : ''"
+            controls preload="metadata" playsinline class="w-full max-h-[420px] object-contain mx-auto bg-black" @error="videoFailed = true">
             您的浏览器不支持视频播放
           </video>
           <img v-else-if="result.cover" :src="proxyImage(result.cover)" referrerpolicy="no-referrer"
@@ -159,7 +159,7 @@ function proxyVideo(url) {
 function buildCopyText() { if(!result.value) return ''; const title=cleanDisplayText(result.value.title), description=cleanDisplayText(result.value.description); const p=[]; if(title) p.push(title); if(description&&description!==title) p.push(description); return p.join('\n\n'); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); } catch { const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } copied.value=true; setTimeout(()=>{copied.value=false;},2000); }
 function onImgError(e) { e.target.style.display='none'; }
-function onVideoError(e) { e.target.style.display='none'; }
+const videoFailed = ref(false);
 
 function inferMediaType(rawUrl) {
   return /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(rawUrl || '') ? 'video' : 'image';
@@ -205,6 +205,7 @@ async function handleParse() {
     const r = await fetch(`${apiConfig.baseURL}${apiConfig.endpoints.parse}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:u}) });
     const d = await r.json();
     if(!d.success) throw new Error(d.error||'解析失败');
+    videoFailed.value = false;
     result.value = d;
     await nextTick(); window.scrollTo({ top:300, behavior:'smooth' });
   } catch(e) { error.value = e.message||'网络请求失败'; }
