@@ -30,7 +30,7 @@
         <button type="button" :disabled="!chain.length" @click="chain = []"
           class="flex-1 py-3 rounded-[16px] bg-ios-red/20 text-ios-red disabled:opacity-40 transition">清空重来</button>
       </div>
-      <p class="text-[0.8125rem] text-zinc-500">例：妈妈 → 哥哥 → 女儿 = 表姐/表妹。部分关系因年龄大小有多种叫法，会给出说明。</p>
+      <p class="text-[0.8125rem] text-zinc-500">例：妈妈 → 哥哥 → 女儿 = 表姐/表妹；妈妈 → 妻子 = 另一个妈妈。链可以点很长，试试爷爷的爷爷的爷爷。</p>
     </div>
   </div>
 </template>
@@ -42,7 +42,7 @@ import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 const relations = ['爸爸', '妈妈', '哥哥', '弟弟', '姐姐', '妹妹', '丈夫', '妻子', '儿子', '女儿'];
 const chain = ref([]);
-function add(r) { if (chain.value.length < 8) chain.value.push(r); }
+function add(r) { if (chain.value.length < 12) chain.value.push(r); }
 const chainText = computed(() => chain.value.length ? `我的${chain.value.join('的')}` : '');
 
 // 称呼转移表：当前称呼 + 下一层关系 -> 新称呼
@@ -75,14 +75,112 @@ const T = {
   '外甥女': { 儿子: '外甥外孙', 女儿: '外甥外孙女' },
 };
 
+// 配偶称呼（含同性配偶趣味叫法）
+const SPOUSE = {
+  '爸爸': { 妻子: '妈妈', 丈夫: '爸爸（另一个爸爸，双倍父爱）' },
+  '妈妈': { 丈夫: '爸爸', 妻子: '妈妈（另一个妈妈，双倍母爱）' },
+  '爷爷': { 妻子: '奶奶', 丈夫: '爷爷（另一个爷爷）' },
+  '奶奶': { 丈夫: '爷爷', 妻子: '奶奶（另一个奶奶）' },
+  '外公': { 妻子: '外婆', 丈夫: '外公（另一个外公）' },
+  '外婆': { 丈夫: '外公', 妻子: '外婆（另一个外婆）' },
+  '伯伯': { 妻子: '伯母', 丈夫: '伯伯（另一个伯伯）' },
+  '叔叔': { 妻子: '婶婶', 丈夫: '叔叔（另一个叔叔）' },
+  '姑姑': { 丈夫: '姑父', 妻子: '姑姑（另一个姑姑）' },
+  '舅舅': { 妻子: '舅妈', 丈夫: '舅舅（另一个舅舅）' },
+  '姨妈': { 丈夫: '姨父', 妻子: '姨妈（另一个姨妈）' },
+  '哥哥': { 妻子: '嫂子', 丈夫: '哥夫' },
+  '弟弟': { 妻子: '弟妹', 丈夫: '弟夫' },
+  '姐姐': { 丈夫: '姐夫', 妻子: '姐妻' },
+  '妹妹': { 丈夫: '妹夫', 妻子: '妹妻' },
+  '儿子': { 妻子: '儿媳', 丈夫: '儿婿' },
+  '女儿': { 丈夫: '女婿', 妻子: '女媳' },
+  '丈夫': { 妻子: '我', 丈夫: '丈夫（另一个丈夫）' },
+  '妻子': { 丈夫: '我', 妻子: '妻子（另一个妻子）' },
+  '孙子': { 妻子: '孙媳', 丈夫: '孙婿' },
+  '孙女': { 丈夫: '孙女婿', 妻子: '孙女媳' },
+  '侄子': { 妻子: '侄媳', 丈夫: '侄婿' },
+  '侄女': { 丈夫: '侄女婿', 妻子: '侄女媳' },
+  '外甥': { 妻子: '外甥媳', 丈夫: '外甥婿' },
+  '外甥女': { 丈夫: '外甥女婿', 妻子: '外甥女媳' },
+};
+
+// 通用推导：表格查不到时按构词规则拼
+function derive(cur, r) {
+  // 配偶
+  if (r === '丈夫' || r === '妻子') {
+    if (SPOUSE[cur]?.[r]) return SPOUSE[cur][r];
+    const base = cur.replace(/（.*）$/, '');
+    if (SPOUSE[base]?.[r]) return SPOUSE[base][r];
+    // 堂哥的妻子=堂嫂，表姐的丈夫=表姐夫……
+    const m = cur.match(/^(堂|表)(哥|弟|姐|妹)/);
+    if (m) {
+      if (r === '妻子') return `${m[1]}${m[2] === '哥' ? '嫂' : m[2] === '弟' ? '弟妹' : m[2] + '妻'}`;
+      return `${m[1]}${m[2] === '姐' ? '姐夫' : m[2] === '妹' ? '妹夫' : m[2] + '夫'}`;
+    }
+    return `${cur}的${r}`;
+  }
+  // 父母辈往上：太爷爷、太太爷爷、高祖父……
+  if (r === '爸爸' || r === '妈妈') {
+    const male = r === '爸爸';
+    if (cur === '爷爷' || cur === '奶奶') return male ? '太爷爷' : '太奶奶';
+    if (cur === '外公' || cur === '外婆') return male ? '太外公' : '太外婆';
+    if (/^太+/.test(cur)) return `太${cur.replace(/奶奶|外婆/g, male ? '爷爷' : '奶奶')}`;
+    if (cur === '伯伯' || cur === '叔叔' || cur === '姑姑') return male ? '爷爷' : '奶奶';
+    if (cur === '舅舅' || cur === '姨妈') return male ? '外公' : '外婆';
+    if (/^(堂|表)/.test(cur)) return male ? '伯伯/叔叔/舅舅' : '姑姑/姨妈';
+    if (cur === '哥哥' || cur === '弟弟' || cur === '姐姐' || cur === '妹妹') return male ? '爸爸' : '妈妈';
+    if (cur === '丈夫') return male ? '公公' : '婆婆';
+    if (cur === '妻子') return male ? '岳父' : '岳母';
+    if (cur === '儿子' || cur === '女儿') return '我/配偶';
+    return `${cur}的${r}`;
+  }
+  // 子女辈往下
+  if (r === '儿子' || r === '女儿') {
+    const male = r === '儿子';
+    if (cur.startsWith('爸爸/')) return male ? '兄弟/堂兄弟' : '姐妹/堂姐妹';
+    if (cur.startsWith('妈妈/')) return male ? '兄弟/表兄弟' : '姐妹/表姐妹';
+    const cousin = cur.match(/^(堂|表)(哥|弟|姐|妹)/);
+    if (cousin) {
+      const [, prefix, sib] = cousin;
+      if (prefix === '堂') return male ? '堂侄' : '堂侄女';
+      return (sib === '哥' || sib === '弟') ? (male ? '表侄' : '表侄女') : (male ? '表外甥' : '表外甥女');
+    }
+    if (cur === '孙子') return male ? '曾孙' : '曾孙女';
+    if (cur === '孙女') return male ? '曾外孙' : '曾外孙女';
+    if (/^曾/.test(cur)) return male ? '玄孙' : '玄孙女';
+    if (/^玄/.test(cur)) return male ? '来孙' : '来孙女';
+    if (cur === '侄子') return male ? '侄孙' : '侄孙女';
+    if (cur === '侄女') return male ? '侄外孙' : '侄外孙女';
+    if (cur === '外甥') return male ? '外甥孙' : '外甥孙女';
+    if (cur === '外甥女') return male ? '外甥外孙' : '外甥外孙女';
+    if (cur === '外孙') return male ? '曾外孙' : '曾外孙女';
+    if (cur === '外孙女') return male ? '曾外外孙' : '曾外外孙女';
+    if (/^(太|高祖)/.test(cur)) return '祖辈的子女（太绕了）';
+    return `${cur}的${r}`;
+  }
+  // 兄弟姐妹：堂表之间互转
+  if (['哥哥', '弟弟', '姐姐', '妹妹'].includes(r)) {
+    const cousin = cur.match(/^(堂|表)(哥|弟|姐|妹)/);
+    if (cousin) return `${cousin[1]}${r[0]}`;
+    if (['哥哥', '弟弟', '姐姐', '妹妹'].includes(cur)) return r;
+    if (cur === '儿子' || cur === '女儿') return maleChild(r);
+    return `${cur}的${r}`;
+  }
+  return `${cur}的${r}`;
+}
+function maleChild(r) {
+  return { 哥哥: '儿子', 弟弟: '儿子', 姐姐: '女儿', 妹妹: '女儿' }[r];
+}
+
 const computedResult = computed(() => {
   let cur = '我';
   for (const r of chain.value) {
-    const next = T[cur]?.[r];
-    if (!next) return { title: `${cur}的${r}`, note: '这条关系链比较绕，通用叫法就是按链读，或直接叫名字吧' };
+    const next = T[cur]?.[r] || derive(cur, r);
     cur = next;
   }
-  const note = cur.includes('/') ? '具体叫法取决于对方年龄比你大还是小' : '';
+  const note = cur.includes('/')
+    ? '具体叫法取决于对方年龄比你大还是小'
+    : cur.includes('双倍') ? '爱不分性别，称呼也不用分 🏳️‍🌈' : '';
   return { title: cur, note };
 });
 const result = computed(() => computedResult.value.title);
