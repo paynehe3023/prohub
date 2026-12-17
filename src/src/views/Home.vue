@@ -36,7 +36,7 @@
         {{ tool.title }}
       </router-link>
     </div>
-    <div ref="catRow" class="scroll-fade-x flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+    <div ref="catRow" class="flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <button v-for="cat in categories" :key="cat.id" @click="selectCategory(cat.id, $event)"
         class="shrink-0 whitespace-nowrap min-h-[44px] px-5 py-2 rounded-full text-[0.875rem] font-semibold tracking-[-0.01em] motion-interactive active:scale-[0.96] text-glass-sm"
         :class="activeCategory === cat.id
