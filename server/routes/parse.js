@@ -192,9 +192,19 @@ function parseXiaohongshu(html) {
           // h5_1080 签名图带「小红书」居中水印；真正的无水印图在 sns-img CDN：
           // https://sns-img-qc.xhscdn.com/{fileId}!nd_dft_wlteh_webp_3（fileId 为路径末段）
           const noWatermarkCandidates = rawCandidates
-            .map((u) => String(u).split('?')[0].split('/').pop()?.split('!')[0])
-            .filter((fid) => fid && /^[0-9a-zA-Z]{20,}$/.test(fid))
-            .map((fid) => `https://sns-img-qc.xhscdn.com/${fid}!nd_dft_wlteh_webp_3`);
+            .map((u) => {
+              try {
+                const parts = new URL(String(u).startsWith('http') ? String(u) : `https:${u}`).pathname.split('/').filter(Boolean);
+                // 去掉签名段：/{yyyymmddHHMM}/{hash}/[notes_pre_post/]{fileId}!h5_1080jpg
+                const rest = /^\d{12}$/.test(parts[0] || '') && /^[0-9a-f]{32}$/i.test(parts[1] || '')
+                  ? parts.slice(2) : parts;
+                if (!rest.length) return '';
+                const key = rest.join('/').split('!')[0];
+                return /^[0-9a-zA-Z/_-]{20,}$/.test(key)
+                  ? `https://sns-img-qc.xhscdn.com/${key}!nd_dft_wlteh_webp_3` : '';
+              } catch { return ''; }
+            })
+            .filter(Boolean);
           const strippedCandidates = [
             ...noWatermarkCandidates,
             ...rawCandidates.map((u) => String(u).replace(/\?.*$/, '')),
