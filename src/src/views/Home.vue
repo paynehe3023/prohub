@@ -1,6 +1,6 @@
 <template>
   <div class="theme-page">
-  <section class="relative pt-14 pb-16 md:pt-16 md:pb-20">
+  <section class="relative pt-12 pb-12 md:pt-14 md:pb-14">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-[1]">
       <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 text-glass-sm mb-6 tracking-[-0.01em]">
         <IconSparkles class="w-3.5 h-3.5 text-ios-blue" /> 免费 · 开源 · 安全
@@ -8,7 +8,7 @@
       <h1 class="text-4xl md:text-6xl lg:text-7xl font-extrabold text-slate-950 dark:text-white leading-[1.05] tracking-[-0.03em] text-glass">
         你的<span class="text-ios-blue">全能工具箱</span>
       </h1>
-      <p class="mt-5 text-base md:text-lg text-slate-600 dark:text-zinc-300 leading-relaxed tracking-[-0.01em] max-w-xl mx-auto text-glass-sm">
+      <p class="mt-5 text-base md:text-lg font-medium text-slate-700 dark:text-zinc-200 leading-relaxed tracking-[-0.01em] max-w-xl mx-auto text-glass-sm">
         社交媒体无水印解析 · 文本处理 · 图片工具 · 实用计算<br/>
         一站解决，无需安装，即开即用
       </p>
@@ -29,7 +29,7 @@
   </section>
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
-    <div class="flex flex-nowrap items-center gap-2 mb-8 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+    <div class="flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <button v-for="cat in categories" :key="cat.id" @click="activeCategory = cat.id"
         class="shrink-0 whitespace-nowrap min-h-[44px] px-5 py-2 rounded-full text-[0.875rem] font-semibold tracking-[-0.01em] motion-interactive active:scale-[0.96] text-glass-sm"
         :class="activeCategory === cat.id
@@ -93,24 +93,13 @@ useHead({ title: 'proHub - 全能在线工具箱' });
 const activeCategory = ref('all');
 const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
 function openAbout() {
-  window.dispatchEvent(new Event('prohub:open-about'));
+  window.dispatchEvent(new Event('prohub-open-about'));
 }
 </script>
 
 <style scoped>
+/* 只留一点高度防筛选时页面跳动，不再用固定大高度撑出空白 */
 .home-tools {
-  min-height: 800px;
-}
-
-@media (max-width: 1023px) {
-  .home-tools {
-    min-height: 1250px;
-  }
-}
-
-@media (max-width: 639px) {
-  .home-tools {
-    min-height: 2150px;
-  }
+  min-height: 320px;
 }
 </style>
