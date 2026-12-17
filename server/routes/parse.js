@@ -74,8 +74,9 @@ function assertPublicRedirect(options) {
 
 async function fetchPage(url, opts = {}) {
   const platform = detectPlatform(url);
-  // 小红书必须用桌面 UA 以获取原始无水印图（nd_dft），移动 UA 会返回 h5_1080 缩略图
-  const ua = platform === 'xiaohongshu' ? DESKTOP_UA : (opts.mobile ? MOBILE_UA : randomUA());
+  // 小红书桌面 UA 现会被重定向到登录墙拿不到笔记数据，改用移动 UA；
+  // 移动端返回的 h5_1080 图由 parseXiaohongshu 转 nd_dft 无水印原图
+  const ua = opts.ua || (platform === 'xiaohongshu' || opts.mobile ? MOBILE_UA : randomUA());
   const cookie = PLATFORM_COOKIES[platform] || '';
   const referer = opts.referer || {
     xiaohongshu: 'https://www.xiaohongshu.com/',
@@ -243,7 +244,8 @@ function parseXiaohongshu(html) {
   // 策略 2.5: 从 meta[property="og:image"] 提取封面图
   if (media.length === 0) {
     const ogImg = metaContent($, 'meta[property="og:image"]');
-    if (ogImg) {
+    // picasso-static/fe-platform 是站点占位图（登录墙/通用封面），不是笔记图片
+    if (ogImg && !/picasso-static|fe-platform/.test(ogImg)) {
       const clean = xhsToNdDft(ogImg.replace(/\?.*$/, ''));
       if (!isWatermarkedImageUrl(clean)) {
         media.push({ type: 'image', url: clean, thumb: ogImg });
