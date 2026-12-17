@@ -7,6 +7,7 @@
 export const tools = [
   {
     id: 'realtime-clipboard',
+    mode: 'server',
     title: '网页极速剪贴板',
     desc: '免登录房间式剪贴板，支持文本、图片和文件跨端实时同步',
     category: '协作同步',
@@ -18,6 +19,7 @@ export const tools = [
   },
   {
     id: 'media-downloader',
+    mode: 'server',
     title: '社交平台无水印解析',
     desc: '支持小红书、微博、抖音链接识别，提取无水印原图/视频与文案',
     category: '媒体/去水印',
@@ -28,6 +30,7 @@ export const tools = [
   },
   {
     id: 'photo-bg-changer',
+    mode: 'server',
     title: '证件照一键换底',
     desc: 'AI 智能抠图 + 常用证件底色，快速生成标准证件照',
     category: '媒体/去水印',
@@ -38,6 +41,7 @@ export const tools = [
   },
   {
     id: 'cidr-calculator',
+    mode: 'local',
     title: 'CIDR 子网划分校验器',
     desc: '纯前端 IPv4 子网划分、重叠检测、可视化区间与 ACL 导出',
     category: '实用计算',
@@ -49,6 +53,7 @@ export const tools = [
   },
   {
     id: 'text-formatter',
+    mode: 'local',
     title: '文本格式化工具',
     desc: 'JSON 格式化、Base64 与 URL 编解码、大小写和空白处理等文本工具',
     category: '文本处理',
@@ -60,6 +65,7 @@ export const tools = [
   },
   {
     id: 'media-studio',
+    mode: 'local',
     title: '自媒体创作安全工作台',
     desc: '灵感收集 + 违禁词清洗 + 防折叠预览 + 多平台分发',
     category: '媒体/去水印',
@@ -71,6 +77,7 @@ export const tools = [
   },
   {
     id: 'video-extractor-studio',
+    mode: 'server',
     title: '视频提取工作台',
     desc: '本地预览视频并提取字幕、语音转录稿和背景音乐',
     category: '媒体/去水印',
@@ -82,6 +89,7 @@ export const tools = [
   },
   {
     id: 'image-compress',
+    mode: 'local',
     title: '全能极速图片处理工作台',
     desc: '纯前端图片压缩、裁剪、水印、格式转换、拼长图与九宫格',
     category: '媒体/去水印',
@@ -93,6 +101,7 @@ export const tools = [
   },
   {
     id: 'color-palette',
+    mode: 'local',
     title: '调色板生成器',
     desc: '智能配色方案生成、渐变色预览、Tailwind CSS色板一键复制',
     category: '实用计算',
@@ -104,6 +113,7 @@ export const tools = [
   },
   {
     id: 'unit-converter',
+    mode: 'local',
     title: '全能单位换算',
     desc: '长度、重量、温度、存储容量、汇率等多种单位在线换算',
     category: '实用计算',

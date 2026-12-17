@@ -31,13 +31,18 @@ function discardUpload(id, session) {
 }
 
 app.post('/video-upload/sessions', express.json({ limit: '1mb' }), (req, res) => {
+  const ip = req.headers['cf-connecting-ip'] || req.ip || 'unknown';
+  const mine = [...uploadSessions.values()].filter((x) => x.ip === ip).length;
+  if (mine >= 2 || uploadSessions.size >= 8) {
+    return res.status(429).json({ error: '同时上传的视频过多，请等当前任务完成后再试' });
+  }
   const { filename, size, type } = req.body || {};
   if (!filename || !Number.isSafeInteger(size) || size < 1 || size > uploadSizeLimit) return res.status(400).json({ error: '无效的视频文件信息' });
   const id = crypto.randomUUID();
   const filePath = path.join(uploadDir, id + path.extname(filename).toLowerCase());
   fs.closeSync(fs.openSync(filePath, 'w'));
   const chunkCount = Math.ceil(size / uploadChunkLimit);
-  const session = { filename, size, type: type || 'video/mp4', filePath, received: 0, chunks: new Set(), pendingChunks: new Set(), uploadedIndices: new Set(), chunkCount };
+  const session = { ip, filename, size, type: type || 'video/mp4', filePath, received: 0, chunks: new Set(), pendingChunks: new Set(), uploadedIndices: new Set(), chunkCount };
   session.expiry = setTimeout(() => discardUpload(id, session), uploadSessionTtl);
   session.expiry.unref?.();
   uploadSessions.set(id, session);
@@ -191,12 +196,62 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
+// ---- 对外防护：客户端 IP / 重任务并发 / 健康检查 ----
+function clientIp(req) {
+  return req.headers['cf-connecting-ip'] || req.ip || 'unknown';
+}
+// 全局 + 单 IP 并发上限，超限返回 429，避免重任务（抠图/视频）拖垮整机
+function concurrencyLimit({ global: globalMax, perIp }) {
+  let active = 0;
+  const byIp = new Map();
+  return (req, res, next) => {
+    const ip = clientIp(req);
+    if (active >= globalMax || (byIp.get(ip) || 0) >= perIp) {
+      return res.status(429).json({ ok: false, error: '当前处理任务较多，请稍后再试' });
+    }
+    active += 1;
+    byIp.set(ip, (byIp.get(ip) || 0) + 1);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      active -= 1;
+      byIp.set(ip, Math.max(0, (byIp.get(ip) || 1) - 1));
+    };
+    res.on('finish', release);
+    res.on('close', release);
+    return next();
+  };
+}
+async function probe(url, timeoutMs = 3000) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    return r.ok || r.status < 500;
+  } catch { return false; }
+}
+app.get('/api/health', async (req, res) => {
+  const rembgUrl = process.env.REMBG_URL || 'http://rembg:7000';
+  const [rembg, worker] = await Promise.all([
+    probe(`${rembgUrl}/`),
+    probe(`${videoWorkerUrl}/health`),
+  ]);
+  res.json({
+    ok: rembg && worker,
+    services: { prohub: true, rembg, videoWorker: worker },
+    uptimeSec: Math.floor(process.uptime()),
+    time: new Date().toISOString(),
+  });
+});
+
 // ---- API 限流（内存滑动窗口，按客户端 IP）----
 // 站点在 Cloudflare Tunnel 后，优先取 CF-Connecting-IP；直连时回退 req.ip
 function rateLimit({ windowMs, max }) {
   const hits = new Map();
   return (req, res, next) => {
-    const ip = req.headers['cf-connecting-ip'] || req.ip || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
     const list = (hits.get(ip) || []).filter((t) => now - t < windowMs);
     if (list.length >= max) {
@@ -213,6 +268,9 @@ app.use('/api/feedback', rateLimit({ windowMs: 10 * 60 * 1000, max: 5 }));
 app.use('/api/admin/notifications/login', rateLimit({ windowMs: 10 * 60 * 1000, max: 10 }));
 app.use('/api/remove-bg', rateLimit({ windowMs: 60 * 1000, max: 20 }));
 app.use('/api/replace-bg', rateLimit({ windowMs: 60 * 1000, max: 20 }));
+// 抠图吃 CPU：全局同时最多 2 个、单 IP 1 个
+app.use('/api/remove-bg', concurrencyLimit({ global: 2, perIp: 1 }));
+app.use('/api/replace-bg', concurrencyLimit({ global: 2, perIp: 1 }));
 
 // ---- API routes ----
 app.use('/api', parseRoute);

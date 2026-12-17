@@ -23,7 +23,14 @@
       </div>
     </div>
 
-    <div v-if="error" class="mb-6 p-4 rounded-[20px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red text-glass-sm">{{ error }}</div>
+    <div v-if="error" class="mb-6 p-4 rounded-[20px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red text-glass-sm">
+      <p>{{ error }}</p>
+      <p class="mt-1 text-[0.8125rem] opacity-80">平台规则可能已变更。把这条链接反馈给站长，有助于尽快修复。</p>
+      <button @click="reportFailure" :disabled="reported"
+        class="mt-2.5 px-3.5 py-1.5 rounded-full bg-ios-red/25 hover:bg-ios-red/35 text-[0.8125rem] font-medium transition disabled:opacity-60">
+        {{ reported ? '已反馈，感谢' : '反馈这条链接' }}
+      </button>
+    </div>
 
     <div v-if="result" class="space-y-4">
 
@@ -157,9 +164,19 @@ function proxyVideo(url) {
   return url;
 }
 function buildCopyText() { if(!result.value) return ''; const title=cleanDisplayText(result.value.title), description=cleanDisplayText(result.value.description); const p=[]; if(title) p.push(title); if(description&&description!==title) p.push(description); return p.join('\n\n'); }
+async function reportFailure() {
+  try {
+    await fetch(`${apiConfig.baseURL}/feedback`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'Bug 提交', content: `去水印解析失败：${inputUrl.value.trim()}（错误：${error.value}）`.slice(0, 500) }),
+    });
+  } catch {}
+  reported.value = true;
+}
 async function copyText(t) { try { await navigator.clipboard.writeText(t); } catch { const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } copied.value=true; setTimeout(()=>{copied.value=false;},2000); }
 function onImgError(e) { e.target.style.display='none'; }
 const videoFailed = ref(false);
+const reported = ref(false);
 
 function inferMediaType(rawUrl) {
   return /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(rawUrl || '') ? 'video' : 'image';
@@ -200,7 +217,7 @@ async function downloadSingle(rawUrl, type = inferMediaType(rawUrl)) {
 }
 async function handleParse() {
   const u = inputUrl.value.trim(); if(!u) return;
-  error.value=''; result.value=null; loading.value=true;
+  error.value=''; result.value=null; loading.value=true; reported.value=false;
   try {
     const r = await fetch(`${apiConfig.baseURL}${apiConfig.endpoints.parse}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:u}) });
     const d = await r.json();

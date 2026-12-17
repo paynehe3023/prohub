@@ -20,9 +20,13 @@
     <p class="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed tracking-[-0.01em] line-clamp-2 text-glass-sm">
       {{ tool.desc }}
     </p>
-    <div class="mt-auto pt-4">
+    <div class="mt-auto pt-4 flex flex-wrap gap-1.5">
       <span class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">
         {{ tool.category }}
+      </span>
+      <span v-if="tool.mode" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm"
+        :class="tool.mode === 'local' ? 'text-ios-green' : 'text-ios-orange'">
+        {{ tool.mode === 'local' ? '本地处理' : '需上传服务器' }}
       </span>
     </div>
   </router-link>

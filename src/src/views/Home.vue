@@ -29,6 +29,13 @@
   </section>
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
+    <div v-if="recentTools.length && activeCategory === 'all'" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+      <span class="shrink-0 text-[0.8125rem] text-slate-500 dark:text-zinc-400 text-glass-sm">最近使用</span>
+      <router-link v-for="tool in recentTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 active:scale-[0.96] transition text-glass-sm">
+        {{ tool.title }}
+      </router-link>
+    </div>
     <div class="flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <button v-for="cat in categories" :key="cat.id" @click="activeCategory = cat.id"
         class="shrink-0 whitespace-nowrap min-h-[44px] px-5 py-2 rounded-full text-[0.875rem] font-semibold tracking-[-0.01em] motion-interactive active:scale-[0.96] text-glass-sm"
@@ -39,7 +46,7 @@
       </button>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <ToolCard v-for="tool in filteredTools" :key="tool.id" :tool="tool" />
+      <ToolCard v-for="tool in filteredTools" :key="tool.id" :tool="tool" @click="rememberTool(tool.id)" />
     </div>
     <div v-if="filteredTools.length === 0" class="text-center py-20">
       <IconMoodEmpty class="w-14 h-14 mx-auto text-slate-300 dark:text-white/20 mb-3" />
@@ -92,6 +99,13 @@ import ToolCard from '../components/ToolCard.vue';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const activeCategory = ref('all');
 const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
+const RECENT_KEY = 'prohub-recent-tools';
+const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
+const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));
+function rememberTool(id) {
+  recentIds.value = [id, ...recentIds.value.filter((x) => x !== id)].slice(0, 5);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds.value)); } catch {}
+}
 function openAbout() {
   window.dispatchEvent(new Event('prohub-open-about'));
 }
