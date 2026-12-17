@@ -196,6 +196,36 @@ const routes = [
     },
   },
   {
+    path: '/tools/short-link',
+    name: 'ShortLink',
+    component: () => import('../views/tools/ShortLink.vue'),
+    meta: {
+      title: '短链接生成 - proHub',
+      description: '免费短链接生成，长网址一键缩短，永久有效不跳广告。',
+      keywords: '短链接,短网址,URL缩短',
+    },
+  },
+  {
+    path: '/tools/markdown-studio',
+    name: 'MarkdownStudio',
+    component: () => import('../views/tools/MarkdownStudio.vue'),
+    meta: {
+      title: 'Markdown 在线编辑器 - proHub',
+      description: '在线 Markdown 编辑器，实时预览、自动保存草稿、复制 HTML、下载 .md 文件。',
+      keywords: 'Markdown编辑器,在线预览,写作',
+    },
+  },
+  {
+    path: '/tools/data-studio',
+    name: 'DataStudio',
+    component: () => import('../views/tools/DataStudio.vue'),
+    meta: {
+      title: 'JSON 转 CSV / CSV 转 JSON - proHub',
+      description: 'JSON 数组转表格与 CSV、CSV 转 JSON，纯前端本地转换，数据不上传。',
+      keywords: 'JSON转CSV,CSV转JSON,JSON转表格,数据转换',
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('../views/NotFound.vue'),

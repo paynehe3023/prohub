@@ -1,0 +1,165 @@
+<template>
+  <div class="theme-page max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+    <BreadcrumbNav label="JSON / CSV 数据工坊" />
+    <div class="liquid-glass p-5 sm:p-6 space-y-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
+          <IconTable class="w-4 h-4 text-ios-blue" /> 纯前端 · 数据不上传
+        </div>
+        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">JSON / CSV 数据工坊</h1>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换。</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button v-for="t in tabs" :key="t.key" type="button" @click="tab = t.key"
+          class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+          :class="tab === t.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
+          {{ t.label }}
+        </button>
+        <label class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition cursor-pointer">
+          导入文件
+          <input type="file" class="hidden" accept=".json,.csv,.txt" @change="onFile" />
+        </label>
+      </div>
+
+      <textarea v-model="input" rows="8" spellcheck="false"
+        class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"
+        :placeholder="tab === 'json2csv' ? '[{&quot;name&quot;:&quot;张三&quot;,&quot;age&quot;:28},{&quot;name&quot;:&quot;李四&quot;,&quot;age&quot;:31}]' : 'name,age&#10;张三,28&#10;李四,31'"></textarea>
+
+      <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+
+      <template v-if="table">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[0.8125rem] text-zinc-400">{{ table.rows.length }} 行 · {{ table.cols.length }} 列</span>
+          <span class="flex-1"></span>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(output)">
+            {{ copied ? '已复制' : (tab === 'json2csv' ? '复制 CSV' : '复制 JSON') }}
+          </button>
+          <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="download">
+            下载 {{ tab === 'json2csv' ? '.csv' : '.json' }}
+          </button>
+        </div>
+        <div class="overflow-auto max-h-[50vh] rounded-[18px] liquid-glass-inset">
+          <table class="w-full text-[0.8125rem]">
+            <thead class="sticky top-0 bg-black/40 backdrop-blur">
+              <tr><th v-for="c in table.cols" :key="c" class="px-3.5 py-2.5 text-left font-semibold text-zinc-200 whitespace-nowrap">{{ c }}</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, i) in table.rows.slice(0, 200)" :key="i" class="border-t border-white/5">
+                <td v-for="c in table.cols" :key="c" class="px-3.5 py-2 text-zinc-300 whitespace-nowrap">{{ row[c] ?? '' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="table.rows.length > 200" class="text-[0.8125rem] text-zinc-500">预览只显示前 200 行，导出包含全部 {{ table.rows.length }} 行。</p>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import { IconTable } from '@tabler/icons-vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+
+const tabs = [
+  { key: 'json2csv', label: 'JSON → 表格 / CSV' },
+  { key: 'csv2json', label: 'CSV → JSON' },
+];
+const tab = ref('json2csv');
+const input = ref('');
+const copied = ref(false);
+
+async function onFile(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  input.value = await f.text();
+  if (/\.csv$/i.test(f.name)) tab.value = 'csv2json';
+  else if (/\.json$/i.test(f.name)) tab.value = 'json2csv';
+}
+
+function flatten(obj, prefix = '', out = {}) {
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out);
+    else out[key] = Array.isArray(v) ? JSON.stringify(v) : v;
+  }
+  return out;
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.length > 1 || row[0] !== '') rows.push(row);
+  return rows;
+}
+
+const parsed = computed(() => {
+  const text = input.value.trim();
+  if (!text) return { table: null, error: '' };
+  try {
+    if (tab.value === 'json2csv') {
+      const data = JSON.parse(text);
+      const arr = Array.isArray(data) ? data : [data];
+      if (!arr.length || arr.some((x) => !x || typeof x !== 'object' || Array.isArray(x))) {
+        throw new Error('需要 JSON 对象数组，例如 [{"name":"张三"}]');
+      }
+      const rows = arr.map((x) => flatten(x));
+      const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+      return { table: { cols, rows }, error: '' };
+    }
+    const raw = parseCsv(text);
+    if (raw.length < 2) throw new Error('CSV 至少需要表头和一行数据');
+    const cols = raw[0].map((c) => c.trim() || '列');
+    const rows = raw.slice(1).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ''])));
+    return { table: { cols, rows }, error: '' };
+  } catch (e) {
+    return { table: null, error: e.message };
+  }
+});
+const table = computed(() => parsed.value.table);
+const error = computed(() => parsed.value.error);
+
+const output = computed(() => {
+  if (!table.value) return '';
+  const { cols, rows } = table.value;
+  if (tab.value === 'csv2json') return JSON.stringify(rows, null, 2);
+  const escCell = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [cols.join(','), ...rows.map((r) => cols.map((c) => escCell(r[c])).join(','))].join('\n');
+});
+
+async function copy(t) {
+  try { await navigator.clipboard.writeText(t); } catch {}
+  copied.value = true;
+  setTimeout(() => { copied.value = false; }, 1500);
+}
+function download() {
+  const isCsv = tab.value === 'json2csv';
+  const blob = new Blob([(isCsv ? '\ufeff' : '') + output.value], { type: isCsv ? 'text/csv' : 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = isCsv ? 'data.csv' : 'data.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+</script>

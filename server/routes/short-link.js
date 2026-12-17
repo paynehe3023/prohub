@@ -1,0 +1,87 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const router = express.Router();
+
+// 通用短链接：POST /api/short { url } -> { id, path }；GET /s/:id 302 跳转
+// 记录落盘持久化（与收款码短链同一数据卷），不设过期。
+const store = new Map();
+const MAX_ENTRIES = 100_000;
+const DATA_FILE = process.env.SHORT_DATA_FILE || path.join(__dirname, '..', 'data', 'short-links.json');
+
+function loadStore() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    for (const [id, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry.url === 'string') store.set(id, entry);
+    }
+    console.log(`[Short link] 已加载 ${store.size} 条短链`);
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('[Short link] 加载失败:', err.message);
+  }
+}
+let saveTimer = null;
+function persistStore() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(store)));
+      fs.renameSync(tmp, DATA_FILE);
+    } catch (err) {
+      console.error('[Short link] 落盘失败:', err.message);
+    }
+  }, 500);
+  saveTimer.unref?.();
+}
+loadStore();
+
+function createId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let id = '';
+  for (let i = 0; i < 7; i++) id += chars[crypto.randomInt(chars.length)];
+  return id;
+}
+
+router.post('/short', (req, res) => {
+  const raw = String(req.body?.url || '').trim();
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return res.status(400).json({ ok: false, error: '链接格式不正确，请粘贴完整的 http(s) 链接' });
+  }
+  if (!/^https?:$/.test(url.protocol)) {
+    return res.status(400).json({ ok: false, error: '只支持 http/https 链接' });
+  }
+  if (raw.length > 4096) return res.status(400).json({ ok: false, error: '链接太长' });
+  // 防自引用死循环
+  if (/^\/s\/[A-Za-z0-9]+$/.test(url.pathname) && /prohub\.paynehe\.me$/i.test(url.hostname)) {
+    return res.status(400).json({ ok: false, error: '不能对本站短链再次缩短' });
+  }
+  let id;
+  do { id = createId(); } while (store.has(id));
+  store.set(id, { url: raw, createdAt: Date.now(), clicks: 0 });
+  if (store.size > MAX_ENTRIES) {
+    const evict = Math.floor(MAX_ENTRIES * 0.1);
+    let n = 0;
+    for (const key of store.keys()) { store.delete(key); if (++n >= evict) break; }
+  }
+  persistStore();
+  res.json({ ok: true, id, path: `/s/${id}` });
+});
+
+// 跳转（在 index.js 中挂到 SPA fallback 之前）
+function redirectHandler(req, res) {
+  const entry = store.get(req.params.id);
+  if (!entry) return res.status(404).send('短链不存在或已失效');
+  entry.clicks = (entry.clicks || 0) + 1;
+  persistStore();
+  res.redirect(302, entry.url);
+}
+
+module.exports = { router, redirectHandler };
