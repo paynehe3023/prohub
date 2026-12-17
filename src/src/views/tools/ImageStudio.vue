@@ -104,7 +104,7 @@
           <p v-if="qrOriginHint" class="mt-2 rounded-xl border border-ios-orange/40 bg-ios-orange/10 px-3 py-2 text-[0.6875rem] text-ios-orange">{{ qrOriginHint }}</p>
         </section>
 
-        <section v-else class="liquid-glass p-4">
+        <section v-else-if="activeTab !== 'qrgen'" class="liquid-glass p-4">
           <div class="flex items-center justify-between gap-3 mb-3">
             <div>
               <h2 class="text-sm font-semibold text-white text-glass">图片队列</h2>
@@ -357,6 +357,35 @@
             </label>
           </div>
 
+          <div v-else-if="activeTab === 'qrgen'" class="space-y-4">
+            <div>
+              <h2 class="text-sm font-semibold text-white text-glass">二维码生成</h2>
+              <p class="text-[0.6875rem] text-zinc-500 mt-1">输入文本或网址，实时生成二维码，纯本地处理。</p>
+            </div>
+            <label class="block text-xs text-zinc-400">内容
+              <textarea v-model="qrGenText" rows="3" placeholder="https://example.com 或任意文本" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none resize-none" @input="renderQrGen"></textarea>
+            </label>
+            <label class="block text-xs text-zinc-400">尺寸 {{ qrGenSize }}px
+              <input v-model.number="qrGenSize" type="range" min="256" max="2048" step="64" class="mt-2 w-full accent-[#007AFF]" @input="renderQrGen" />
+            </label>
+            <div>
+              <p class="text-xs text-zinc-400 mb-2">容错等级</p>
+              <div class="grid grid-cols-4 gap-2">
+                <button v-for="lvl in (['L','M','Q','H'] as const)" :key="lvl" type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenLevel === lvl ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenLevel = lvl; renderQrGen()">{{ lvl }}</button>
+              </div>
+              <p class="text-[0.625rem] text-zinc-500 mt-1">等级越高，破损/遮挡后越能识别，码点越密。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block text-xs text-zinc-400">前景色
+                <input v-model="qrGenFg" type="color" class="mt-1 w-full h-9 rounded-xl liquid-glass-inset cursor-pointer" @input="renderQrGen" />
+              </label>
+              <label class="block text-xs text-zinc-400">背景色
+                <input v-model="qrGenBg" type="color" class="mt-1 w-full h-9 rounded-xl liquid-glass-inset cursor-pointer" @input="renderQrGen" />
+              </label>
+            </div>
+            <p v-if="qrGenError" class="rounded-xl border border-ios-red/40 bg-ios-red/10 px-3 py-2 text-[0.6875rem] text-ios-red">{{ qrGenError }}</p>
+          </div>
+
           <div v-else-if="activeTab === 'qrcode'" class="space-y-4">
             <div>
               <h2 class="text-sm font-semibold text-white text-glass">二维码合并</h2>
@@ -383,7 +412,7 @@
             <p class="text-[0.6875rem] text-zinc-500">当前队列 {{ files.length }} 张，至少需要 2 张图片。</p>
           </div>
 
-          <button v-if="activeTab !== 'qrcode'" type="button" class="w-full btn-ios btn-ios-primary justify-center" :disabled="!currentImage || isProcessing || (activeTab === 'compose' && files.length < 2)" @click="runPrimaryAction">
+          <button v-if="activeTab !== 'qrcode' && activeTab !== 'qrgen'" type="button" class="w-full btn-ios btn-ios-primary justify-center" :disabled="!currentImage || isProcessing || (activeTab === 'compose' && files.length < 2)" @click="runPrimaryAction">
             {{ isProcessing ? '处理中...' : primaryActionLabel }}
           </button>
           <button v-if="activeTab === 'compose'" type="button" class="w-full btn-ios btn-ios-glass justify-center" :disabled="!currentImage || isProcessing" @click="createNineGridAndScroll">
@@ -394,6 +423,23 @@
 
       <main class="min-w-0 space-y-5">
         <!-- 二维码合并：结果区（进度条 / 合并二维码 / 文字编辑 / 下载） -->
+        <section v-if="activeTab === 'qrgen'" class="liquid-glass p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-white text-glass">生成结果</h2>
+              <p class="text-xs text-zinc-500 mt-1">扫码即可打开内容；下载 PNG 适合打印，SVG 适合设计稿。</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" class="btn-ios btn-ios-primary" :disabled="!qrGenDataUrl" @click="downloadQrGen('png')">下载 PNG</button>
+              <button type="button" class="btn-ios btn-ios-glass" :disabled="!qrGenDataUrl" @click="downloadQrGen('svg')">下载 SVG</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-center rounded-[20px] bg-black/10 border border-white/10 py-10">
+            <img v-if="qrGenDataUrl" :src="qrGenDataUrl" alt="生成的二维码" class="w-64 h-64 rounded-xl bg-white p-2" />
+            <p v-else class="text-sm text-zinc-500">在左侧输入内容后自动生成</p>
+          </div>
+        </section>
+
         <section ref="qrResultSection" v-if="activeTab === 'qrcode'" class="liquid-glass p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -436,7 +482,7 @@
           </div>
         </section>
 
-        <section v-else class="liquid-glass p-4 sm:p-5">
+        <section v-else-if="activeTab !== 'qrgen'" class="liquid-glass p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-base font-semibold text-white text-glass">预览</h2>
@@ -527,7 +573,7 @@ import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
 import { apiConfig } from '../../config/api';
 
-type StudioTab = 'compress' | 'resize' | 'privacy' | 'convert' | 'compose' | 'qrcode';
+type StudioTab = 'compress' | 'resize' | 'privacy' | 'convert' | 'compose' | 'qrcode' | 'qrgen';
 type MaskStyle = 'mosaic' | 'black' | 'white' | 'blur';
 type ComposeDirection = 'vertical' | 'horizontal';
 
@@ -604,6 +650,7 @@ const tabs: Array<{ id: StudioTab; label: string; symbol: string }> = [
   { id: 'convert', label: '格式转换', symbol: '⇄' },
   { id: 'compose', label: '拼接九宫格', symbol: '▦' },
   { id: 'qrcode', label: '二维码合并', symbol: '◈' },
+  { id: 'qrgen', label: '二维码生成', symbol: '▣' },
 ];
 
 const presets: Preset[] = [
@@ -1059,6 +1106,50 @@ function switchTab(tab: StudioTab): void {
   if (tab === 'resize' && currentImage.value && !cropRect.value) cropRect.value = fullImageRect();
   nextTick(schedulePreviewDraw);
 }
+
+// ---------- 二维码生成 ----------
+const qrGenText = ref('https://prohub.paynehe.me/');
+const qrGenSize = ref(1024);
+const qrGenLevel = ref<'L' | 'M' | 'Q' | 'H'>('M');
+const qrGenFg = ref('#000000');
+const qrGenBg = ref('#ffffff');
+const qrGenDataUrl = ref('');
+const qrGenError = ref('');
+
+async function renderQrGen(): Promise<void> {
+  const text = qrGenText.value.trim();
+  qrGenError.value = '';
+  if (!text) { qrGenDataUrl.value = ''; return; }
+  try {
+    qrGenDataUrl.value = await QRCode.toDataURL(text, {
+      width: qrGenSize.value,
+      margin: 2,
+      errorCorrectionLevel: qrGenLevel.value,
+      color: { dark: qrGenFg.value, light: qrGenBg.value },
+    });
+  } catch {
+    qrGenDataUrl.value = '';
+    qrGenError.value = '内容太长，超出二维码容量，请缩短后重试。';
+  }
+}
+
+async function downloadQrGen(format: 'png' | 'svg'): Promise<void> {
+  const text = qrGenText.value.trim();
+  if (!text) return;
+  try {
+    const url = format === 'png'
+      ? qrGenDataUrl.value
+      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await QRCode.toString(text, { type: 'svg', margin: 2, errorCorrectionLevel: qrGenLevel.value, color: { dark: qrGenFg.value, light: qrGenBg.value } }))}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qrcode.${format}`;
+    a.click();
+  } catch {
+    qrGenError.value = '生成失败，请缩短内容后重试。';
+  }
+}
+
+watch(activeTab, (tab) => { if (tab === 'qrgen' && !qrGenDataUrl.value) void renderQrGen(); });
 
 // ---------- 二维码合并 ----------
 const qrAlipayImg = ref<{ url: string; name: string } | null>(null);
