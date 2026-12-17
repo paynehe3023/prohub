@@ -1,7 +1,7 @@
 <template>
   <header
     class="relative sticky top-3 z-50 mx-auto max-w-[95%] liquid-glass-strong bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800"
-    :class="{ 'app-header-hidden': headerHidden }"
+    :style="headerStyle"
   >
     <div class="px-5 sm:px-6">
       <div class="flex items-center justify-between h-14">
@@ -258,7 +258,13 @@ function handleAboutRequest() {
 
 defineExpose({ refreshNotificationReadState });
 
-const { hidden: headerHidden } = useHideOnScroll({ idleTimeout: 0 });
+const { progress: headerProgress } = useHideOnScroll({ idleTimeout: 0 });
+const headerStyle = computed(() => ({
+  opacity: 1 - headerProgress.value,
+  transform: `translateY(${-headerProgress.value * 130}%)`,
+  pointerEvents: headerProgress.value > 0.5 ? 'none' : 'auto',
+  transition: 'opacity 90ms linear, transform 90ms linear',
+}));
 
 onMounted(() => {
   loadNotificationStatus();

@@ -1,128 +1,68 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 /**
- * 滚动方向隐藏 / 静置隐藏（AppHeader 顶栏 + 底部浮动按钮 共用）
- *
- * 行为（仅移动端生效；电脑端常显，永不隐藏）：
- * - 距顶部 < topOffset(72px)：常显（iOS 橡皮筋负值也视为顶部附近）
- * - 开始向下滚动（同方向累积 ≥ dirThreshold）：立即隐藏
- * - 开始向上滚动（同方向累积 ≥ dirThreshold）：立即显示
- * - 滚动方向反转时重置累积，避免轻微抖动造成反复切换
- * - 静置 5 秒无任何滚动：隐藏（再次滚动/触摸时先恢复显示计时）
- *
- * 设备判定：pointer: coarse（以触屏为主指针的设备 = 手机/平板）。
- * 方向响应使用 rAF 节流 + passive 监听，静置计时器独立于滚动事件。
+ * 滚动跟手渐隐（AppHeader 顶栏 + 面包屑 + 底部浮动按钮 共用）
+ * - progress 0→1 随滚动距离线性变化：向下滚 range 像素完全隐藏，向上滚同样距离完全显示
+ * - 停在哪淡到哪，不做二段式跳变；方向反转立即跟随
+ * - 距顶部 < topOffset：progress 强制 0（常显）
+ * - idleTimeout > 0 时静置超时自动隐藏（浮动按钮用）；0 表示不静置隐藏
+ * - hidden 为 progress>=1 的布尔兼容层
+ * 仅移动端/触屏生效，电脑端常显。
  */
-
 function isTouchPrimaryDevice() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
 export function useHideOnScroll(options = {}) {
-  const {
-    topOffset = 72,
-    dirThreshold = 3, // 同方向累积像素，大于 1 防止 iOS 1px 级滚动抖动
-    idleTimeout = 5000, // 静置 5 秒
-  } = options;
-
-  const hidden = ref(false);
-  let enabled = false; // 仅移动端启用隐藏逻辑
+  const { topOffset = 72, range = 48, idleTimeout = 5000 } = options;
+  const progress = ref(0);
+  const hidden = computed(() => progress.value >= 1);
+  let enabled = false;
   let lastScrollY = 0;
-  let acc = 0; // 同方向滚动累积
   let rafId = 0;
   let idleTimer = 0;
+  let acc = 0;
 
   function clearIdleTimer() {
-    if (idleTimer) {
-      window.clearTimeout(idleTimer);
-      idleTimer = 0;
-    }
+    if (idleTimer) { window.clearTimeout(idleTimer); idleTimer = 0; }
   }
-
   function resetIdleTimer() {
     clearIdleTimer();
     if (!idleTimeout) return;
     idleTimer = window.setTimeout(() => {
-      // 静置到达：只要不在顶部附近，就隐藏
-      if (window.scrollY >= topOffset) {
-        hidden.value = true;
-      }
+      if (window.scrollY >= topOffset) { acc = range; progress.value = 1; }
     }, idleTimeout);
   }
-
   function handleScroll() {
-    if (!enabled) return;
-    if (rafId) return;
+    if (!enabled || rafId) return;
     rafId = window.requestAnimationFrame(() => {
       rafId = 0;
       const currentY = window.scrollY;
       const delta = currentY - lastScrollY;
       lastScrollY = currentY;
-
-      // 顶部附近：强制显示并重置累积 / 静置计时
-      if (currentY < topOffset) {
-        hidden.value = false;
-        acc = 0;
-        resetIdleTimer();
-        return;
-      }
-
-      if (delta === 0) {
-        resetIdleTimer();
-        return;
-      }
-
-      // 方向反转：清零累积重新计算
-      if (acc !== 0 && (delta > 0 ? acc < 0 : acc > 0)) {
-        acc = 0;
-      }
-      acc += delta;
-
-      if (hidden.value) {
-        // 隐藏中：向上滚动累积达到阈值 → 显示
-        if (-acc >= dirThreshold) {
-          hidden.value = false;
-          acc = 0;
-        }
-      } else {
-        // 显示中：向下滚动累积达到阈值 → 隐藏
-        if (acc >= dirThreshold) {
-          hidden.value = true;
-          acc = 0;
-        }
-      }
-
+      acc = currentY < topOffset ? 0 : Math.min(range, Math.max(0, acc + delta));
+      progress.value = acc / range;
       resetIdleTimer();
     });
   }
-
-  // 触摸开始时若因为静置已隐藏，则立即显示，便于用户操作
   function handleTouchStart() {
     if (!enabled) return;
-    if (window.scrollY >= topOffset && hidden.value) {
-      hidden.value = false;
-    }
     resetIdleTimer();
   }
-
   onMounted(() => {
-    // 设备判定：仅移动端启用隐藏逻辑，电脑端常显
     enabled = isTouchPrimaryDevice();
     if (!enabled) return;
     lastScrollY = window.scrollY;
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
     resetIdleTimer();
-    // 初始状态：默认显示（hidden 初始 false）
   });
-
   onBeforeUnmount(() => {
     window.removeEventListener('scroll', handleScroll);
     window.removeEventListener('touchstart', handleTouchStart);
     if (rafId) window.cancelAnimationFrame(rafId);
     clearIdleTimer();
   });
-
-  return { hidden };
+  return { hidden, progress };
 }
