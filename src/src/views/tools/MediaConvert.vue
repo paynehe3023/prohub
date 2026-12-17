@@ -1,0 +1,138 @@
+<template>
+  <div class="theme-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+    <BreadcrumbNav label="音视频转换" />
+    <div class="liquid-glass p-5 sm:p-6 space-y-5">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
+          <IconTransform class="w-4 h-4 text-ios-blue" /> 服务器转码 · 处理完自动删除
+        </div>
+        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">音视频转换</h1>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">视频转 GIF、视频压缩、音频格式互转。文件上传服务器转码，完成后自动清理。</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button v-for="t in tasks" :key="t.key" type="button" @click="task = t.key"
+          class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+          :class="task === t.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
+          {{ t.label }}
+        </button>
+      </div>
+      <p class="text-[0.8125rem] text-zinc-500">{{ currentTask.hint }}</p>
+
+      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
+        <input type="file" class="hidden" :accept="currentTask.accept" @change="onFile" />
+        <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
+        <span class="text-[0.875rem] text-zinc-300">{{ file ? `${file.name}（${fmtSize(file.size)}）` : '点击选择文件' }}</span>
+      </label>
+
+      <div v-if="busy" class="space-y-2">
+        <div class="h-2.5 rounded-full bg-white/10 overflow-hidden">
+          <div class="h-full bg-ios-blue rounded-full transition-all" :style="{ width: progress + '%' }"></div>
+        </div>
+        <p class="text-[0.8125rem] text-zinc-400">{{ stageText }} {{ progress }}%</p>
+      </div>
+      <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+
+      <div v-if="result" class="rounded-[16px] liquid-glass-inset p-4 space-y-3">
+        <img v-if="task === 'gif'" :src="result.url" class="max-w-full max-h-72 mx-auto rounded-[12px]" alt="GIF 预览" />
+        <video v-else-if="task === 'compress'" :src="result.url" controls class="w-full max-h-72 rounded-[12px] bg-black"></video>
+        <audio v-else :src="result.url" controls class="w-full"></audio>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-[0.8125rem] text-zinc-400">{{ result.filename }} · {{ fmtSize(result.size) }}</span>
+          <a :href="result.url" :download="result.filename"
+            class="px-5 py-2.5 rounded-full bg-ios-blue text-white text-[0.875rem] font-semibold active:scale-[0.97] transition">下载</a>
+        </div>
+      </div>
+
+      <button type="button" :disabled="!file || busy" @click="run"
+        class="w-full sm:w-auto px-6 py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
+        {{ busy ? '处理中…' : '开始转换' }}
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import { IconTransform, IconUpload } from '@tabler/icons-vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+
+const tasks = [
+  { key: 'gif', label: '视频转 GIF', accept: 'video/*', hint: '取前 30 秒，12fps、宽 480px，适合做表情动图。' },
+  { key: 'compress', label: '视频压缩', accept: 'video/*', hint: 'H.264 压缩至最高 720p，体积优先，适合微信发送。' },
+  { key: 'audio_mp3', label: '转 MP3', accept: 'audio/*,video/*', hint: '从音频或视频中提取/转换为 MP3。' },
+  { key: 'audio_wav', label: '转 WAV', accept: 'audio/*,video/*', hint: '无损 WAV，体积较大。' },
+  { key: 'audio_m4a', label: '转 M4A', accept: 'audio/*,video/*', hint: 'AAC 编码，苹果设备友好。' },
+  { key: 'audio_ogg', label: '转 OGG', accept: 'audio/*,video/*', hint: 'Vorbis 编码。' },
+  { key: 'audio_flac', label: '转 FLAC', accept: 'audio/*,video/*', hint: '无损 FLAC。' },
+];
+const task = ref('gif');
+const currentTask = computed(() => tasks.find((t) => t.key === task.value));
+const file = ref(null);
+const busy = ref(false);
+const progress = ref(0);
+const stageText = ref('');
+const error = ref('');
+const result = ref(null);
+const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+function onFile(e) {
+  file.value = e.target.files[0] || null;
+  e.target.value = '';
+  result.value = null;
+  error.value = '';
+}
+
+async function run() {
+  busy.value = true; error.value = ''; result.value = null; progress.value = 0;
+  try {
+    stageText.value = '上传中';
+    const sessionRes = await fetch('/video-upload/sessions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.value.name, size: file.value.size, type: file.value.type }),
+    });
+    const session = await sessionRes.json();
+    if (!sessionRes.ok) throw new Error(session.error || '创建上传会话失败');
+    const chunkSize = session.chunk_size;
+    const count = Math.ceil(file.value.size / chunkSize);
+    for (let i = 0; i < count; i++) {
+      const start = i * chunkSize;
+      const chunk = file.value.slice(start, start + chunkSize);
+      const r = await fetch(`/video-upload/sessions/${encodeURIComponent(session.upload_id)}/chunks/${i}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Chunk-Start': String(start), 'X-Chunk-Length': String(chunk.size) },
+        body: chunk,
+      });
+      if (!r.ok) throw new Error('上传分片失败，请重试');
+      progress.value = Math.round(((i + 1) / count) * 40);
+    }
+    stageText.value = '转码中';
+    const completeRes = await fetch(`/video-upload/sessions/${encodeURIComponent(session.upload_id)}/complete`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tasks: [task.value] }),
+    });
+    const job = await completeRes.json();
+    if (!completeRes.ok) throw new Error(job.error || '任务提交失败');
+    // 轮询任务
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const r = await fetch(`/video-worker/jobs/${encodeURIComponent(job.id)}`);
+      const j = await r.json();
+      progress.value = 40 + Math.round((j.progress || 0) * 0.6);
+      if (j.status === 'completed') {
+        const out = j.result?.[task.value]?.audio;
+        if (!out?.url) throw new Error('转码完成但没有输出文件');
+        result.value = { ...out, url: `/video-worker${out.url}` };
+        progress.value = 100;
+        stageText.value = '完成';
+        break;
+      }
+      if (j.status === 'failed') throw new Error(j.error || '转码失败');
+    }
+  } catch (e) {
+    error.value = e.message || '转换失败';
+  } finally {
+    busy.value = false;
+  }
+}
+</script>

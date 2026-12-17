@@ -47,7 +47,7 @@ class JobManager:
                 model_name,
                 selected_tasks,
             )
-            for result_key in ("bgm", "bgm_separation"):
+            for result_key in ("bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"):
                 bgm = job.result.get(result_key) if isinstance(job.result, dict) else None
                 audio = bgm.get("audio") if isinstance(bgm, dict) else None
                 if isinstance(audio, dict) and audio.get("filename"):

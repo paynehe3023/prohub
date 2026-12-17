@@ -5,10 +5,12 @@ try:
     from .audio import analyze_bgm, extract_bgm
     from .ocr import extract_subtitles
     from .transcription import transcribe
+    from .transcode import compress_video, convert_audio, make_gif
 except ImportError:
     from audio import analyze_bgm, extract_bgm
     from ocr import extract_subtitles
     from transcription import transcribe
+    from transcode import compress_video, convert_audio, make_gif
 
 
 Progress = Callable[[int, str], None]
@@ -22,12 +24,21 @@ def process_video(
     selected_tasks: set[str] | None = None,
 ) -> dict:
     selected = {"subtitle", "transcript", "bgm"} if selected_tasks is None else selected_tasks
-    result = {"subtitles": None, "transcript": None, "bgm": None, "bgm_separation": None}
+    result = {"subtitles": None, "transcript": None, "bgm": None, "bgm_separation": None,
+              "gif": None, "compress": None, "audio_mp3": None, "audio_wav": None,
+              "audio_m4a": None, "audio_ogg": None, "audio_flac": None}
     task_steps = [
         ("subtitle", "ocr", extract_subtitles),
         ("transcript", "whisper", transcribe),
         ("bgm", "bgm", extract_bgm),
         ("bgm_separation", "bgm-separation", analyze_bgm),
+        ("gif", "gif", make_gif),
+        ("compress", "compress", compress_video),
+        ("audio_mp3", "audio-convert", convert_audio("mp3")),
+        ("audio_wav", "audio-convert", convert_audio("wav")),
+        ("audio_m4a", "audio-convert", convert_audio("m4a")),
+        ("audio_ogg", "audio-convert", convert_audio("ogg")),
+        ("audio_flac", "audio-convert", convert_audio("flac")),
     ]
     enabled_steps = [step for step in task_steps if step[0] in selected]
     for index, (task_name, stage, worker) in enumerate(enabled_steps):

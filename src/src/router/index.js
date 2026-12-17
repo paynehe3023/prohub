@@ -226,6 +226,66 @@ const routes = [
     },
   },
   {
+    path: '/tools/net-tools',
+    name: 'NetTools',
+    component: () => import('../views/tools/NetTools.vue'),
+    meta: {
+      title: 'DNS 查询与 IP 归属地查询 - proHub',
+      description: '在线 DNS 记录查询（A/AAAA/CNAME/MX/TXT/NS）与 IP 地址归属地、运营商查询。',
+      keywords: 'DNS查询,IP查询,归属地',
+    },
+  },
+  {
+    path: '/tools/diff-tools',
+    name: 'DiffTools',
+    component: () => import('../views/tools/DiffTools.vue'),
+    meta: {
+      title: '文本 Diff 对比工具 - proHub',
+      description: '两段文本逐行对比，高亮新增与删除行，纯前端本地处理。',
+      keywords: '文本对比,Diff,差异对比',
+    },
+  },
+  {
+    path: '/tools/kinship',
+    name: 'Kinship',
+    component: () => import('../views/tools/Kinship.vue'),
+    meta: {
+      title: '亲戚关系计算器 - proHub',
+      description: '点选关系链算出亲戚称呼，过年走亲戚不叫错人。',
+      keywords: '亲戚称呼,关系计算器',
+    },
+  },
+  {
+    path: '/tools/finance-tools',
+    name: 'FinanceTools',
+    component: () => import('../views/tools/FinanceTools.vue'),
+    meta: {
+      title: '房贷计算器与个税计算器 - proHub',
+      description: '房贷等额本息/等额本金月供计算，工资个税与税后收入计算。',
+      keywords: '房贷计算器,个税计算器,税后工资',
+    },
+  },
+  {
+    path: '/tools/meme-maker',
+    name: 'MemeMaker',
+    component: () => import('../views/tools/MemeMaker.vue'),
+    meta: {
+      title: '表情包制作工具 - proHub',
+      description: '在线表情包制作：图片加顶部/底部文字、斗图白条字幕，本地生成不上传。',
+      keywords: '表情包制作,斗图',
+    },
+  },
+  {
+    path: '/tools/media-convert',
+    name: 'MediaConvert',
+    component: () => import('../views/tools/MediaConvert.vue'),
+    meta: {
+      title: '音视频转换 - 视频转GIF/压缩/音频转换 - proHub',
+      description: '视频转 GIF、视频压缩、MP3/WAV/M4A/OGG/FLAC 音频格式互转。',
+      keywords: '视频转GIF,视频压缩,音频转换',
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('../views/NotFound.vue'),

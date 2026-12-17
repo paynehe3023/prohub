@@ -42,7 +42,7 @@ async def complete_upload(payload: dict = Body(...)) -> dict:
     requested_tasks = payload.get("tasks", [])
     if not isinstance(requested_tasks, list):
         raise HTTPException(400, "tasks 必须是 JSON 数组。")
-    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation"}}
+    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"}}
     if not selected_tasks:
         raise HTTPException(400, "至少选择一个有效任务。")
     job_id = uuid.uuid4().hex
@@ -89,7 +89,7 @@ async def create_job(
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(400, "tasks 必须是 JSON 数组。") from exc
-    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation"}}
+    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"}}
     if not selected_tasks:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(400, "至少选择一个有效任务。")
