@@ -43,6 +43,35 @@ const PLATFORM_COOKIES = {
   douyin: 'msToken=; ttwid=;',
 };
 
+
+// ==================== SSRF 防护 ====================
+// 解析接口会抓取用户提交的任意 URL，必须拒绝内网/本机地址（含 DNS 解析结果与重定向目标），
+// 否则可被用来探测服务器所在内网。isPrivateIp 定义在下方，函数声明提升可直接调用。
+function isBlockedHostname(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  return !host || host === 'localhost' || host.endsWith('.localhost')
+    || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa');
+}
+async function assertPublicUrl(value) {
+  let parsed;
+  try { parsed = new URL(value); } catch { throw new Error('INVALID_URL'); }
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('INVALID_URL');
+  const hostname = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (isBlockedHostname(hostname)) throw new Error('URL_NOT_ALLOWED');
+  const addresses = net.isIP(hostname)
+    ? [hostname]
+    : await dns.lookup(hostname, { all: true }).then(items => items.map(item => item.address)).catch(() => []);
+  if (!addresses.length || addresses.some(isPrivateIp)) throw new Error('URL_NOT_ALLOWED');
+  return parsed.toString();
+}
+// axios 重定向回调是同步的，只能校验字面主机名/IP；初始 URL 已做完整 DNS 校验
+function assertPublicRedirect(options) {
+  const hostname = String(options.hostname || '').toLowerCase().replace(/\.$/, '');
+  if (isBlockedHostname(hostname) || (net.isIP(hostname) && isPrivateIp(hostname))) {
+    throw new Error('URL_NOT_ALLOWED');
+  }
+}
+
 async function fetchPage(url, opts = {}) {
   const platform = detectPlatform(url);
   // 小红书必须用桌面 UA 以获取原始无水印图（nd_dft），移动 UA 会返回 h5_1080 缩略图
@@ -53,9 +82,11 @@ async function fetchPage(url, opts = {}) {
     weibo: 'https://weibo.com/',
   }[platform] || 'https://www.google.com/';
 
+  await assertPublicUrl(url);
   console.log(`[Fetch] ${url.slice(0, 80)} | Platform: ${platform}`);
 
   const res = await axios.get(url, {
+    beforeRedirect: assertPublicRedirect,
     headers: {
       'User-Agent': ua,
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -850,6 +881,15 @@ router.post('/parse', async (req, res) => {
     let url = extracted.reduce((a, b) => b.length > a.length ? b : a, extracted[0]);
 
     url = url.replace(/[.,;!?)〉》】〉》'"\uFF0C\u3001\u3002\uFF1B\uFF01\uFF1F\uFF09]+$/, '').trim();
+    try {
+      await assertPublicUrl(url);
+    } catch {
+      return res.status(400).json({
+        code: 400,
+        success: false,
+        error: '该链接指向内网或本机地址，已拒绝解析',
+      });
+    }
     const platform = detectPlatform(url);
     const sharedCaption = platform === 'douyin' ? extractDouyinSharedCaption(bodyStr) : '';
     console.log(`[Parse] ${url.slice(0, 100)} | Platform: ${platform}`);
@@ -1057,7 +1097,9 @@ function isPrivateIp(address) {
   if (net.isIPv4(address)) {
     const [a, b] = address.split('.').map(Number);
     return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254)
-      || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+      || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))
+      || a >= 224;
   }
   return net.isIPv6(address) && (address === '::1' || address === '::' || address.toLowerCase().startsWith('fc') || address.toLowerCase().startsWith('fd') || address.toLowerCase().startsWith('fe8') || address.toLowerCase().startsWith('fe9') || address.toLowerCase().startsWith('fea') || address.toLowerCase().startsWith('feb'));
 }
