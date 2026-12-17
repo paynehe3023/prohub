@@ -26,7 +26,7 @@
       </span>
       <span v-if="tool.mode" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm"
         :class="tool.mode === 'local' ? 'text-ios-green' : 'text-ios-orange'">
-        {{ tool.mode === 'local' ? '本地处理' : '需上传服务器' }}
+        {{ tool.mode === 'local' ? '本地处理' : '需上传服务器 · 不保留任何数据' }}
       </span>
     </div>
   </router-link>
