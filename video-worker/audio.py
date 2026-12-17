@@ -20,7 +20,7 @@ def _change_points(y, sr: int) -> list[float]:
 
     onset = librosa.onset.onset_strength(y=y, sr=sr)
     times = librosa.frames_to_time(range(len(onset)), sr=sr)
-    peaks = librosa.util.peak_pick(onset, 3, 3, 3, 5, 0.5, 10)
+    peaks = librosa.util.peak_pick(onset, pre_max=3, post_max=3, pre_avg=3, post_avg=5, delta=0.5, wait=10)
     points = [0.0, *[float(times[index]) for index in peaks]]
     return sorted({round(point, 3) for point in points if point > 0})
 
@@ -82,14 +82,36 @@ async def _recognize_file(path: Path) -> dict:
                 candidates.append(_track_info(match, source))
         except Exception:
             continue
-    # Prefer domestic search results because they usually contain Chinese metadata.
-    return next((item for item in candidates if item.get("source") == "netease"), next((item for item in candidates if item.get("source") == "qq"), shazam))
+    # 国内平台结果必须与 Shazam 识别的歌名/歌手相似才采用，否则保留 Shazam 原始结果，
+    # 避免搜索第一条张冠李戴。candidates 一并返回，前端可展示各平台结果。
+    verified = [c for c in candidates[1:] if _similar(c, shazam)]
+    best = next((c for c in verified if c.get("source") == "netease"),
+                next((c for c in verified if c.get("source") == "qq"), shazam))
+    return {**best, "candidates": candidates}
+
+
+def _norm(text) -> str:
+    import re
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", (text or "").lower())
+
+
+def _similar(candidate: dict, reference: dict) -> bool:
+    from difflib import SequenceMatcher
+    ct, rt = _norm(candidate.get("title")), _norm(reference.get("title"))
+    ca, ra = _norm(candidate.get("artist")), _norm(reference.get("artist"))
+    if not ct or not rt:
+        return False
+    title_ok = ct in rt or rt in ct or SequenceMatcher(None, ct, rt).ratio() >= 0.6
+    artist_ok = not ca or not ra or ca in ra or ra in ca or SequenceMatcher(None, ca, ra).ratio() >= 0.5
+    return title_ok and artist_ok
 
 
 async def _recognize_netease(query: dict) -> dict | None:
-    params = urllib.parse.urlencode({"s": f'{query.get("title", "")} {query.get("artist", "")}', "type": 1, "limit": 1})
+    params = urllib.parse.urlencode({"s": f'{query.get("title", "")} {query.get("artist", "")}', "type": 1, "limit": 5})
     payload = await _music_search("https://music.163.com/api/search/get/web?" + params)
-    song = ((payload.get("result") or {}).get("songs") or [None])[0]
+    songs = (payload.get("result") or {}).get("songs") or []
+    song = next((item for item in songs if _similar(
+        {"title": item.get("name"), "artist": "、".join(a.get("name", "") for a in item.get("artists") or [])}, query)), None)
     if not song:
         return None
     artists = song.get("artists") or []
@@ -97,9 +119,11 @@ async def _recognize_netease(query: dict) -> dict | None:
 
 
 async def _recognize_qq(query: dict) -> dict | None:
-    params = urllib.parse.urlencode({"w": f'{query.get("title", "")} {query.get("artist", "")}', "format": "json", "n": 1, "p": 1})
+    params = urllib.parse.urlencode({"w": f'{query.get("title", "")} {query.get("artist", "")}', "format": "json", "n": 5, "p": 1})
     payload = await _music_search("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?" + params)
-    song = (((payload.get("data") or {}).get("song") or {}).get("list") or [None])[0]
+    songs = ((payload.get("data") or {}).get("song") or {}).get("list") or []
+    song = next((item for item in songs if _similar(
+        {"title": item.get("songname"), "artist": "、".join(a.get("name", "") for a in item.get("singer") or [])}, query)), None)
     if not song:
         return None
     artists = song.get("singer") or []
@@ -179,15 +203,18 @@ def analyze_bgm(video_path: str, output_dir: str) -> dict:
     bgm_path = output / "bgm-separated.wav"
     mp3_path = output / "bgm-separated.mp3"
     try:
-        from demucs.api import Separator
-        separator = Separator(model="htdemucs")
-        _, separated = separator.separate_audio_file(str(wav_path))
-        sources = list(separated.keys())
-        if "no_vocals" in separated:
-            bgm = separated["no_vocals"]
-        else:
-            bgm = sum(value for key, value in separated.items() if key != "vocals")
-        _export_audio(bgm, bgm_path, separator.samplerate)
+        import torch
+        from demucs.apply import apply_model
+        from demucs.audio import AudioFile
+        from demucs.pretrained import get_model
+        model = get_model("htdemucs")
+        model.cpu().eval()
+        wav = AudioFile(str(wav_path)).read(streams=0, samplerate=model.samplerate, channels=model.audio_channels)
+        with torch.no_grad():
+            separated = apply_model(model, wav[None], device="cpu")[0]
+        sources = list(model.sources)
+        bgm = sum(separated[i] for i, name in enumerate(sources) if name != "vocals")
+        _export_audio(bgm, bgm_path, model.samplerate)
         result["separation"] = {"status": "completed", "sources": sources, "path": str(bgm_path)}
     except ImportError:
         result["separation"] = {"status": "unavailable", "error": "请安装 demucs 以启用人声/BGM 源分离。"}
@@ -208,18 +235,31 @@ def analyze_bgm(video_path: str, output_dir: str) -> dict:
 
     try:
         bgm_y, bgm_sr = librosa.load(str(bgm_path), sr=None, mono=True)
-        points = _change_points(bgm_y, bgm_sr)
-        points = [point for point in points if point < duration] + [round(duration, 3)]
+        # 固定窗口切片逐段识别（每 10 秒取 12 秒样本），多首 BGM 分段命中；
+        # 相邻同曲合并成一段。最多 30 段，覆盖约 5 分钟。
         slices = []
-        for start, end in zip(points, points[1:]):
-            if end - start >= 3:
+        sf = __import__("soundfile")
+        start = 0.0
+        while start < duration and len(slices) < 30:
+            end = min(duration, start + 12)
+            if end - start >= 5:
                 slice_path = output / f"bgm-{len(slices):04d}.wav"
-                sf = __import__("soundfile")
                 sf.write(str(slice_path), bgm_y[int(start * bgm_sr):int(end * bgm_sr)], bgm_sr)
-                slices.append((start, end, slice_path))
+                slices.append((round(start, 1), round(end, 1), slice_path))
+            start += 10
         try:
             from shazamio import Shazam  # noqa: F401
-            result["segments"] = asyncio.run(_recognize_segments(slices))
+            raw = asyncio.run(_recognize_segments(slices))
+            merged = []
+            for seg in raw:
+                key = (seg.get("title"), seg.get("artist")) if seg.get("status") == "matched" else None
+                if merged and key and merged[-1].get("_key") == key:
+                    merged[-1]["end"] = seg["end"]
+                else:
+                    merged.append({**seg, "_key": key})
+            for seg in merged:
+                seg.pop("_key", None)
+            result["segments"] = merged
         except ImportError:
             result["segments"] = [{"start": start, "end": end, "status": "unavailable", "error": "请安装 shazamio 以启用音乐识别。"} for start, end, _ in slices]
     except Exception as exc:

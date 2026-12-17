@@ -86,6 +86,15 @@
               <p v-if="result.track?.artist || result.track?.artist_zh" class="text-xs text-zinc-400">作者：{{ result.track.artist_zh || result.track.artist }}</p>
               <p v-if="result.track?.album" class="text-xs text-zinc-500">专辑：{{ result.track.album }}</p>
               <p v-if="result.track?.status === 'matched' && !result.track?.title_zh" class="text-[0.6875rem] text-zinc-500">未获取到官方中文名称，显示原始识别名称。</p>
+              <div v-if="result.segments?.length" class="space-y-1.5">
+                <p class="text-[0.6875rem] text-zinc-500">分段识别（{{ result.segments.length }} 段）</p>
+                <div v-for="(seg, i) in result.segments" :key="i" class="flex items-center gap-2 text-xs">
+                  <span class="shrink-0 rounded bg-black/20 px-1.5 py-0.5 font-mono text-[0.625rem] text-zinc-400">{{ fmtTime(seg.start) }}–{{ fmtTime(seg.end) }}</span>
+                  <a v-if="seg.status === 'matched' && seg.source_url" :href="seg.source_url" target="_blank" rel="noreferrer" class="min-w-0 truncate text-ios-blue">{{ seg.title_zh || seg.title }}<span v-if="seg.artist_zh || seg.artist" class="text-zinc-500"> · {{ seg.artist_zh || seg.artist }}</span></a>
+                  <span v-else-if="seg.status === 'matched'" class="min-w-0 truncate text-zinc-200">{{ seg.title_zh || seg.title }}</span>
+                  <span v-else class="text-zinc-500">未识别出音乐</span>
+                </div>
+              </div>
               <div class="flex flex-wrap gap-2 text-xs">
                 <a v-if="result.sourceUrl" :href="result.sourceUrl" target="_blank" rel="noreferrer" class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs transition-colors" :class="sourceButtonClass(result.track)"><span class="w-5 h-5 rounded-full flex items-center justify-center text-[0.65rem] font-bold" :class="sourceIconClass(result.track)">{{ sourceIcon(result.track) }}</span>{{ displayTrackSource(result.track) }}</a>
               </div>
@@ -106,11 +115,12 @@ import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 type TaskId = 'subtitle' | 'transcript' | 'bgm' | 'bgm_separation';
 type ResultKind = TaskId;
+interface SegmentInfo { start: number; end: number; status?: string; title?: string; title_zh?: string; artist?: string; artist_zh?: string; source_url?: string }
 interface Task { id: TaskId; label: string; description: string; icon: unknown }
 interface LogEntry { time: string; message: string; type?: 'info' | 'success' | 'error' }
 interface TrackInfo { title?: string; title_zh?: string; artist?: string; artist_zh?: string; album?: string; source?: 'netease' | 'qq' | 'shazam'; source_url?: string; status?: string }
 interface ExtractionResult { id: string; kind: ResultKind; title: string; meta: string; content: string; url?: string; filename?: string; track?: TrackInfo; sourceUrl?: string }
-interface WorkerResult { kind?: ResultKind; type?: ResultKind; title?: string; content?: string; text?: string; data?: string; url?: string; meta?: string; filename?: string; format?: string; audio?: { url?: string; filename?: string; format?: string }; segments?: unknown[]; srt?: string; subtitles?: WorkerResult; transcript?: WorkerResult; bgm?: WorkerResult; bgm_separation?: WorkerResult; identification?: TrackInfo; track?: TrackInfo; source_url?: string }
+interface WorkerResult { kind?: ResultKind; type?: ResultKind; title?: string; content?: string; text?: string; data?: string; url?: string; meta?: string; filename?: string; format?: string; audio?: { url?: string; filename?: string; format?: string }; segments?: SegmentInfo[]; srt?: string; subtitles?: WorkerResult; transcript?: WorkerResult; bgm?: WorkerResult; bgm_separation?: WorkerResult; identification?: TrackInfo; track?: TrackInfo; source_url?: string }
 interface WorkerEvent { type?: string; progress?: number; message?: string; task?: TaskId; done?: boolean; status?: string; result?: WorkerResult | WorkerResult[]; results?: WorkerResult[]; output?: WorkerResult | WorkerResult[]; subtitle_srt?: string; srt?: string; transcript?: string; bgm_segments?: unknown[] }
 
 const tasks: Task[] = [
@@ -149,6 +159,7 @@ function onDrop(event: DragEvent) { dragging.value = false; acceptFile(event.dat
 function onMetadata(event: Event) { const video = event.target as HTMLVideoElement; videoMeta.value = `${Math.floor(video.duration / 60)}:${String(Math.floor(video.duration % 60)).padStart(2, '0')} · ${video.videoWidth} × ${video.videoHeight}`; }
 function onPreviewError() { previewError.value = true; videoMeta.value = '无法预览当前视频编码'; }
 function toggleAll() { selectedTasks.value = allSelected.value ? [] : tasks.map(task => task.id); }
+function fmtTime(sec: number) { const m = Math.floor(sec / 60); const s = Math.floor(sec % 60); return `${m}:${String(s).padStart(2, '0')}`; }
 function iconFor(kind: ResultKind) { return kind === 'bgm' || kind === 'bgm_separation' ? IconVideo : IconFileText; }
 function displayTrackTitle(track?: TrackInfo) { return track?.title_zh || track?.title || '暂未识别歌曲名称'; }
 function displayTrackSource(track?: TrackInfo) { return track?.source === 'netease' ? '网易云音乐' : track?.source === 'qq' ? 'QQ音乐' : track?.source === 'shazam' ? 'Shazam' : '歌曲源'; }
@@ -204,7 +215,7 @@ function formatWorkerContent(kind: ResultKind, item: WorkerResult) { if (kind ==
 function applyWorkerResults(incoming: WorkerResult | WorkerResult[]) {
   const source = Array.isArray(incoming) ? incoming : [incoming];
   const items = source.flatMap(item => item.subtitles || item.transcript || item.bgm || item.bgm_separation ? ([item.subtitles ? { ...item.subtitles, kind: 'subtitle' as const } : null, item.transcript ? { ...item.transcript, kind: 'transcript' as const } : null, item.bgm ? { ...item.bgm, kind: 'bgm' as const } : null, item.bgm_separation ? { ...item.bgm_separation, kind: 'bgm_separation' as const } : null].filter(Boolean) as WorkerResult[]) : [item]);
-  const mapped = items.map((item, index) => { const kind = item.kind || item.type || selectedTasks.value[index] || 'transcript'; const audio = item.audio; const identification = item.identification || item.track; return { id: `${kind}-${Date.now()}-${index}`, kind, title: item.title || ({ subtitle: '字幕文件', transcript: '转录文本', bgm: '背景音乐', bgm_separation: '人声/BGM 分离' }[kind]), meta: item.meta || (kind === 'bgm' || kind === 'bgm_separation' ? `${audio?.format?.toUpperCase() || 'MP3'} · 音频与识别结果` : kind === 'subtitle' ? 'SRT · UTF-8' : 'TXT · UTF-8'), content: formatWorkerContent(kind, item), url: audio?.url || item.url, filename: audio?.filename || item.filename, track: identification, sourceUrl: item.source_url || identification?.source_url }; });
+  const mapped = items.map((item, index) => { const kind = item.kind || item.type || selectedTasks.value[index] || 'transcript'; const audio = item.audio; const identification = item.identification || item.track; return { id: `${kind}-${Date.now()}-${index}`, kind, title: item.title || ({ subtitle: '字幕文件', transcript: '转录文本', bgm: '背景音乐', bgm_separation: '人声/BGM 分离' }[kind]), meta: item.meta || (kind === 'bgm' || kind === 'bgm_separation' ? `${audio?.format?.toUpperCase() || 'MP3'} · 音频与识别结果` : kind === 'subtitle' ? 'SRT · UTF-8' : 'TXT · UTF-8'), content: formatWorkerContent(kind, item), url: audio?.url || item.url, filename: audio?.filename || item.filename, track: identification, segments: item.segments, sourceUrl: item.source_url || identification?.source_url }; });
   results.value = [...results.value.filter(result => !mapped.some(item => item.kind === result.kind)), ...mapped];
 }
 function finishExtraction() { eventSource?.close(); eventSource = null; activeJobId = ''; sseState.value = 'closed'; processing.value = false; progress.value = 100; statusMessage.value = `已完成 ${results.value.length} 项提取`; addLog('全部任务完成，可下载或复制结果', 'success'); }
