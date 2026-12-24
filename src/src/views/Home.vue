@@ -29,7 +29,7 @@
   </section>
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
-    <div v-if="recentTools.length && activeCategory === 'all'" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+    <div v-if="recentTools.length" :class="{ invisible: activeCategory !== 'all' }" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <span class="shrink-0 text-[0.8125rem] font-medium hero-text-soft">最近使用</span>
       <router-link v-for="tool in recentTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
         class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 active:scale-[0.96] transition text-glass-sm">
@@ -101,7 +101,12 @@ const activeCategory = ref('all');
 const catRow = ref(null);
 function selectCategory(id, event) {
   activeCategory.value = id;
-  event?.currentTarget?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  const row = catRow.value;
+  const btn = event?.currentTarget;
+  if (row && btn) {
+    // 只横向滚动分类行本身，避免 scrollIntoView 把整个页面带偏
+    row.scrollTo({ left: btn.offsetLeft - (row.clientWidth - btn.clientWidth) / 2, behavior: 'smooth' });
+  }
 }
 const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
 const RECENT_KEY = 'prohub-recent-tools';
