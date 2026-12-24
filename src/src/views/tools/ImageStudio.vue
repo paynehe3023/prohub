@@ -360,9 +360,28 @@
           <div v-else-if="activeTab === 'qrgen'" class="space-y-4">
             <div>
               <h2 class="text-sm font-semibold text-white text-glass">二维码生成</h2>
-              <p class="text-[0.6875rem] text-zinc-500 mt-1">输入文本或网址，实时生成二维码，纯本地处理。</p>
+              <p class="text-[0.6875rem] text-zinc-500 mt-1">输入文本或网址，实时生成二维码，纯本地处理。WiFi 模式生成的码扫一下就能连网。</p>
             </div>
-            <label class="block text-xs text-zinc-400">内容
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenMode === 'text' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'text'">文本 / 网址</button>
+              <button type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenMode === 'wifi' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'wifi'; applyWifiQr()">WiFi 连网码</button>
+            </div>
+            <template v-if="qrGenMode === 'wifi'">
+              <label class="block text-xs text-zinc-400">WiFi 名称（SSID）
+                <input v-model="wifiSsid" placeholder="例如 HomeWiFi" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none" @input="applyWifiQr" />
+              </label>
+              <label class="block text-xs text-zinc-400">密码
+                <input v-model="wifiPassword" placeholder="WiFi 密码" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none" @input="applyWifiQr" />
+              </label>
+              <div class="grid grid-cols-3 gap-2">
+                <button v-for="enc in (['WPA','WEP','nopass'] as const)" :key="enc" type="button" class="rounded-xl px-2 py-2 text-xs" :class="wifiEnc === enc ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="wifiEnc = enc; applyWifiQr()">{{ enc === 'nopass' ? '无密码' : enc }}</button>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
+                <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="wifiHidden" @change="applyWifiQr" /> 隐藏网络
+              </label>
+              <p class="text-[0.625rem] text-zinc-500">密码只在本机生成二维码，不上传。打印贴墙前想清楚谁能扫。</p>
+            </template>
+            <label v-else class="block text-xs text-zinc-400">内容
               <textarea v-model="qrGenText" rows="3" placeholder="https://example.com 或任意文本" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none resize-none" @input="renderQrGen"></textarea>
             </label>
             <label class="block text-xs text-zinc-400">尺寸 {{ qrGenSize }}px
@@ -1109,6 +1128,19 @@ function switchTab(tab: StudioTab): void {
 
 // ---------- 二维码生成 ----------
 const qrGenText = ref('https://prohub.paynehe.me/');
+const qrGenMode = ref<'text' | 'wifi'>('text');
+const wifiSsid = ref('');
+const wifiPassword = ref('');
+const wifiEnc = ref<'WPA' | 'WEP' | 'nopass'>('WPA');
+const wifiHidden = ref(false);
+function applyWifiQr(): void {
+  const esc = (v: string) => v.replace(/([\\;,:"])/g, '\\$1');
+  const ssid = wifiSsid.value.trim();
+  qrGenText.value = ssid
+    ? `WIFI:T:${wifiEnc.value};S:${esc(ssid)};${wifiEnc.value === 'nopass' ? '' : `P:${esc(wifiPassword.value)};`}${wifiHidden.value ? 'H:true;' : ''};`
+    : '';
+  void renderQrGen();
+}
 const qrGenSize = ref(1024);
 const qrGenLevel = ref<'L' | 'M' | 'Q' | 'H'>('M');
 const qrGenFg = ref('#000000');

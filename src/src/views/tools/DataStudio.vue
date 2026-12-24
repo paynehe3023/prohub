@@ -1,13 +1,13 @@
 <template>
   <div class="theme-page max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
-    <BreadcrumbNav label="JSON / CSV 数据工坊" />
+    <BreadcrumbNav label="数据工坊" />
     <div class="liquid-glass p-5 sm:p-6 space-y-4">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
           <IconTable class="w-4 h-4 text-ios-blue" /> 纯前端 · 数据不上传
         </div>
-        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">JSON / CSV 数据工坊</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换。</p>
+        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">JSON / CSV / YAML / TOML 数据工坊</h1>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">JSON 数组转表格与 CSV、CSV 转 JSON，JSON 与 YAML/TOML 配置文件互转，粘贴即转换。</p>
       </div>
 
       <div class="flex flex-wrap gap-2">
@@ -18,7 +18,7 @@
         </button>
         <label class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition cursor-pointer">
           导入文件
-          <input type="file" class="hidden" accept=".json,.csv,.txt" @change="onFile" />
+          <input type="file" class="hidden" accept=".json,.csv,.txt,.yml,.yaml,.toml" @change="onFile" />
         </label>
       </div>
 
@@ -27,6 +27,15 @@
         :placeholder="placeholderText"></textarea>
 
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+
+      <template v-if="configOutput">
+        <div class="flex items-center gap-2">
+          <span class="text-[0.8125rem] text-zinc-400">转换结果</span><span class="flex-1"></span>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(configOutput)">{{ copied ? '已复制' : '复制' }}</button>
+          <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="downloadConfig">下载</button>
+        </div>
+        <pre class="overflow-auto max-h-[50vh] rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100">{{ configOutput }}</pre>
+      </template>
 
       <template v-if="table">
         <div class="flex flex-wrap items-center gap-2">
@@ -62,17 +71,28 @@ import { ref, computed } from 'vue';
 import { IconTable } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
+import { parseYaml, toYaml, parseToml, toToml } from '../../lib/config-convert';
 
 const tabs = [
   { key: 'json2csv', label: 'JSON → 表格 / CSV' },
   { key: 'csv2json', label: 'CSV → JSON' },
+  { key: 'json2yaml', label: 'JSON → YAML' },
+  { key: 'yaml2json', label: 'YAML → JSON' },
+  { key: 'json2toml', label: 'JSON → TOML' },
+  { key: 'toml2json', label: 'TOML → JSON' },
 ];
+const CONFIG_TABS = new Set(['json2yaml', 'yaml2json', 'json2toml', 'toml2json']);
 const tab = ref('json2csv');
 const input = ref('');
 const copied = ref(false);
-const placeholderText = computed(() => tab.value === 'json2csv'
-  ? '[{"name":"张三","age":28},{"name":"李四","age":31}]'
-  : 'name,age\n张三,28\n李四,31');
+const placeholderText = computed(() => ({
+  json2csv: '[{"name":"张三","age":28},{"name":"李四","age":31}]',
+  csv2json: 'name,age\n张三,28\n李四,31',
+  json2yaml: '{"name":"myapp","port":8080,"db":{"host":"localhost"}}',
+  yaml2json: 'name: myapp\nport: 8080\ndb:\n  host: localhost',
+  json2toml: '{"name":"myapp","port":8080,"db":{"host":"localhost"}}',
+  toml2json: 'name = "myapp"\nport = 8080\n\n[db]\nhost = "localhost"',
+}[tab.value]));
 
 async function onFile(e) {
   const f = e.target.files[0];
@@ -80,6 +100,8 @@ async function onFile(e) {
   if (!f) return;
   input.value = await f.text();
   if (/\.csv$/i.test(f.name)) tab.value = 'csv2json';
+  else if (/\.ya?ml$/i.test(f.name)) tab.value = 'yaml2json';
+  else if (/\.toml$/i.test(f.name)) tab.value = 'toml2json';
   else if (/\.json$/i.test(f.name)) tab.value = 'json2csv';
 }
 
@@ -119,6 +141,7 @@ function parseCsv(text) {
 const parsed = computed(() => {
   const text = input.value.trim();
   if (!text) return { table: null, error: '' };
+  if (CONFIG_TABS.has(tab.value)) return { table: null, error: '' };
   try {
     if (tab.value === 'json2csv') {
       const data = JSON.parse(text);
@@ -140,7 +163,7 @@ const parsed = computed(() => {
   }
 });
 const table = computed(() => parsed.value.table);
-const error = computed(() => parsed.value.error);
+const error = computed(() => parsed.value.error || configParsed.value.error);
 
 const output = computed(() => {
   if (!table.value) return '';
@@ -153,6 +176,21 @@ const output = computed(() => {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => escCell(r[c])).join(','))].join('\n');
 });
 
+const configParsed = computed(() => {
+  const text = input.value.trim();
+  if (!text || !CONFIG_TABS.has(tab.value)) return { out: '', error: '' };
+  try {
+    if (tab.value === 'json2yaml') return { out: toYaml(JSON.parse(text)) + '\n', error: '' };
+    if (tab.value === 'yaml2json') return { out: JSON.stringify(parseYaml(text), null, 2), error: '' };
+    if (tab.value === 'json2toml') return { out: toToml(JSON.parse(text)), error: '' };
+    return { out: JSON.stringify(parseToml(text), null, 2), error: '' };
+  } catch (e) { return { out: '', error: e.message }; }
+});
+const configOutput = computed(() => configParsed.value.out);
+async function downloadConfig() {
+  const ext = { json2yaml: 'yml', yaml2json: 'json', json2toml: 'toml', toml2json: 'json' }[tab.value];
+  await saveBlob(new Blob([configOutput.value], { type: 'text/plain' }), `config.${ext}`);
+}
 async function copy(t) {
   try { await navigator.clipboard.writeText(t); } catch {}
   copied.value = true;

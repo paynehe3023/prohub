@@ -276,6 +276,24 @@ const routes = [
     },
   },
   {
+    path: '/tools/docker-compose',
+    name: 'DockerCompose',
+    component: () => import('../views/tools/DockerCompose.vue'),
+    meta: { title: 'Docker run 转 Compose - proHub', description: '把 docker run 命令转换成 docker-compose.yml，纯前端本地处理。', keywords: 'docker,compose,docker-compose,容器部署' },
+  },
+  {
+    path: '/tools/chmod-calc',
+    name: 'ChmodCalc',
+    component: () => import('../views/tools/ChmodCalc.vue'),
+    meta: { title: 'chmod 权限计算器 - proHub', description: 'Linux 文件权限八进制与符号表示互转，含 setuid/setgid/sticky。', keywords: 'chmod,权限,755,644,linux' },
+  },
+  {
+    path: '/tools/sql-formatter',
+    name: 'SqlFormatter',
+    component: () => import('../views/tools/SqlFormatter.vue'),
+    meta: { title: 'SQL 格式化 - proHub', description: 'SQL 美化格式化与压缩，关键字大写、子句换行，纯前端处理。', keywords: 'sql,格式化,美化,mysql' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),
