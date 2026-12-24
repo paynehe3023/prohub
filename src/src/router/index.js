@@ -353,7 +353,7 @@ if (typeof window !== 'undefined') {
 // 全局路由守卫：自动更新 Head meta
 router.afterEach((to) => {
   // 轻量使用统计：工具页打开计数（只发工具 id，不带任何个人信息）
-  const toolMatch = to.path.match(/^\/tools\/([a-z0-9-]+)$/);
+  const toolMatch = to.path.match(/^\/tools\/([a-z0-9-]+)$/) || (to.path === '/clipboard' ? [null, 'realtime-clipboard'] : null);
   if (toolMatch && typeof navigator !== 'undefined') {
     try {
       const body = JSON.stringify({ tool: toolMatch[1] });
