@@ -27,6 +27,30 @@ CORS_ORIGINS = [origin.strip() for origin in os.getenv("VIDEO_WORKER_CORS_ORIGIN
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
+@app.post("/ocr")
+async def ocr_image(file: UploadFile = File(...), lang: str = Form("chi_sim+eng")) -> dict:
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "图片不能超过 15MB")
+    if lang not in {"chi_sim+eng", "chi_sim", "eng"}:
+        lang = "chi_sim+eng"
+    try:
+        import io
+        import pytesseract
+        from PIL import Image
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+        # 过小图片放大提升识别率
+        if max(image.size) < 1200:
+            scale = 1200 / max(image.size)
+            image = image.resize((int(image.width * scale), int(image.height * scale)))
+        text = pytesseract.image_to_string(image, lang=lang)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400, f"识别失败：{exc}")
+    return {"text": text.strip(), "lang": lang}
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "video-worker"}

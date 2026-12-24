@@ -318,6 +318,24 @@ const routes = [
     meta: { title: '开发小工具 - proHub', description: '正则表达式测试与高亮、JWT 解码看过期、UUID 批量生成，纯前端处理。', keywords: '正则测试,jwt解析,uuid生成' },
   },
   {
+    path: '/tools/ocr-tool',
+    name: 'OcrTool',
+    component: () => import('../views/tools/OcrTool.vue'),
+    meta: { title: '图片文字识别 OCR - proHub', description: '在线 OCR：截图、拍照、扫描件提取文字，中英文识别，支持粘贴图片。', keywords: 'ocr,图片转文字,文字识别,截图提取文字' },
+  },
+  {
+    path: '/tools/qr-decode',
+    name: 'QrDecode',
+    component: () => import('../views/tools/QrDecode.vue'),
+    meta: { title: '二维码识别 - proHub', description: '上传或粘贴二维码图片，纯前端解码出链接和文字，图片不上传。', keywords: '二维码识别,二维码解码' },
+  },
+  {
+    path: '/tools/code-shot',
+    name: 'CodeShot',
+    component: () => import('../views/tools/CodeShot.vue'),
+    meta: { title: '代码转图片 - proHub', description: '把代码生成带 macOS 窗口边框的截图，深色/浅色/渐变主题，语法着色。', keywords: '代码转图片,代码截图' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

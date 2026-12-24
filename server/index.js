@@ -129,6 +129,7 @@ app.post('/video-upload/sessions/:id/complete', express.json({ limit: '1mb' }), 
   proxyRequest.end();
 });
 
+app.use('/video-worker/ocr', rateLimit({ windowMs: 60 * 1000, max: 20 }));
 // Keep multipart uploads and SSE streaming untouched while forwarding them to the local Python worker.
 app.use('/video-worker', (req, res) => {
   const target = new URL(`${videoWorkerUrl}${req.originalUrl.replace(/^\/video-worker/, '')}`);
