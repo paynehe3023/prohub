@@ -294,6 +294,12 @@ const routes = [
     meta: { title: 'SQL 格式化 - proHub', description: 'SQL 美化格式化与压缩，关键字大写、子句换行，纯前端处理。', keywords: 'sql,格式化,美化,mysql' },
   },
   {
+    path: '/tools/net-toolbox',
+    name: 'NetToolbox',
+    component: () => import('../views/tools/NetToolbox.vue'),
+    meta: { title: '网络小工具 - proHub', description: 'IPv4 子网计算、地址转换、范围展开、MAC 地址查询与生成、IPv6 ULA 生成器。', keywords: '子网计算,ip转换,mac地址,ipv6 ula' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

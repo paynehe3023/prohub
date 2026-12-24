@@ -291,6 +291,18 @@ export const tools = [
     isNew: true,
     keywords: ['sql', '格式化', '美化', 'mysql', '查询'],
   },
+  {
+    id: 'net-toolbox',
+    mode: 'local',
+    title: '网络小工具',
+    desc: '子网计算、IP 转换、范围展开、MAC 查询生成、IPv6 ULA',
+    category: '实用计算',
+    icon: 'IconNetwork',
+    route: '/tools/net-toolbox',
+    status: 'online',
+    isNew: true,
+    keywords: ['子网', 'ip', 'mac', 'ipv6', 'ula', '网络', '掩码'],
+  },
 ];
 
 /**
