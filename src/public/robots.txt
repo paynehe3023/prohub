@@ -1,8 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /stats
 
-Sitemap: https://prohub.example.com/sitemap.xml
-
-# 禁止爬取 API 接口
-Disallow: /api/*
+Sitemap: https://prohub.paynehe.me/sitemap.xml

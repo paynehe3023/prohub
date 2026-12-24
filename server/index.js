@@ -16,6 +16,7 @@ const notificationsRoute = require('./routes/notifications');
 const shortLink = require('./routes/short-link');
 const netToolsRoute = require('./routes/net-tools');
 const statsRoute = require('./routes/stats');
+const seoPrerender = require('./seo-prerender');
 const { registerClipboardRealtime } = require('./realtime/clipboard');
 
 const app = express();
@@ -293,6 +294,7 @@ registerClipboardRealtime(app, server);
 
 // ---- Static files (production frontend build) ----
 const publicDir = path.join(__dirname, 'public');
+app.use(seoPrerender);
 app.use(express.static(publicDir));
 
 // ---- SPA fallback ----

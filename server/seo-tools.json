@@ -1,0 +1,310 @@
+[
+ {
+  "route": "/clipboard",
+  "title": "网页极速剪贴板",
+  "desc": "免登录房间式剪贴板，支持文本、图片和文件跨端实时同步",
+  "keywords": [
+   "剪贴板",
+   "同步",
+   "二维码",
+   "图片",
+   "文件",
+   "Socket.io"
+  ]
+ },
+ {
+  "route": "/tools/media-downloader",
+  "title": "社交平台无水印解析",
+  "desc": "支持小红书、微博、抖音链接识别，提取无水印原图/视频与文案",
+  "keywords": [
+   "无水印",
+   "小红书",
+   "微博",
+   "抖音",
+   "解析",
+   "下载",
+   "视频"
+  ]
+ },
+ {
+  "route": "/tools/photo-bg-changer",
+  "title": "证件照一键换底",
+  "desc": "AI 智能抠图 + 常用证件底色，快速生成标准证件照",
+  "keywords": [
+   "证件照",
+   "换底",
+   "抠图",
+   "背景",
+   "照片",
+   "AI"
+  ]
+ },
+ {
+  "route": "/tools/cidr-calculator",
+  "title": "CIDR 子网划分校验器",
+  "desc": "纯前端 IPv4 子网划分、重叠检测、可视化区间与 ACL 导出",
+  "keywords": [
+   "CIDR",
+   "子网划分",
+   "IP",
+   "重叠检测",
+   "ACL",
+   "网络"
+  ]
+ },
+ {
+  "route": "/tools/text-formatter",
+  "title": "文本格式化工具",
+  "desc": "JSON 格式化、Base64 与 URL 编解码、大小写和空白处理等文本工具",
+  "keywords": [
+   "JSON",
+   "格式化",
+   "压缩",
+   "校验",
+   "Base64",
+   "URL",
+   "大小写",
+   "空白处理"
+  ]
+ },
+ {
+  "route": "/tools/video-extractor-studio",
+  "title": "视频提取工作台",
+  "desc": "本地预览视频并提取字幕、语音转录稿和背景音乐",
+  "keywords": [
+   "视频提取",
+   "字幕提取",
+   "语音转录",
+   "BGM提取",
+   "视频工具"
+  ]
+ },
+ {
+  "route": "/tools/image-studio",
+  "title": "全能极速图片处理工作台",
+  "desc": "纯前端图片压缩、裁剪、水印、格式转换、拼长图与九宫格",
+  "keywords": [
+   "图片压缩",
+   "格式转换",
+   "WebP",
+   "PNG",
+   "JPEG",
+   "裁剪",
+   "水印",
+   "九宫格"
+  ]
+ },
+ {
+  "route": "/tools/color-palette",
+  "title": "调色板生成器",
+  "desc": "智能配色方案生成、渐变色预览、Tailwind CSS色板一键复制",
+  "keywords": [
+   "配色",
+   "调色板",
+   "渐变色",
+   "Tailwind",
+   "颜色"
+  ]
+ },
+ {
+  "route": "/tools/unit-converter",
+  "title": "全能单位换算",
+  "desc": "长度、重量、温度、存储容量、汇率等多种单位在线换算",
+  "keywords": [
+   "换算",
+   "单位",
+   "汇率",
+   "长度",
+   "重量",
+   "温度",
+   "面积",
+   "体积",
+   "速度",
+   "时间",
+   "数据存储"
+  ]
+ },
+ {
+  "route": "/tools/pdf-studio",
+  "title": "PDF 工具",
+  "desc": "合并 PDF、拆分提取页、图片转 PDF，文件不上传本地处理",
+  "keywords": [
+   "PDF",
+   "合并",
+   "拆分",
+   "图片转PDF",
+   "提取页"
+  ]
+ },
+ {
+  "route": "/tools/time-tools",
+  "title": "时间戳与 Cron",
+  "desc": "Unix 时间戳与日期互转、Cron 表达式解析与下次执行时间",
+  "keywords": [
+   "时间戳",
+   "timestamp",
+   "Cron",
+   "定时任务",
+   "日期换算"
+  ]
+ },
+ {
+  "route": "/tools/password-tools",
+  "title": "密码与哈希",
+  "desc": "强密码生成器与 MD5/SHA 哈希计算，本地生成不上传",
+  "keywords": [
+   "密码生成",
+   "强密码",
+   "MD5",
+   "SHA256",
+   "哈希"
+  ]
+ },
+ {
+  "route": "/tools/short-link",
+  "title": "短链接生成",
+  "desc": "长链接一键缩短，永久有效不跳广告，适合分享与印刷",
+  "keywords": [
+   "短链接",
+   "短网址",
+   "URL缩短",
+   "分享"
+  ]
+ },
+ {
+  "route": "/tools/markdown-studio",
+  "title": "Markdown 编辑器",
+  "desc": "实时预览、自动保存草稿、复制 HTML 与下载 .md",
+  "keywords": [
+   "Markdown",
+   "编辑器",
+   "预览",
+   "写作"
+  ]
+ },
+ {
+  "route": "/tools/data-studio",
+  "title": "JSON / CSV / YAML / TOML 数据工坊",
+  "desc": "JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换",
+  "keywords": [
+   "JSON转CSV",
+   "CSV转JSON",
+   "表格",
+   "Excel",
+   "数据转换"
+  ]
+ },
+ {
+  "route": "/tools/net-tools",
+  "title": "DNS 与 IP 查询",
+  "desc": "DNS 记录查询、IP 归属地与运营商查询",
+  "keywords": [
+   "DNS",
+   "IP查询",
+   "归属地",
+   "域名解析"
+  ]
+ },
+ {
+  "route": "/tools/diff-tools",
+  "title": "文本 Diff 对比",
+  "desc": "两段文本逐行对比，高亮新增与删除",
+  "keywords": [
+   "Diff",
+   "文本对比",
+   "差异"
+  ]
+ },
+ {
+  "route": "/tools/kinship",
+  "title": "亲戚关系计算器",
+  "desc": "点选关系链，算出该怎么称呼对方",
+  "keywords": [
+   "亲戚",
+   "称呼",
+   "关系计算"
+  ]
+ },
+ {
+  "route": "/tools/finance-tools",
+  "title": "房贷与个税计算器",
+  "desc": "等额本息/本金月供、工资个税与税后收入",
+  "keywords": [
+   "房贷",
+   "月供",
+   "个税",
+   "税后工资"
+  ]
+ },
+ {
+  "route": "/tools/meme-maker",
+  "title": "表情包制作",
+  "desc": "图片加字幕文字，斗图白条模式，本地生成",
+  "keywords": [
+   "表情包",
+   "斗图",
+   "加字"
+  ]
+ },
+ {
+  "route": "/tools/media-convert",
+  "title": "音视频转换",
+  "desc": "视频转 GIF、视频压缩、音频格式互转",
+  "keywords": [
+   "视频转GIF",
+   "视频压缩",
+   "音频转换",
+   "MP3"
+  ]
+ },
+ {
+  "route": "/tools/docker-compose",
+  "title": "Docker run 转 Compose",
+  "desc": "贴 docker run 命令，生成 docker-compose.yml",
+  "keywords": [
+   "docker",
+   "compose",
+   "docker-compose",
+   "容器",
+   "部署"
+  ]
+ },
+ {
+  "route": "/tools/chmod-calc",
+  "title": "chmod 权限计算器",
+  "desc": "755/644 八进制与 rwxr-xr-x 符号互转，含 setuid/sticky",
+  "keywords": [
+   "chmod",
+   "权限",
+   "755",
+   "644",
+   "linux"
+  ]
+ },
+ {
+  "route": "/tools/sql-formatter",
+  "title": "SQL 格式化",
+  "desc": "关键字大写、子句换行美化，或压缩成一行",
+  "keywords": [
+   "sql",
+   "格式化",
+   "美化",
+   "mysql",
+   "查询"
+  ]
+ },
+ {
+  "route": "/tools/net-toolbox",
+  "title": "网络小工具",
+  "desc": "子网计算、IP 转换、范围展开、MAC 查询生成、IPv6 ULA",
+  "keywords": [
+   "子网",
+   "ip",
+   "mac",
+   "ipv6",
+   "ula",
+   "网络",
+   "掩码"
+  ]
+ }
+]
