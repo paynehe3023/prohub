@@ -21,7 +21,7 @@
       <!-- 子网计算 -->
       <div v-if="tab === 'subnet'" class="space-y-4">
         <div class="flex flex-wrap items-center gap-2">
-          <input v-model="subnetIp" placeholder="192.168.1.10" class="flex-1 min-w-[10rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
+          <input v-model="subnetIp" placeholder="192.168.1.10 或 192.168.1.10/24" class="flex-1 min-w-[10rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
           <input v-model="subnetMask" placeholder="掩码：/24 或 255.255.255.0 或 0.0.0.255"
             class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
           <input v-model.number="subnetPrefix" type="range" min="0" max="32" class="w-full accent-[#007AFF]" @input="subnetMask = '/' + subnetPrefix" />
@@ -153,9 +153,13 @@ const subnetMask = ref('/24');
 const subnetPrefix = ref(24);
 const subnetParsed = computed(() => {
   try {
-    const prefix = parseMask(subnetMask.value);
+    let ip = subnetIp.value.trim();
+    let prefix;
+    const cidrMatch = ip.match(/^([\d.]+)\/(\d{1,2})$/);
+    if (cidrMatch) { ip = cidrMatch[1]; prefix = Number(cidrMatch[2]); }
+    else prefix = parseMask(subnetMask.value);
     subnetPrefix.value = prefix;
-    return { info: subnetInfo(subnetIp.value, prefix), error: '' };
+    return { info: subnetInfo(ip, prefix), error: '' };
   } catch (e) { return { info: null, error: e.message }; }
 });
 const subnet = computed(() => subnetParsed.value.info);
