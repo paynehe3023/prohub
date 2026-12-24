@@ -22,9 +22,9 @@
       <div v-if="tab === 'subnet'" class="space-y-4">
         <div class="flex flex-wrap items-center gap-2">
           <input v-model="subnetIp" placeholder="192.168.1.10" class="flex-1 min-w-[10rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
-          <span class="text-zinc-400 font-mono">/</span>
-          <input v-model.number="subnetPrefix" type="number" min="0" max="32" class="w-20 px-3 py-3 rounded-[16px] liquid-glass-inset text-white outline-none font-mono text-center" />
-          <input v-model.number="subnetPrefix" type="range" min="0" max="32" class="w-full accent-[#007AFF]" />
+          <input v-model="subnetMask" placeholder="掩码：/24 或 255.255.255.0 或 0.0.0.255"
+            class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
+          <input v-model.number="subnetPrefix" type="range" min="0" max="32" class="w-full accent-[#007AFF]" @input="subnetMask = '/' + subnetPrefix" />
         </div>
         <p v-if="subnetError" class="text-[0.875rem] text-ios-red">{{ subnetError }}</p>
         <dl v-else-if="subnet" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -131,7 +131,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { IconNetwork } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
-import { subnetInfo, convertIpv4, expandRange, lookupMac, generateMac, generateUla } from '../../lib/net-toolbox';
+import { subnetInfo, parseMask, convertIpv4, expandRange, lookupMac, generateMac, generateUla } from '../../lib/net-toolbox';
 
 const tabs = [
   { key: 'subnet', label: 'IPv4 子网计算器' },
@@ -149,10 +149,14 @@ async function copy(t) {
 }
 
 const subnetIp = ref('192.168.1.10');
+const subnetMask = ref('/24');
 const subnetPrefix = ref(24);
 const subnetParsed = computed(() => {
-  try { return { info: subnetInfo(subnetIp.value, subnetPrefix.value), error: '' }; }
-  catch (e) { return { info: null, error: e.message }; }
+  try {
+    const prefix = parseMask(subnetMask.value);
+    subnetPrefix.value = prefix;
+    return { info: subnetInfo(subnetIp.value, prefix), error: '' };
+  } catch (e) { return { info: null, error: e.message }; }
 });
 const subnet = computed(() => subnetParsed.value.info);
 const subnetError = computed(() => subnetParsed.value.error);

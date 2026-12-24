@@ -13,6 +13,22 @@ export function parseIpv4(s) {
 }
 export const ipv4ToString = (n) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join('.');
 
+// 掩码任意写法 → 前缀长度：/24、24、255.255.255.0、反掩码 0.0.0.255
+export function parseMask(input) {
+  const s = String(input).trim();
+  if (/^\/?\d{1,2}$/.test(s)) {
+    const p = Number(s.replace('/', ''));
+    if (p > 32) throw new Error('前缀长度需在 0–32 之间');
+    return p;
+  }
+  const n = parseIpv4(s);
+  if (n === null) throw new Error('掩码格式不对：可填 /24、24、255.255.255.0 或反掩码 0.0.0.255');
+  const bits = n.toString(2).padStart(32, '0');
+  if (/^1*0*$/.test(bits)) return bits.indexOf('0') === -1 ? 32 : bits.indexOf('0');
+  if (/^0*1*$/.test(bits)) return 32 - (bits.indexOf('1') === -1 ? 0 : 32 - bits.indexOf('1')); // 反掩码
+  throw new Error('掩码不连续（1 和 0 混排），不是合法子网掩码');
+}
+
 export function subnetInfo(ipStr, prefix) {
   const ip = parseIpv4(ipStr);
   if (ip === null) throw new Error('IP 地址格式不对，例如 192.168.1.10');
