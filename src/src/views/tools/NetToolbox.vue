@@ -75,7 +75,7 @@
         <p v-if="macError" class="text-[0.875rem] text-ios-red">{{ macError }}</p>
         <template v-else-if="macInfo">
           <div class="rounded-[18px] liquid-glass-inset p-4 space-y-1.5">
-            <p class="text-[0.9375rem] text-zinc-100">厂商：<span class="font-semibold">{{ macInfo.vendor || '内置库未收录（常见厂商子集，查不到不代表不存在）' }}</span></p>
+            <p class="text-[0.9375rem] text-zinc-100">厂商：<span class="font-semibold">{{ fullVendor || macInfo.vendor || (ouiLoading ? '全量库加载中…' : 'IEEE 库未收录（可能是随机/虚拟 MAC）') }}</span></p>
             <p class="text-[0.8125rem] text-zinc-400">OUI 前缀 {{ macInfo.oui }} · {{ macInfo.isMulticast ? '组播地址' : '单播地址' }} · {{ macInfo.isLocal ? '本地管理（随机/虚拟生成）' : '全局唯一（厂商烧录）' }}</p>
           </div>
           <dl class="space-y-2">
@@ -204,6 +204,18 @@ const macParsed = computed(() => {
   catch (e) { return { info: null, error: e.message }; }
 });
 const macInfo = computed(() => macParsed.value.info);
+const ouiDb = ref(null);
+const ouiLoading = ref(false);
+async function loadOui() {
+  if (ouiDb.value || ouiLoading.value) return;
+  ouiLoading.value = true;
+  try { ouiDb.value = await (await fetch('/oui.json')).json(); } catch { ouiDb.value = {}; }
+  ouiLoading.value = false;
+}
+const fullVendor = computed(() => {
+  if (!macInfo.value || !ouiDb.value) return null;
+  return ouiDb.value[macInfo.value.oui.replace(/:/g, '')] || null;
+});
 const macError = computed(() => macParsed.value.error);
 
 const macLocal = ref(true);
@@ -216,4 +228,6 @@ function genMacs() {
 const ula = ref(null);
 function genUla() { ula.value = generateUla(); }
 onMounted(() => { genMacs(); genUla(); });
+import { watch } from 'vue';
+watch(tab, (t) => { if (t === 'mac-lookup') loadOui(); });
 </script>
