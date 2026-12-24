@@ -144,6 +144,13 @@ body {
 }
 
 /* 内嵌玻璃（输入框/次级元素）— 加深底色确保输入文字可见 */
+/* 胶囊元素（rounded-full）不被玻璃样式的 18px 圆角覆盖，避免选中/未选中形状跳变 */
+.liquid-glass-inset.rounded-full,
+.liquid-glass.rounded-full,
+.liquid-glass-strong.rounded-full {
+  border-radius: 9999px;
+}
+
 .liquid-glass-inset {
   background: var(--prohub-surface-inset);
   backdrop-filter: blur(8px) saturate(115%);
