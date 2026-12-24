@@ -106,7 +106,7 @@
         <textarea v-model="uaInput" rows="2" spellcheck="false" placeholder="粘贴 User-Agent 解析浏览器/系统/设备"
           class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.75rem] leading-relaxed"></textarea>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="uaInput = navigator.userAgent">填入我当前的 UA</button>
+          <button type="button" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="uaInput = currentUa">填入我当前的 UA</button>
         </div>
         <dl v-if="uaInfo" class="space-y-2">
           <div v-for="row in uaInfo" :key="row[0]" class="flex items-baseline justify-between gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
@@ -334,6 +334,7 @@ const filteredCodes = computed(() => {
   return HTTP_CODES.filter((c) => String(c[0]).includes(q) || c[1].toLowerCase().includes(q) || c[2].includes(q));
 });
 const uaInput = ref('');
+const currentUa = navigator.userAgent;
 const uaInfo = computed(() => {
   const ua = uaInput.value.trim();
   if (!ua) return null;
