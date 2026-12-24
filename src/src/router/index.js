@@ -300,6 +300,24 @@ const routes = [
     meta: { title: '网络小工具 - proHub', description: 'IPv4 子网计算、地址转换、范围展开、MAC 地址查询与生成、IPv6 ULA 生成器。', keywords: '子网计算,ip转换,mac地址,ipv6 ula' },
   },
   {
+    path: '/tools/command-explain',
+    name: 'CommandExplain',
+    component: () => import('../views/tools/CommandExplain.vue'),
+    meta: { title: 'Linux 命令解释器 - proHub', description: '逐段解释 Linux 命令参数，tar/docker/ssh/kubectl 等常用命令拆解，危险命令提醒。', keywords: 'linux命令解释,tar参数,shell命令,explainshell' },
+  },
+  {
+    path: '/tools/cert-parser',
+    name: 'CertParser',
+    component: () => import('../views/tools/CertParser.vue'),
+    meta: { title: 'SSL 证书解析 - proHub', description: '在线解析 PEM 证书：域名、颁发者、有效期剩余天数、SAN、指纹，纯前端不上传。', keywords: 'ssl证书解析,x509,pem证书,证书到期查询' },
+  },
+  {
+    path: '/tools/dev-toolbox',
+    name: 'DevToolbox',
+    component: () => import('../views/tools/DevToolbox.vue'),
+    meta: { title: '开发小工具 - proHub', description: '正则表达式测试与高亮、JWT 解码看过期、UUID 批量生成，纯前端处理。', keywords: '正则测试,jwt解析,uuid生成' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

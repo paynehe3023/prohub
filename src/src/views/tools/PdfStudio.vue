@@ -7,7 +7,7 @@
           <IconFileTypePdf class="w-4 h-4 text-ios-blue" /> 纯前端 · 文件不上传
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">PDF 工具</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">合并多个 PDF、按页拆分提取、图片转 PDF，全部在浏览器本地完成。</p>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">合并、拆分、旋转、加水印、加页码、删页、图片转 PDF，全部在浏览器本地完成，文件不上传。</p>
       </div>
 
       <div class="flex flex-wrap gap-2">
@@ -34,6 +34,24 @@
         </li>
       </ul>
 
+      <div v-if="tab === 'rotate' && files.length" class="space-y-2">
+        <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">旋转角度（全部页面）</label>
+        <div class="flex gap-2">
+          <button v-for="deg in [90, 180, 270]" :key="deg" type="button" @click="rotateDeg = deg"
+            class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+            :class="rotateDeg === deg ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ deg }}°</button>
+        </div>
+      </div>
+      <div v-if="tab === 'watermark' && files.length" class="space-y-2">
+        <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">水印文字（英文/数字效果最佳，中文会被替换为拼音占位请用英文）</label>
+        <input v-model="watermarkText" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none"
+          placeholder="例如 CONFIDENTIAL / DRAFT / 2026" />
+      </div>
+      <div v-if="tab === 'delete' && files.length" class="space-y-2">
+        <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">要删除的页码</label>
+        <input v-model="pageRange" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none"
+          placeholder="例如 2,5-7" />
+      </div>
       <div v-if="tab === 'split' && files.length" class="space-y-2">
         <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">要提取的页码（留空 = 每页拆成一个文件）</label>
         <input v-model="pageRange" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none"
@@ -67,6 +85,10 @@ import { saveBlob } from '../../lib/download';
 const tabs = [
   { key: 'merge', label: '合并 PDF' },
   { key: 'split', label: '拆分 / 提取页' },
+  { key: 'rotate', label: '旋转页面' },
+  { key: 'watermark', label: '加水印' },
+  { key: 'pagenum', label: '加页码' },
+  { key: 'delete', label: '删除页面' },
   { key: 'img2pdf', label: '图片转 PDF' },
 ];
 const tab = ref('merge');
@@ -80,11 +102,13 @@ function switchTab(key) {
 }
 const files = ref([]);
 const pageRange = ref('');
+const rotateDeg = ref(90);
+const watermarkText = ref('CONFIDENTIAL');
 const busy = ref(false);
 const error = ref('');
 const done = ref('');
 
-const actionLabel = computed(() => ({ merge: '开始合并', split: '开始拆分', img2pdf: '生成 PDF' }[tab.value]));
+const actionLabel = computed(() => ({ merge: '开始合并', split: '开始拆分', rotate: '开始旋转', watermark: '添加水印', pagenum: '添加页码', delete: '删除页面', img2pdf: '生成 PDF' }[tab.value]));
 const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 async function onFiles(e) {
@@ -129,8 +153,50 @@ function parseRange(text, total) {
 async function run() {
   busy.value = true; error.value = ''; done.value = ''; resultBlob.value = null;
   try {
-    const { PDFDocument } = await import('pdf-lib');
-    if (tab.value === 'merge') {
+    const { PDFDocument, StandardFonts, rgb, degrees } = await import('pdf-lib');
+    if (['rotate', 'watermark', 'pagenum', 'delete'].includes(tab.value)) {
+      if (files.value.length !== 1) throw new Error('这个功能一次处理 1 个 PDF');
+      const f = files.value[0];
+      const doc = await PDFDocument.load(await f.file.arrayBuffer());
+      const base = f.name.replace(/\.pdf$/i, '');
+      if (tab.value === 'rotate') {
+        for (const page of doc.getPages()) page.setRotation(degrees((page.getRotation().angle + rotateDeg.value) % 360));
+        setResult(await doc.save(), `${base}-rotated.pdf`);
+        done.value = `已旋转全部 ${doc.getPageCount()} 页（${rotateDeg.value}°）`;
+      } else if (tab.value === 'delete') {
+        if (!pageRange.value.trim()) throw new Error('请填写要删除的页码');
+        const idx = parseRange(pageRange.value, doc.getPageCount());
+        if (idx.length >= doc.getPageCount()) throw new Error('不能把所有页都删掉');
+        [...idx].sort((a, b) => b - a).forEach((i) => doc.removePage(i));
+        setResult(await doc.save(), `${base}-trimmed.pdf`);
+        done.value = `已删除 ${idx.length} 页，剩余 ${doc.getPageCount()} 页`;
+      } else {
+        const font = await doc.embedFont(StandardFonts.HelveticaBold);
+        const pages = doc.getPages();
+        pages.forEach((page, i) => {
+          const { width, height } = page.getSize();
+          if (tab.value === 'watermark') {
+            const text = (watermarkText.value || 'CONFIDENTIAL').replace(/[^\x20-\x7E]/g, '');
+            if (!text) throw new Error('水印文字需包含英文或数字（内置字体不支持中文）');
+            const size = Math.min(width, height) / 8;
+            const tw = font.widthOfTextAtSize(text, size);
+            page.drawText(text, {
+              x: (width - tw * Math.cos(Math.PI / 6)) / 2, y: height / 2,
+              size, font, color: rgb(0.6, 0.6, 0.6), opacity: 0.25, rotate: degrees(30),
+            });
+          } else {
+            const text = `${i + 1} / ${pages.length}`;
+            const size = 10;
+            page.drawText(text, {
+              x: (width - font.widthOfTextAtSize(text, size)) / 2, y: 24,
+              size, font, color: rgb(0.4, 0.4, 0.4),
+            });
+          }
+        });
+        setResult(await doc.save(), tab.value === 'watermark' ? `${base}-watermarked.pdf` : `${base}-pagenum.pdf`);
+        done.value = tab.value === 'watermark' ? `已给 ${pages.length} 页添加水印` : `已给 ${pages.length} 页添加页码`;
+      }
+    } else if (tab.value === 'merge') {
       if (files.value.length < 2) throw new Error('合并至少需要 2 个 PDF');
       const out = await PDFDocument.create();
       for (const f of files.value) {

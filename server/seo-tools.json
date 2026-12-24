@@ -306,5 +306,40 @@
    "网络",
    "掩码"
   ]
+ },
+ {
+  "route": "/tools/command-explain",
+  "title": "Linux 命令解释器",
+  "desc": "贴命令逐段解释参数，执行陌生命令前先看懂",
+  "keywords": [
+   "linux命令",
+   "命令解释",
+   "tar参数",
+   "shell",
+   "explainshell"
+  ]
+ },
+ {
+  "route": "/tools/cert-parser",
+  "title": "SSL 证书解析",
+  "desc": "贴 PEM 证书看域名、颁发者、到期还剩多少天",
+  "keywords": [
+   "ssl证书",
+   "证书解析",
+   "x509",
+   "pem",
+   "证书到期"
+  ]
+ },
+ {
+  "route": "/tools/dev-toolbox",
+  "title": "开发小工具",
+  "desc": "正则测试、JWT 解析、UUID 批量生成",
+  "keywords": [
+   "正则表达式",
+   "jwt解析",
+   "uuid生成",
+   "正则测试"
+  ]
  }
 ]

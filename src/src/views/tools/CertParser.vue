@@ -1,0 +1,69 @@
+<template>
+  <div class="theme-page max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+    <BreadcrumbNav label="SSL 证书解析" />
+    <div class="liquid-glass p-5 sm:p-6 space-y-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
+          <IconCertificate class="w-4 h-4 text-ios-blue" /> 纯前端 · 证书不上传
+        </div>
+        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">SSL 证书解析</h1>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">贴 PEM 证书，看域名、颁发者、到期时间还剩多少天，不用敲 openssl。</p>
+      </div>
+      <textarea v-model="input" rows="7" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;MIIB...&#10;-----END CERTIFICATE-----"
+        class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.75rem] leading-relaxed"></textarea>
+      <label class="inline-block px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition cursor-pointer">
+        导入 .pem/.crt 文件
+        <input type="file" class="hidden" accept=".pem,.crt,.cer,.txt" @change="onFile" />
+      </label>
+      <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+      <template v-if="cert">
+        <div class="rounded-[18px] p-4" :class="cert.expired ? 'bg-ios-red/15 border border-ios-red/30' : cert.daysLeft <= 30 ? 'bg-ios-orange/15 border border-ios-orange/30' : 'bg-ios-green/15 border border-ios-green/30'">
+          <p class="text-[0.9375rem] font-semibold" :class="cert.expired ? 'text-ios-red' : cert.daysLeft <= 30 ? 'text-ios-orange' : 'text-ios-green'">
+            {{ cert.expired ? '证书已过期' : cert.notYetValid ? '证书尚未生效' : `证书有效，还剩 ${cert.daysLeft} 天` }}
+          </p>
+          <p class="mt-1 text-[0.8125rem] text-zinc-300">{{ fmt(cert.notBefore) }} 至 {{ fmt(cert.notAfter) }}</p>
+        </div>
+        <dl class="space-y-2">
+          <div v-for="row in rows" :key="row[0]" class="flex items-baseline justify-between gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
+            <dt class="text-[0.8125rem] text-zinc-400 shrink-0">{{ row[0] }}</dt>
+            <dd class="text-[0.875rem] text-zinc-100 text-right break-all">{{ row[1] }}</dd>
+          </div>
+        </dl>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue';
+import { IconCertificate } from '@tabler/icons-vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { parseCertificate, sha256Fingerprint } from '../../lib/x509';
+
+const input = ref('');
+const fingerprint = ref('');
+async function onFile(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) input.value = await f.text();
+}
+const parsed = computed(() => {
+  if (!input.value.trim()) return { cert: null, error: '' };
+  try { return { cert: parseCertificate(input.value), error: '' }; }
+  catch (e) { return { cert: null, error: e.message }; }
+});
+const cert = computed(() => parsed.value.cert);
+const error = computed(() => parsed.value.error);
+watch(cert, async (c) => { fingerprint.value = c ? await sha256Fingerprint(c.der) : ''; });
+const nameStr = (items) => items.map((i) => `${i.label.split(' ')[0]}=${i.value}`).join(', ');
+const fmt = (d) => d.toLocaleString('zh-CN', { hour12: false });
+const rows = computed(() => cert.value ? [
+  ['主体', nameStr(cert.value.subject)],
+  ['颁发者', nameStr(cert.value.issuer)],
+  ['覆盖域名 (SAN)', cert.value.san.join(', ') || '无'],
+  ['公钥', cert.value.publicKey],
+  ['签名算法', cert.value.signatureAlgorithm],
+  ['序列号', cert.value.serial],
+  ['SHA-256 指纹', fingerprint.value || '计算中…'],
+] : []);
+</script>
