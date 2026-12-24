@@ -64,18 +64,6 @@ export const tools = [
     keywords: ['JSON', '格式化', '压缩', '校验', 'Base64', 'URL', '大小写', '空白处理'],
   },
   {
-    id: 'media-studio',
-    mode: 'local',
-    title: '自媒体创作安全工作台',
-    desc: '灵感收集 + 违禁词清洗 + 防折叠预览 + 多平台分发',
-    category: '媒体/去水印',
-    icon: 'IconSparkles',
-    route: '/tools/media-studio',
-    status: 'online',
-    isNew: true,
-    keywords: ['自媒体', '小红书', '抖音', '公众号', '违禁词', '排版预览'],
-  },
-  {
     id: 'video-extractor-studio',
     mode: 'server',
     title: '视频提取工作台',

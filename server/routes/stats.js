@@ -1,0 +1,61 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+
+// 轻量使用统计：只记每个工具页的打开次数 + 按天汇总，不记 IP/UA/任何个人信息。
+// 数据存 server/data/stats.json（prohub-data 卷，重启不丢）。
+const DATA_FILE = process.env.STATS_DATA_FILE || path.join(__dirname, '..', 'data', 'stats.json');
+const TOOL_ID_RE = /^[a-z0-9-]{1,64}$/;
+
+let store = { tools: {}, daily: {}, since: new Date().toISOString().slice(0, 10) };
+try {
+  const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  if (raw && typeof raw === 'object') store = { tools: {}, daily: {}, ...raw };
+} catch { /* 首次运行无文件 */ }
+
+let saveTimer = null;
+function scheduleSave() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(store));
+      fs.renameSync(tmp, DATA_FILE);
+    } catch { /* 写失败不影响服务 */ }
+  }, 1000);
+}
+
+const router = express.Router();
+
+router.post('/stats/hit', (req, res) => {
+  const tool = String(req.body?.tool || '');
+  if (!TOOL_ID_RE.test(tool) || Object.keys(store.tools).length > 200) {
+    return res.status(400).json({ ok: false });
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  store.tools[tool] = (store.tools[tool] || 0) + 1;
+  store.daily[today] = store.daily[today] || {};
+  store.daily[today][tool] = (store.daily[today][tool] || 0) + 1;
+  // 只保留最近 90 天日数据
+  const days = Object.keys(store.daily).sort();
+  while (days.length > 90) delete store.daily[days.shift()];
+  scheduleSave();
+  res.json({ ok: true });
+});
+
+router.get('/stats', (_req, res) => {
+  const tools = Object.entries(store.tools)
+    .map(([id, count]) => ({ id, count }))
+    .sort((a, b) => b.count - a.count);
+  res.json({
+    ok: true,
+    since: store.since,
+    total: tools.reduce((sum, t) => sum + t.count, 0),
+    tools,
+    daily: store.daily,
+  });
+});
+
+module.exports = router;

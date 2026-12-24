@@ -125,16 +125,6 @@ const routes = [
     },
   },
   {
-    path: '/tools/media-studio',
-    name: 'MediaStudio',
-    component: () => import('../views/tools/MediaStudio.vue'),
-    meta: {
-      title: '自媒体全流程创作与安全工作台 - proHub',
-      description: '自媒体全链路工具：灵感素材收集、违禁词合规清洗、防折叠实机预览与多平台格式分发。',
-      keywords: '自媒体,小红书,抖音,公众号,违禁词,全网发布',
-    },
-  },
-  {
     path: '/tools/video-extractor-studio',
     name: 'VideoExtractorStudio',
     component: () => import('../views/tools/VideoExtractorStudio.vue'),
@@ -286,6 +276,12 @@ const routes = [
     },
   },
   {
+    path: '/stats',
+    name: 'Stats',
+    component: () => import('../views/Stats.vue'),
+    meta: { title: '工具使用统计 - proHub' },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('../views/NotFound.vue'),
@@ -332,6 +328,18 @@ if (typeof window !== 'undefined') {
 
 // 全局路由守卫：自动更新 Head meta
 router.afterEach((to) => {
+  // 轻量使用统计：工具页打开计数（只发工具 id，不带任何个人信息）
+  const toolMatch = to.path.match(/^\/tools\/([a-z0-9-]+)$/);
+  if (toolMatch && typeof navigator !== 'undefined') {
+    try {
+      const body = JSON.stringify({ tool: toolMatch[1] });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/stats/hit', new Blob([body], { type: 'application/json' }));
+      } else {
+        fetch('/api/stats/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+      }
+    } catch { /* 统计失败不影响使用 */ }
+  }
   // SEO meta 由 useHead 在各组件内动态更新
   // 此处做 fallback 设置
   if (to.meta.title) {
