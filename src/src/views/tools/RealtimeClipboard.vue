@@ -155,7 +155,7 @@
               切换/加入
             </button>
           </div>
-          <span class="text-xs text-slate-500 dark:text-slate-400">点击房间号复制链接</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">访客模式：可发送/复制内容，房间设置与销毁由房主管理 · 点击房间号复制链接</span>
         </div>
       </section>
 
@@ -217,7 +217,8 @@
           </div>
 
           <div v-if="!sortedClips.length" class="mobile-glass-card rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-950/50 p-10 text-center text-slate-500 dark:text-slate-400">
-            还没有任何内容。先在左侧输入文本，或者直接粘贴截图/拖拽文件试试。
+            <template v-if="!roomInitialized">正在连接并拉取房间内容…</template>
+            <template v-else>还没有任何内容。先在左侧输入文本，或者直接粘贴截图/拖拽文件试试。</template>
           </div>
 
           <transition-group name="mobile-card" tag="div" class="space-y-4 clipboard-scroll-list">
@@ -491,6 +492,7 @@ const maxTextPreviewBytes = 5 * 1024 * 1024;
 
 const roomId = ref('');
 const isHost = ref(false);
+const roomInitialized = ref(false);
 const role = ref('guest');
 const hostToken = ref('');
 const roomCodeVisible = ref(false);
@@ -938,26 +940,32 @@ async function loadProtectedImagePreview(clip) {
   }
 }
 
+const deletedClipKeys = new Set();
+function flushIncomingClips() {
+  incomingFrameId = 0;
+  const batch = Array.from(pendingIncomingClips.values());
+  pendingIncomingClips.clear();
+  batch.forEach((incomingClip) => {
+    const incomingKey = clipMessageKey(incomingClip);
+    if (!incomingKey || deletedClipKeys.has(incomingKey) || deletedClipKeys.has(String(incomingClip.id || ''))) return;
+    const result = upsertClip(incomingClip, { markSeen: false });
+    if (result.added || result.completed) {
+      showToast('success', '收到同步', clipTypeLabel(incomingClip) + ' 已同步到房间。');
+    }
+  });
+}
 function scheduleIncomingClip(clip) {
   const key = clipMessageKey(clip);
-  if (!key || seenMsgIds.has(key)) return;
+  if (!key || seenMsgIds.has(key) || deletedClipKeys.has(key)) return;
   seenMsgIds.add(key);
   pendingIncomingClips.set(key, clip);
   if (incomingFrameId) return;
-
-  incomingFrameId = window.requestAnimationFrame(() => {
-    incomingFrameId = 0;
-    const batch = Array.from(pendingIncomingClips.values());
-    pendingIncomingClips.clear();
-    batch.forEach((incomingClip) => {
-      const incomingKey = clipMessageKey(incomingClip);
-      if (!incomingKey) return;
-      const result = upsertClip(incomingClip, { markSeen: false });
-      if (result.added || result.completed) {
-        showToast('success', '收到同步', clipTypeLabel(incomingClip) + ' 已同步到房间。');
-      }
-    });
-  });
+  // 后台标签页 requestAnimationFrame 会被浏览器暂停，改用 setTimeout 保证同步不滞留
+  if (document.hidden) {
+    incomingFrameId = window.setTimeout(flushIncomingClips, 50);
+  } else {
+    incomingFrameId = window.requestAnimationFrame(flushIncomingClips);
+  }
 }
 
 function createUploadCard(file) {
@@ -1132,12 +1140,14 @@ function connectSocket() {
   });
 
   socketInstance.on('clip:init', (payload) => {
+    roomInitialized.value = true;
     replaceInitialClips(payload?.clips || []);
     syncRoomMeta(payload?.room);
     syncOnlineDevices(payload);
   });
 
   socketInstance.on('SYNC_HISTORY_STATE', (payload) => {
+    roomInitialized.value = true;
     replaceInitialClips(payload?.list || []);
     syncRoomMeta(payload?.room);
   });
@@ -1166,6 +1176,12 @@ function connectSocket() {
   });
 
   socketInstance.on('clip:delete', (payload) => {
+    if (payload?.clipId) {
+      deletedClipKeys.add(String(payload.clipId));
+      for (const [key, pending] of pendingIncomingClips) {
+        if (pending.id === payload.clipId || key === String(payload.clipId)) pendingIncomingClips.delete(key);
+      }
+    }
     const removedClip = clips.value.find((item) => item.id === payload?.clipId);
     if (removedClip?.localPreviewUrl) URL.revokeObjectURL(removedClip.localPreviewUrl);
     clips.value = clips.value.filter((item) => item.id !== payload?.clipId);
