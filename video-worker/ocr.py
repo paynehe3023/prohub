@@ -160,3 +160,115 @@ def extract_subtitles(video_path: str, output_dir: str) -> dict:
         "frames": total,
         "engine": "+".join(sorted(engines)) or "none",
     }
+
+
+def _rapid_lines(image) -> list[dict]:
+    """RapidOCR 行级结果：多边形框 -> 外接矩形 + 文本 + 分数。不可用时返回 []。"""
+    global _RAPID_OCR
+    try:
+        from rapidocr_onnxruntime import RapidOCR
+    except ImportError:
+        return []
+    if _RAPID_OCR is None:
+        _RAPID_OCR = RapidOCR()
+    result, _ = _RAPID_OCR(image)
+    lines = []
+    for item in result or []:
+        if len(item) < 3:
+            continue
+        polygon, text, score = item[0], str(item[1]).strip(), float(item[2])
+        # 打码场景宁可多报让用户取消，也不要漏检：阈值比字幕 OCR 略低
+        if not text or score < 0.4:
+            continue
+        xs = [float(p[0]) for p in polygon]
+        ys = [float(p[1]) for p in polygon]
+        lines.append({
+            "text": text,
+            "x": round(min(xs), 1),
+            "y": round(min(ys), 1),
+            "w": round(max(xs) - min(xs), 1),
+            "h": round(max(ys) - min(ys), 1),
+            "score": round(score, 3),
+        })
+    return lines
+
+
+def _tesseract_lines(pil_image) -> list[dict]:
+    """降级路径：pytesseract image_to_data 按 (block, par, line) 分组成行。"""
+    import pytesseract
+
+    data = pytesseract.image_to_data(
+        pil_image, lang="chi_sim+eng", config="--oem 1 --psm 6",
+        output_type=pytesseract.Output.DICT,
+    )
+    grouped: dict[tuple, dict] = {}
+    for i, raw_text in enumerate(data["text"]):
+        text = str(raw_text).strip()
+        try:
+            conf = float(data["conf"][i])
+        except (TypeError, ValueError):
+            conf = -1
+        if not text or conf < 20:
+            continue
+        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        left, top = float(data["left"][i]), float(data["top"][i])
+        width, height = float(data["width"][i]), float(data["height"][i])
+        line = grouped.setdefault(key, {
+            "words": [], "x": left, "y": top,
+            "right": left + width, "bottom": top + height, "confs": [],
+        })
+        line["words"].append(text)
+        line["x"] = min(line["x"], left)
+        line["y"] = min(line["y"], top)
+        line["right"] = max(line["right"], left + width)
+        line["bottom"] = max(line["bottom"], top + height)
+        line["confs"].append(conf)
+    lines = []
+    for line in grouped.values():
+        lines.append({
+            "text": " ".join(line["words"]),
+            "x": round(line["x"], 1),
+            "y": round(line["y"], 1),
+            "w": round(line["right"] - line["x"], 1),
+            "h": round(line["bottom"] - line["y"], 1),
+            "score": round(sum(line["confs"]) / len(line["confs"]) / 100, 3),
+        })
+    return lines
+
+
+def ocr_boxes(image_bytes: bytes) -> dict:
+    """截图隐私打码的服务器识别：只在内存里处理，不落盘保存图片。
+
+    返回 {width, height, lines:[{text,x,y,w,h,score}], engine}，
+    坐标为原图像素（已按 EXIF 方向摆正，与前端画布一致）。
+    优先 RapidOCR（中文准、行级框），不可用时降级 tesseract。
+    """
+    import io
+
+    from PIL import Image, ImageOps
+
+    image = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    width, height = image.size
+
+    lines: list[dict] = []
+    engine = "none"
+    try:
+        import numpy as np
+
+        array = np.array(image)
+        try:
+            import cv2
+
+            array = cv2.cvtColor(array, cv2.COLOR_RGB2BGR)
+        except ImportError:
+            pass  # 无 cv2 时直接喂 RGB 数组，RapidOCR 也能吃
+        lines = _rapid_lines(array)
+        if lines:
+            engine = "rapidocr-onnxruntime"
+    except Exception:
+        lines = []
+    if not lines:
+        lines = _tesseract_lines(image)
+        engine = "tesseract"
+    lines.sort(key=lambda item: (item["y"], item["x"]))
+    return {"width": width, "height": height, "lines": lines, "engine": engine}

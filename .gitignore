@@ -26,3 +26,6 @@ liquid-glass-react/
 douyin-dl-ref/
 
 imgs/
+
+# Tesseract.js 自托管资源：构建时由 src/scripts/copy-tesseract.mjs 从 node_modules 生成，勿入库
+src/public/tesseract/

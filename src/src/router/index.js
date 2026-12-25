@@ -336,6 +336,12 @@ const routes = [
     meta: { title: '代码转图片 - proHub', description: '把代码生成带 macOS 窗口边框的截图，深色/浅色/渐变主题，语法着色。', keywords: '代码转图片,代码截图' },
   },
   {
+    path: '/tools/privacy-mask',
+    name: 'PrivacyMask',
+    component: () => import('../views/tools/PrivacyMask.vue'),
+    meta: { title: '截图隐私打码 - proHub', description: '截图隐私打码工具：自动识别手机号、身份证、银行卡、邮箱、车牌并马赛克遮挡，手动框选涂抹，本地识别不上传图片。', keywords: '截图打码,隐私打码,马赛克,遮挡手机号,图片打码,信息遮盖' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

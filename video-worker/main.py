@@ -51,6 +51,24 @@ async def ocr_image(file: UploadFile = File(...), lang: str = Form("chi_sim+eng"
     return {"text": text.strip(), "lang": lang}
 
 
+@app.post("/ocr-boxes")
+async def ocr_boxes_image(file: UploadFile = File(...)) -> dict:
+    """截图隐私打码服务器识别：返回行级文本框，图片只在内存处理、不落盘。"""
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "图片不能超过 15MB")
+    try:
+        try:
+            from .ocr import ocr_boxes
+        except ImportError:
+            from ocr import ocr_boxes
+        return ocr_boxes(data)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400, f"识别失败：{exc}")
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "video-worker"}
