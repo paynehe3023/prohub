@@ -35,6 +35,9 @@
             <button type="button" @click="settingsOpen = true" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
               <IconQrcode size="14" /> 二维码{{ isHost ? ' / 设置' : '' }}
             </button>
+            <button type="button" @click="openScanner" class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-300">
+              <IconScan size="14" /> 扫码加入
+            </button>
             <button type="button" @click="openJoinRoomModal" class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
               <IconDoorEnter size="14" /> 切换/加入
             </button>
@@ -254,6 +257,29 @@
       </section>
     </div>
 
+    <div v-if="scannerOpen" data-modal-overlay class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" @click.self="closeScanner">
+      <section class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold">扫码加入房间</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">对准另一台设备上的房间二维码，识别后自动加入</p>
+          </div>
+          <button type="button" @click="closeScanner" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label="关闭扫码">
+            <IconX size="18" />
+          </button>
+        </div>
+        <div class="relative mt-4 overflow-hidden rounded-2xl bg-black aspect-[4/3]">
+          <video ref="scannerVideoRef" class="h-full w-full object-cover" playsinline muted autoplay></video>
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div class="h-44 w-44 rounded-2xl border-2 border-white/80 shadow-[0_0_0_999px_rgba(0,0,0,0.35)]"></div>
+          </div>
+          <p v-if="scannerError" class="absolute inset-x-3 bottom-3 rounded-xl bg-rose-600/90 px-3 py-2 text-center text-xs font-medium text-white">{{ scannerError }}</p>
+          <p v-else-if="!scannerReady" class="absolute inset-x-3 bottom-3 rounded-xl bg-black/60 px-3 py-2 text-center text-xs text-white">正在打开相机…如弹出授权请选择允许</p>
+        </div>
+        <p class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">相机画面仅在本机识别，不上传。识别不到时靠近一点、避免反光。</p>
+      </section>
+    </div>
+
     <div v-if="settingsOpen" data-modal-overlay class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="settingsOpen = false">
       <section class="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
         <div class="flex items-start justify-between gap-4">
@@ -377,6 +403,7 @@ import {
   IconPhoto,
   IconQrcode,
   IconRefresh,
+  IconScan,
   IconSend,
   IconShieldX,
   IconTrash,
@@ -436,6 +463,14 @@ const roomResetReason = ref('');
 const roomLockOpen = ref(false);
 const joinRoomOpen = ref(false);
 const settingsOpen = ref(false);
+const scannerOpen = ref(false);
+const scannerReady = ref(false);
+const scannerError = ref('');
+const scannerVideoRef = ref(null);
+let scannerStream = null;
+let scannerTimer = 0;
+let scannerDetector = null;
+let scannerJsQr = null;
 const joinRoomDraft = ref('');
 const joiningRoom = ref(false);
 const devicesPanelOpen = ref(false);
@@ -1233,6 +1268,86 @@ function cleanupCurrentRoomConnections({ clearRoomData = true, clearResetTimer =
   }
 }
 
+function parseScannedRoomId(text) {
+  const raw = String(text || '').trim();
+  const urlMatch = raw.match(/\/clipboard\/([A-Za-z0-9]{4,24})/);
+  if (urlMatch) return normalizeRoomId(urlMatch[1]);
+  if (/^[A-Za-z0-9]{4,24}$/.test(raw)) return normalizeRoomId(raw);
+  return '';
+}
+async function openScanner() {
+  scannerOpen.value = true;
+  scannerReady.value = false;
+  scannerError.value = '';
+  if (!navigator.mediaDevices?.getUserMedia) {
+    scannerError.value = '当前浏览器不支持调用相机，请改用输入房间码加入。';
+    return;
+  }
+  try {
+    scannerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false,
+    });
+  } catch (error) {
+    scannerError.value = error?.name === 'NotAllowedError'
+      ? '相机权限被拒绝，请在浏览器设置里允许相机后重试，或改用输入房间码。'
+      : '打不开相机（可能被占用或无摄像头），请改用输入房间码加入。';
+    return;
+  }
+  const video = scannerVideoRef.value;
+  if (!video || !scannerOpen.value) { stopScannerStream(); return; }
+  video.srcObject = scannerStream;
+  try { await video.play(); } catch {}
+  scannerReady.value = true;
+  if ('BarcodeDetector' in window) {
+    try { scannerDetector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch { scannerDetector = null; }
+  }
+  if (!scannerDetector && !scannerJsQr) {
+    try { scannerJsQr = (await import('jsqr')).default; } catch { scannerJsQr = null; }
+  }
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const tick = async () => {
+    if (!scannerOpen.value) return;
+    try {
+      let text = '';
+      if (scannerDetector) {
+        const codes = await scannerDetector.detect(video);
+        text = codes?.[0]?.rawValue || '';
+      } else if (scannerJsQr && video.videoWidth) {
+        const scale = Math.min(1, 720 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        text = scannerJsQr(img.data, img.width, img.height)?.data || '';
+      }
+      if (text) {
+        const targetRoomId = parseScannedRoomId(text);
+        if (targetRoomId) {
+          closeScanner();
+          joinRoomDraft.value = targetRoomId;
+          showToast('success', '扫码成功', `正在加入房间 ${targetRoomId}…`);
+          await submitJoinRoom();
+          return;
+        }
+        scannerError.value = '扫到的不是剪贴板房间二维码，请对准房间二维码重试。';
+      }
+    } catch {}
+    scannerTimer = window.setTimeout(tick, 160);
+  };
+  tick();
+}
+function stopScannerStream() {
+  if (scannerTimer) { window.clearTimeout(scannerTimer); scannerTimer = 0; }
+  if (scannerStream) { scannerStream.getTracks().forEach((t) => t.stop()); scannerStream = null; }
+  if (scannerVideoRef.value) scannerVideoRef.value.srcObject = null;
+}
+function closeScanner() {
+  scannerOpen.value = false;
+  scannerReady.value = false;
+  stopScannerStream();
+}
 function openJoinRoomModal() {
   joinRoomDraft.value = '';
   joinRoomOpen.value = true;
@@ -2160,6 +2275,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  closeScanner();
   cleanupCurrentRoomConnections();
   if (beforeUnloadHandler) window.removeEventListener('beforeunload', beforeUnloadHandler);
   window.removeEventListener('paste', handleGlobalPaste);
