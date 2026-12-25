@@ -1,30 +1,78 @@
 # proHub
 
-免费、开源的在线工具箱：把常用的小工具收进一个页面，打开就能用，不用注册。
+**免费、开源、无广告的在线工具箱** —— 31 个工具，打开就能用，不用注册、不用下载 App。
 
-线上演示：<https://prohub.paynehe.me/>
+🌐 在线使用：<https://prohub.paynehe.me/>
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Tools](https://img.shields.io/badge/tools-31-green)
+![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
+
+## 为什么做这个
+
+在线工具站大多广告满天飞、动不动要登录开会员，敏感数据（证件照、JWT、证书）还要上传到陌生服务器。proHub 反着来：
+
+- **无广告、无登录、无付费墙**，全部功能免费
+- **隐私优先**：多数工具纯前端本地处理，数据不出浏览器；必须上传的（解析、转写、OCR）明确标注且不保留数据
+- **运维向深度**：Docker run 转 Compose、Linux 命令逐段解释、SSL 证书解析、子网/MAC 全量厂商库、chmod 计算器——大杂烩工具站不做的，运维日常真用得上的
+- **媒体真能力**：抖音/小红书/微博无水印原图解析、视频 BGM 识别与人声分离、Whisper 字幕转写、AI 抠图换底
+- **手机友好**：响应式布局，生成文件走系统分享面板保存，不会在手机上打不开下载
 
 ## 工具一览
 
+### 协作同步
 | 工具 | 说明 |
 | --- | --- |
-| 网页极速剪贴板 | 跨设备实时同步文本，房间号加入，支持二维码分享 |
-| 社交平台无水印解析 | 小红书 / 微博 / 抖音链接识别，提取无水印原图、视频与文案 |
-| 证件照一键换底 | AI 抠图换底色，支持常见证件照规格裁剪 |
-| 全能极速图片处理工作台 | 压缩、转换、裁剪、去背景等图片处理 |
-| 视频提取工作台 | 提取音频 / 字幕（Whisper 转写）、去背景等视频处理 |
-| 自媒体创作安全工作台 | 灵感收集、违禁词清洗、防折叠预览、多平台分发 |
-| CIDR 子网划分校验器 | 子网计算、划分与冲突校验 |
-| 文本格式化工具 | JSON 格式化、Base64、URL 编解码等 |
-| 调色板生成器 | 按主色生成配色方案与 CSS 变量 |
-| 全能单位换算 | 长度、重量、温度、数据等常用单位互转 |
+| [网页极速剪贴板](https://prohub.paynehe.me/clipboard) | 免登录房间式剪贴板，支持文本、图片和文件跨端实时同步 |
+
+### 媒体/去水印
+| 工具 | 说明 |
+| --- | --- |
+| [社交平台无水印解析](https://prohub.paynehe.me/tools/media-downloader) | 支持小红书、微博、抖音链接识别，提取无水印原图/视频与文案 |
+| [证件照一键换底](https://prohub.paynehe.me/tools/photo-bg-changer) | AI 智能抠图 + 常用证件底色，快速生成标准证件照 |
+| [视频提取工作台](https://prohub.paynehe.me/tools/video-extractor-studio) | 本地预览视频并提取字幕、语音转录稿和背景音乐 |
+| [全能极速图片处理工作台](https://prohub.paynehe.me/tools/image-studio) | 纯前端图片压缩、裁剪、水印、格式转换、拼长图与九宫格 |
+| [表情包制作](https://prohub.paynehe.me/tools/meme-maker) | 图片加字幕文字，斗图白条模式，本地生成 |
+| [音视频转换](https://prohub.paynehe.me/tools/media-convert) | 视频转 GIF、视频压缩、音频格式互转 |
+| [图片文字识别 OCR](https://prohub.paynehe.me/tools/ocr-tool) | 截图拍照提取文字，中英文识别，可粘贴 |
+| [二维码识别](https://prohub.paynehe.me/tools/qr-decode) | 上传二维码图片解出链接文字，纯前端 |
+
+### 实用计算
+| 工具 | 说明 |
+| --- | --- |
+| [CIDR 子网划分校验器](https://prohub.paynehe.me/tools/cidr-calculator) | 纯前端 IPv4 子网划分、重叠检测、可视化区间与 ACL 导出 |
+| [调色板生成器](https://prohub.paynehe.me/tools/color-palette) | 智能配色方案生成、渐变色预览、Tailwind CSS色板一键复制 |
+| [全能单位换算](https://prohub.paynehe.me/tools/unit-converter) | 长度、重量、温度、存储容量、汇率等多种单位在线换算 |
+| [时间戳与 Cron](https://prohub.paynehe.me/tools/time-tools) | Unix 时间戳与日期互转、Cron 表达式解析与下次执行时间 |
+| [密码与哈希](https://prohub.paynehe.me/tools/password-tools) | 强密码生成器与 MD5/SHA 哈希计算，本地生成不上传 |
+| [短链接生成](https://prohub.paynehe.me/tools/short-link) | 长链接一键缩短，永久有效不跳广告，适合分享与印刷 |
+| [DNS 与 IP 查询](https://prohub.paynehe.me/tools/net-tools) | DNS 记录查询、IP 归属地与运营商查询 |
+| [亲戚关系计算器](https://prohub.paynehe.me/tools/kinship) | 点选关系链，算出该怎么称呼对方 |
+| [房贷与个税计算器](https://prohub.paynehe.me/tools/finance-tools) | 等额本息/本金月供、工资个税与税后收入 |
+| [Docker run 转 Compose](https://prohub.paynehe.me/tools/docker-compose) | 贴 docker run 命令，生成 docker-compose.yml |
+| [chmod 权限计算器](https://prohub.paynehe.me/tools/chmod-calc) | 755/644 八进制与 rwxr-xr-x 符号互转，含 setuid/sticky |
+| [网络小工具](https://prohub.paynehe.me/tools/net-toolbox) | 子网计算、IP 转换、范围展开、MAC 查询生成、IPv6 ULA |
+| [Linux 命令解释器](https://prohub.paynehe.me/tools/command-explain) | 贴命令逐段解释参数，执行陌生命令前先看懂 |
+| [SSL 证书解析](https://prohub.paynehe.me/tools/cert-parser) | 贴 PEM 证书看域名、颁发者、到期还剩多少天 |
+
+### 文本处理
+| 工具 | 说明 |
+| --- | --- |
+| [文本格式化工具](https://prohub.paynehe.me/tools/text-formatter) | JSON 格式化、Base64 与 URL 编解码、大小写和空白处理等文本工具 |
+| [PDF 工具](https://prohub.paynehe.me/tools/pdf-studio) | 合并 PDF、拆分提取页、图片转 PDF，文件不上传本地处理 |
+| [Markdown 编辑器](https://prohub.paynehe.me/tools/markdown-studio) | 实时预览、自动保存草稿、复制 HTML 与下载 .md |
+| [JSON / CSV / YAML / TOML 数据工坊](https://prohub.paynehe.me/tools/data-studio) | JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换 |
+| [文本 Diff 对比](https://prohub.paynehe.me/tools/diff-tools) | 两段文本逐行对比，高亮新增与删除 |
+| [SQL 格式化](https://prohub.paynehe.me/tools/sql-formatter) | 关键字大写、子句换行美化，或压缩成一行 |
+| [开发小工具](https://prohub.paynehe.me/tools/dev-toolbox) | 正则、JWT、UUID、模拟数据、TOTP、状态码/UA |
+| [代码转图片](https://prohub.paynehe.me/tools/code-shot) | 代码生成带窗口边框的漂亮截图 |
 
 ## 技术栈
 
 - 前端：Vue 3 + Vite + Tailwind CSS（`src/`）
 - 后端：Node.js + Express（`server/`）
 - 图片去背景：rembg 服务（独立容器）
-- 视频处理：Python worker + faster-whisper（`video-worker/`）
+- 视频/音频/OCR：Python worker（faster-whisper、Demucs、tesseract，`video-worker/`）
 - 部署：Docker Compose
 
 ## 快速开始（Docker）
@@ -67,24 +115,10 @@ cd server && npm install && npm run dev
 docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-## 目录结构
-
-```
-prohub/
-├── src/            # Vue 3 前端
-├── server/         # Express 后端 API
-├── video-worker/   # 视频处理 / Whisper 转写 worker
-├── models/         # faster-whisper 模型文件
-├── docs/           # 项目文档
-├── Dockerfile
-├── docker-compose.yml       # 生产部署
-└── docker-compose.dev.yml   # 开发部署
-```
-
 ## 说明
 
 - 社交平台解析依赖各平台页面结构，平台改版后可能暂时失效。
-- 证件照、图片处理等涉及文件的工具，处理方式以各工具页说明为准。
+- 涉及文件的工具，处理方式（本地/上传）以各工具页标注为准；标注「需上传服务器」的工具不保留任何数据。
 
 ## License
 
