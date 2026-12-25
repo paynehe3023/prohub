@@ -298,7 +298,6 @@
         <p class="mt-3 break-all text-xs text-slate-500">{{ displayRoomUrl }}</p>
         <div class="mt-3 flex gap-2">
           <button type="button" @click="copyRoomUrl" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700"><IconCopy size="16" /> 复制链接</button>
-          <button type="button" @click="refreshQr" class="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-sky-600 hover:bg-slate-50 dark:border-slate-700 dark:text-sky-300"><IconRefresh size="14" /> 刷新二维码</button>
         </div>
         <template v-if="isHost">
           <div class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
