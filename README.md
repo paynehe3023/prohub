@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 31 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 32 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-31-green)
+![Tools](https://img.shields.io/badge/tools-32-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
@@ -36,6 +36,7 @@
 | [音视频转换](https://prohub.paynehe.me/tools/media-convert) | 视频转 GIF、视频压缩、音频格式互转 |
 | [图片文字识别 OCR](https://prohub.paynehe.me/tools/ocr-tool) | 截图拍照提取文字，中英文识别，可粘贴 |
 | [二维码识别](https://prohub.paynehe.me/tools/qr-decode) | 上传二维码图片解出链接文字，纯前端 |
+| [截图隐私打码](https://prohub.paynehe.me/tools/privacy-mask) | 自动识别手机号/身份证/银行卡/车牌并马赛克遮挡，本地识别不上传（可选服务器识别），也可手动框选涂抹 |
 
 ### 实用计算
 | 工具 | 说明 |

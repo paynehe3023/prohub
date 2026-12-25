@@ -375,6 +375,18 @@ export const tools = [
     isNew: true,
     keywords: ['代码转图片', '代码截图', 'carbon'],
   },
+  {
+    id: 'privacy-mask',
+    mode: 'local',
+    title: '截图隐私打码',
+    desc: '自动识别手机号/身份证/银行卡/车牌并打码，本地识别不上传，也可手动框选涂抹',
+    category: '媒体/去水印',
+    icon: 'IconShieldLock',
+    route: '/tools/privacy-mask',
+    status: 'online',
+    isNew: true,
+    keywords: ['打码', '马赛克', '隐私', '截图', '遮挡', '手机号', '身份证', '银行卡', '车牌'],
+  },
 ];
 
 /**
