@@ -12,151 +12,35 @@
         </div>
       </div>
 
-      <section v-if="isHost" class="mobile-glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl shadow-xl overflow-hidden">
-        <div class="mobile-glass-card p-6 md:p-8 bg-gradient-to-br from-slate-50 via-white to-sky-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
-          <div class="flex flex-col xl:flex-row xl:items-start gap-6">
-            <div class="flex-1 space-y-5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span :class="statusBadgeClass" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border">
-                  <component :is="statusIcon" size="14" />
-                  {{ connectionLabel }}
-                </span>
-                <span v-if="roomMode === 'temporary'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-sky-200 text-sky-700 bg-sky-50 dark:border-sky-900/50 dark:text-sky-300 dark:bg-sky-900/20">
-                  <IconClockHour4 size="14" />
-                  {{ ttlLabel }} 自动清空
-                </span>
-                <span v-else class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-emerald-200 text-emerald-700 bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-300 dark:bg-emerald-900/20">
-                  <IconClockHour4 size="14" />
-                  永不销毁
-                </span>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 text-slate-600 bg-white dark:border-slate-700 dark:text-slate-300 dark:bg-slate-900/60">
-                  <IconClipboardText size="14" />
-                  最多 {{ maxClips }} 条
-                </span>
-                <button type="button" @click="openJoinRoomModal" class="inline-flex items-center gap-1.5 rounded-full border border-sky-300/70 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:border-sky-700/70 dark:text-sky-300">
-                  <IconDoorEnter size="14" />
-                  切换/加入房间
-                </button>
-              </div>
-
-              <div>
-                <h1 class="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">网页极速剪贴板</h1>
-                <p class="mt-3 text-sm md:text-base text-slate-600 dark:text-slate-400 max-w-3xl leading-7">
-                  免登录房间制剪贴板，支持文本、截图、图片和文件跨端实时同步。打开同一房间链接，手机和电脑即可同步同一份内容。
-                </p>
-              </div>
-
-              <div v-if="isLocalShareOrigin" class="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-                当前地址是本机地址，手机扫码会连不上。请把“外部访问地址”改成电脑局域网 IP 或正式域名。
-              </div>
-              <div class="grid gap-4" :class="isLocalShareOrigin ? 'md:grid-cols-3' : 'md:grid-cols-2'">
-                <div class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                      <p class="text-xs uppercase tracking-[0.24em] text-slate-400">当前房间</p>
-                      <p class="mt-1 text-sm font-mono font-semibold tracking-[0.2em] text-slate-900 dark:text-white">{{ displayRoomId }}</p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                      <button type="button" @click="toggleRoomCodeVisibility" :aria-label="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" :title="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                        <component :is="roomCodeVisible ? IconEyeOff : IconEye" size="18" />
-                      </button>
-                      <button type="button" @click="copyRoomUrl" class="inline-flex h-9 items-center gap-2 rounded-xl bg-slate-900 px-2.5 text-sm font-medium text-white hover:bg-slate-700 transition-colors">
-                        <IconCopy size="18" />
-                        <span class="hidden sm:inline">复制链接</span>
-                      </button>
-                    </div>
-                  </div>
-                  <p class="mt-3 text-xs text-slate-500 break-all">{{ displayRoomUrl }}</p>
-                </div>
-
-                <div class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
-                  <div class="flex items-center justify-between gap-3">
-                    <div>
-                      <p class="text-xs uppercase tracking-[0.24em] text-slate-400">自动销毁</p>
-                      <p class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{{ remainingText }}</p>
-                    </div>
-                    <select v-model.number="roomTtlMinutes" @change="syncRoomSettings" class="mobile-glass-inset rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-sky-500">
-                      <option v-for="option in ttlOptions" :key="option" :value="option">{{ option === 0 ? '永不销毁' : `${option} 分钟` }}</option>
-                    </select>
-                  </div>
-                  <p class="mt-3 text-xs text-slate-500">房间无活动后自动清空，避免持久化隐私残留。</p>
-                </div>
-
-                <div v-if="isLocalShareOrigin" class="mobile-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-4">
-                  <div class="flex items-center justify-between gap-3">
-                    <div>
-                      <p class="text-xs uppercase tracking-[0.24em] text-slate-400">外部访问地址</p>
-                      <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white break-all">{{ shareOrigin }}</p>
-                    </div>
-                    <button type="button" @click="resetShareOrigin" class="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-sky-600 transition-colors hover:bg-slate-50 hover:text-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800">
-                      <IconRefresh size="14" />
-                      恢复默认
-                    </button>
-                  </div>
-                   <input v-model="shareOriginDraft" type="text" placeholder="http://192.168.1.10:5173 或 https://your-domain.com" class="mobile-glass-inset mt-3 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-sky-500" />
-                  <p class="mt-3 text-xs leading-5" :class="shareOriginHintClass">{{ shareOriginHint }}</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="mobile-glass-card w-full xl:w-72 shrink-0 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 p-4 shadow-lg">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p class="text-xs uppercase tracking-[0.24em] text-slate-400">房间二维码</p>
-                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">手机扫码直接进入同一房间</p>
-                </div>
-                <div class="flex items-center gap-2">
-                <button type="button" @click="refreshQr" class="shrink-0 whitespace-nowrap text-xs font-medium text-sky-600 hover:text-sky-500 inline-flex items-center gap-1">
-                  <IconRefresh size="14" /> 刷新
-                </button>
-                <button type="button" @click="destroyRoomAndExit" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 px-2 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-900/30">
-                  <IconDoorExit size="14" />
-                  退出并销毁
-                </button>
-                </div>
-              </div>
-
-              <div class="mt-4 rounded-2xl bg-white p-3 flex items-center justify-center border border-slate-200">
-                <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="房间二维码" class="w-44 h-44 object-contain" />
-                <div v-else class="w-44 h-44 rounded-2xl flex items-center justify-center text-slate-400 text-sm">生成中...</div>
-              </div>
-
-              <div class="mt-4">
-                <button type="button" @click="clearRoom" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 bg-rose-50 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-900/15 dark:text-rose-300 transition-colors">
-                  <IconTrash size="16" />
-                  清空房间
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section v-else class="mobile-glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl px-5 py-4 shadow-xl">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" @click="copyRoomUrl" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors">
-              <IconCopy size="18" />
-              房间号: {{ displayRoomId }}
+      <section class="mobile-glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl px-4 py-3 shadow-xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="mr-1 text-base font-bold text-slate-900 dark:text-white">极速剪贴板</h1>
+          <button type="button" @click="copyRoomUrl" title="复制房间链接" class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition-colors">
+            <IconCopy size="14" /> 房间 {{ displayRoomId }}
+          </button>
+          <button type="button" @click="toggleRoomCodeVisibility" :aria-label="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+            <component :is="roomCodeVisible ? IconEyeOff : IconEye" size="14" />
+          </button>
+          <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold" :class="statusBadgeClass">
+            <component :is="statusIcon" size="14" /> {{ connectionLabel }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
+            <IconClockHour4 size="14" /> {{ remainingText }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-300">
+            <IconUsers size="14" /> {{ onlineDevices.length }} 台在线
+          </span>
+          <span v-if="!isHost" class="text-xs text-slate-500 dark:text-slate-400">访客模式</span>
+          <div class="ml-auto flex items-center gap-2">
+            <button type="button" @click="settingsOpen = true" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <IconQrcode size="14" /> 二维码{{ isHost ? ' / 设置' : '' }}
             </button>
-            <button type="button" @click="toggleRoomCodeVisibility" :aria-label="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" :title="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
-              <component :is="roomCodeVisible ? IconEyeOff : IconEye" size="16" />
-            </button>
-            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold" :class="statusBadgeClass">
-              <component :is="statusIcon" size="14" />
-              {{ connectionLabel }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
-              <IconClockHour4 size="14" />
-              {{ remainingText }}
-            </span>
-            <button type="button" @click="openJoinRoomModal" class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300 dark:hover:bg-sky-900/40">
-              <IconDoorEnter size="14" />
-              切换/加入
+            <button type="button" @click="openJoinRoomModal" class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
+              <IconDoorEnter size="14" /> 切换/加入
             </button>
           </div>
-          <span class="text-xs text-slate-500 dark:text-slate-400">访客模式：可发送/复制内容，房间设置与销毁由房主管理 · 点击房间号复制链接</span>
         </div>
+        <p v-if="isLocalShareOrigin" class="mt-2 text-xs text-amber-700 dark:text-amber-300">当前是本机地址，手机扫码连不上——点「二维码 / 设置」改外部访问地址。</p>
       </section>
 
       <div class="grid min-w-0 max-w-full gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
@@ -167,7 +51,7 @@
               <h2 class="text-lg font-bold text-slate-900 dark:text-white">文本同步</h2>
             </div>
 
-            <textarea v-model="textDraft" :disabled="isInputDisabled" @paste="handleTextPaste" @keydown.ctrl.enter.prevent="sendTextNow" @keydown.meta.enter.prevent="sendTextNow" rows="8" placeholder="在这里输入内容，点击“立即同步”或按 Ctrl/Cmd + Enter 发送。" class="mobile-glass-inset block min-w-0 max-w-full box-border w-full overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-sky-500 resize-none disabled:cursor-not-allowed disabled:opacity-50" />
+            <textarea v-model="textDraft" :disabled="isInputDisabled" @paste="handleTextPaste" @keydown.ctrl.enter.prevent="sendTextNow" @keydown.meta.enter.prevent="sendTextNow" rows="5" placeholder="在这里输入内容，点击“立即同步”或按 Ctrl/Cmd + Enter 发送。" class="mobile-glass-inset block min-w-0 max-w-full box-border w-full overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-sky-500 resize-none disabled:cursor-not-allowed disabled:opacity-50" />
 
             <div class="mt-3 flex flex-wrap gap-2">
               <button type="button" :disabled="isInputDisabled" @click="sendTextNow" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
@@ -182,18 +66,15 @@
           </div>
 
           <div class="mobile-glass-card rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-950/50 p-5 transition-colors" :class="dragging ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-900/15' : ''" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="handleDrop">
-            <div class="flex items-center gap-2 mb-3">
-              <IconUpload size="18" class="text-sky-600" />
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">拖拽 / 粘贴图片与文件</h3>
-            </div>
-            <p class="text-sm text-slate-600 dark:text-slate-400 leading-6">支持截图粘贴、图片拖拽、文件拖拽。小图片直接内联同步，大文件自动走临时链接广播。</p>
-            <p class="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">支持图片及常用文档，单文件最大 50MB</p>
-            <div class="mt-4 flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"><IconUpload size="16" class="text-sky-600" /> 图片 / 文件</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">拖拽或粘贴截图到本页也可 · 单文件最大 50MB</span>
+              <span class="ml-auto">
               <button type="button" :disabled="uploading || isInputDisabled" @click="triggerFilePick" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-medium hover:bg-sky-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
                 <IconPhoto size="16" />
                 {{ uploading ? '传输中...' : '选择图片/文件' }}
               </button>
-              <input ref="fileInputRef" type="file" multiple class="hidden" @change="handleFileSelect" />
+              <input ref="fileInputRef" type="file" multiple class="hidden" @change="handleFileSelect" /></span>
             </div>
           </div>
         </section>
@@ -373,6 +254,54 @@
       </section>
     </div>
 
+    <div v-if="settingsOpen" data-modal-overlay class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="settingsOpen = false">
+      <section class="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold">房间二维码{{ isHost ? '与设置' : '' }}</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">手机扫码直接进入同一房间 · 最多保存 {{ maxClips }} 条</p>
+          </div>
+          <button type="button" @click="settingsOpen = false" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label="关闭设置">
+            <IconX size="18" />
+          </button>
+        </div>
+        <div class="mt-4 rounded-2xl bg-white p-3 flex items-center justify-center border border-slate-200">
+          <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="房间二维码" class="w-48 h-48 object-contain" />
+          <div v-else class="w-48 h-48 rounded-2xl flex items-center justify-center text-slate-400 text-sm">生成中...</div>
+        </div>
+        <p class="mt-3 break-all text-xs text-slate-500">{{ displayRoomUrl }}</p>
+        <div class="mt-3 flex gap-2">
+          <button type="button" @click="copyRoomUrl" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700"><IconCopy size="16" /> 复制链接</button>
+          <button type="button" @click="refreshQr" class="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-sky-600 hover:bg-slate-50 dark:border-slate-700 dark:text-sky-300"><IconRefresh size="14" /> 刷新二维码</button>
+        </div>
+        <template v-if="isHost">
+          <div class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold">自动销毁</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ remainingText }} · 无活动后自动清空</p>
+              </div>
+              <select v-model.number="roomTtlMinutes" @change="syncRoomSettings" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500">
+                <option v-for="option in ttlOptions" :key="option" :value="option">{{ option === 0 ? '永不销毁' : `${option} 分钟` }}</option>
+              </select>
+            </div>
+            <div v-if="isLocalShareOrigin" class="mt-4">
+              <p class="text-sm font-semibold">外部访问地址</p>
+              <p class="mt-0.5 break-all text-xs text-slate-500">{{ shareOrigin }}</p>
+              <input v-model="shareOriginDraft" type="text" placeholder="http://192.168.1.10:5173 或 https://your-domain.com" class="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+              <p class="mt-2 text-xs leading-5" :class="shareOriginHintClass">{{ shareOriginHint }}</p>
+              <button type="button" @click="resetShareOrigin" class="mt-2 text-xs font-medium text-sky-600 hover:text-sky-500">恢复默认地址</button>
+            </div>
+          </div>
+          <div class="mt-5 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button type="button" @click="confirmClearRoom" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm text-rose-600 bg-rose-50 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-900/15 dark:text-rose-300"><IconTrash size="16" /> 清空房间内容</button>
+            <button type="button" @click="confirmDestroyRoom" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/30"><IconDoorExit size="16" /> 退出并销毁房间</button>
+          </div>
+        </template>
+        <p v-else class="mt-4 text-xs text-slate-500 dark:text-slate-400">访客模式：可发送/复制内容，房间设置与销毁由房主管理。</p>
+      </section>
+    </div>
+
     <div v-if="joinRoomOpen" data-modal-overlay class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="closeJoinRoomModal">
       <section class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
         <div class="flex items-start justify-between gap-4">
@@ -446,6 +375,7 @@ import {
   IconFileText,
   IconLoader2,
   IconPhoto,
+  IconQrcode,
   IconRefresh,
   IconSend,
   IconShieldX,
@@ -505,6 +435,7 @@ const roomResetCountdown = ref(5);
 const roomResetReason = ref('');
 const roomLockOpen = ref(false);
 const joinRoomOpen = ref(false);
+const settingsOpen = ref(false);
 const joinRoomDraft = ref('');
 const joiningRoom = ref(false);
 const devicesPanelOpen = ref(false);
@@ -1436,6 +1367,16 @@ function syncRoomSettings() {
   });
 }
 
+function confirmClearRoom() {
+  if (!window.confirm('确定清空房间内全部内容？所有设备都会同步清空。')) return;
+  settingsOpen.value = false;
+  clearRoom();
+}
+function confirmDestroyRoom() {
+  if (!window.confirm('确定退出并销毁房间？其他设备会被断开，内容不可恢复。')) return;
+  settingsOpen.value = false;
+  destroyRoomAndExit();
+}
 function clearTextDraft() {
   textDraft.value = '';
 }
