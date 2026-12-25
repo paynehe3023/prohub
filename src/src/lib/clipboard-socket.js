@@ -160,7 +160,11 @@ async function consumeEventStream(response, onEvent, abortSignal) {
 
   try {
     while (true) {
-      const readResult = await reader.read();
+      let watchdog = 0;
+      const readResult = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('心跳超时')), 45000); }),
+      ]).finally(() => clearTimeout(watchdog));
       if (readResult.done) {
         break;
       }
@@ -346,7 +350,7 @@ export function io(baseUrl, options = {}) {
         transportListeners.emit('reconnect_attempt', state.reconnectAttempt);
       }
 
-      const nextDelay = Math.min(state.reconnectDelay * Math.max(1, state.reconnectAttempt || 1), state.reconnectDelayMax);
+      const nextDelay = Math.min(state.reconnectDelay * Math.pow(1.6, Math.max(0, (state.reconnectAttempt || 1) - 1)), 10000) + Math.random() * 600;
       await waitForMilliseconds(nextDelay, state.connectAbortController?.signal);
     }
   }

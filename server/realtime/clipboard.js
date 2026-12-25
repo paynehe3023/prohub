@@ -301,7 +301,7 @@ function addClient(room, clientId, res, metadata = {}) {
 
   const keepAlive = setInterval(() => {
     if (!res.writableEnded) res.write(': keep-alive\n\n');
-  }, 25000);
+  }, 15000);
   keepAlive.unref?.();
 
   room.clients.set(clientId, {

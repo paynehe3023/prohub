@@ -500,6 +500,7 @@ let roomResetTimer = null;
 let roomRetryTimer = null;
 let roomSessionRetryAttempts = 0;
 let reconnectAttempts = 0;
+let disconnectSince = 0;
 let pendingRoomNavigation = null;
 const uploadRequests = new Map();
 const uploadReaders = new Map();
@@ -526,7 +527,7 @@ function getClientId() {
   }
 }
 
-const selfClientId = getClientId();
+const selfClientId = `${getClientId()}-${Math.random().toString(36).slice(2, 8)}`;
 
 function normalizeBaseUrl(value) {
   const candidate = String(value || '').trim();
@@ -1082,11 +1083,13 @@ function connectSocket() {
 
   socketInstance.on('connect', () => {
     socketState.value = 'connected';
+    disconnectSince = 0;
     joinSocketRoom();
   });
 
   socketInstance.on('disconnect', (reason) => {
-    socketState.value = 'offline';
+    socketState.value = 'reconnecting';
+    if (!disconnectSince) disconnectSince = Date.now();
   });
 
   socketInstance.io.on('reconnect_attempt', (attempt) => {
@@ -1096,7 +1099,10 @@ function connectSocket() {
   socketInstance.io.on('reconnect', () => {
     socketState.value = 'connected';
     joinSocketRoom();
-    showToast('success', '连接已恢复', '房间已自动重新加入。');
+    if (disconnectSince && Date.now() - disconnectSince > 8000) {
+      showToast('success', '连接已恢复', '房间已自动重新加入，内容已同步。');
+    }
+    disconnectSince = 0;
   });
 
   socketInstance.on('connect_error', (error) => {
@@ -2267,7 +2273,10 @@ onMounted(() => {
   }
   refreshCountdownTicker();
   visibilityHandler = () => {
-    showToast('success', document.visibilityState === 'visible' ? '页面已回到前台' : '页面已转入后台', document.visibilityState === 'visible' ? '连接状态会自动重连保持。' : '继续后台运行，回到页面即可恢复可见状态。');
+    // 回到前台时若连接已断，状态徽标会显示重连中并自动恢复，不弹toast打扰
+    if (document.visibilityState === 'visible' && socketInstance && !socketInstance.connected) {
+      socketState.value = 'reconnecting';
+    }
   };
   beforeUnloadHandler = () => {
     // 页面刷新或进入后台不代表用户主动退出，交给 Socket 断线恢复机制处理。
