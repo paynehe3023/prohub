@@ -88,8 +88,14 @@ onMounted(async () => {
     myIp.value = d.ip || '';
   } catch {}
 });
-const ipRows = computed(() => ipInfo.value ? [
+const ipRows = computed(() => ipInfo.value?.special ? [
   ['IP', ipInfo.value.ip],
+  ['类型', ipInfo.value.type],
+  ['所属网段', ipInfo.value.range],
+  ['说明', ipInfo.value.note],
+] : ipInfo.value ? [
+  ['IP', ipInfo.value.ip],
+  ['类型', '公网地址'],
   ['位置', [ipInfo.value.country, ipInfo.value.region, ipInfo.value.city].filter(Boolean).join(' · ')],
   ['运营商', ipInfo.value.isp],
   ['组织', ipInfo.value.org],
