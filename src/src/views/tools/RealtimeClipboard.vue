@@ -1139,6 +1139,24 @@ function connectSocket() {
     showToast('error', '连接失败', error.message || 'Socket 连接失败');
   });
 
+  socketInstance.on('room_gone', async () => {
+    // 房间过期/被销毁/服务重启后内存房间丢失：房主自动以同房间号重建，访客明确提示
+    const wasHost = isHost.value || Boolean(hostToken.value) || Boolean(readHostToken(roomId.value));
+    if (wasHost) {
+      try {
+        await requestRoomSession(roomId.value, 'create', { forceGuest: false });
+        roomInitialized.value = false;
+        clips.value = [];
+        connectSocket();
+        showToast('info', '房间已恢复', '原房间已过期或服务重启，已以相同房间号重建，历史内容已清空。');
+        return;
+      } catch {}
+    }
+    isRoomDestroyed.value = true;
+    socketState.value = 'offline';
+    showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+  });
+
   socketInstance.on('clip:init', (payload) => {
     roomInitialized.value = true;
     replaceInitialClips(payload?.clips || []);

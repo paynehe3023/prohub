@@ -270,7 +270,9 @@ export function io(baseUrl, options = {}) {
 
     if (!response.ok) {
       const responseData = await response.json().catch(() => ({}));
-      throw new Error(responseData.error || responseData.message || `HTTP ${response.status}`);
+      const error = new Error(responseData.error || responseData.message || `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
 
     await consumeEventStream(response, (parsedEvent) => {
@@ -307,6 +309,13 @@ export function io(baseUrl, options = {}) {
           await openRoomStream();
         } catch (error) {
           if (state.destroyed) {
+            break;
+          }
+          // 房间已不存在（过期/销毁/服务重启）：无限重连只会空转，停下交给页面处理
+          if (error?.status === 404) {
+            state.connected = false;
+            state.reconnecting = false;
+            socketListeners.emit('room_gone', error);
             break;
           }
 
