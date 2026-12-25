@@ -341,9 +341,8 @@ body {
   }
 }
 
-.mobile-interface-shell { position: relative; height: 100%;
+.mobile-interface-shell { position: relative; min-height: 100%;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
 }
 
 /* =============================================================
