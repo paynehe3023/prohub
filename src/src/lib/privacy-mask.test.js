@@ -17,6 +17,12 @@ describe('normalizeOcrText', () => {
     expect(normalizeOcrText('Hello World')).toBe('Hello World');
     expect(normalizeOcrText('Order 123')).toBe('Order 123');
   });
+
+  it('连续误读整段转换：4III 这类银行卡号能检出', () => {
+    expect(normalizeOcrText('Card: 4III IIII IIII IIII')).toBe('Card: 4111 1111 1111 1111');
+    expect(cats(detectSensitive([line('Card: 4III IIII IIII IIII')]))).toEqual(['bankcard']);
+    expect(normalizeOcrText('Hello lllo')).toBe('Hello lllo');
+  });
 });
 
 describe('detectSensitive 各类别正例', () => {

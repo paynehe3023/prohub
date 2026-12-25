@@ -58,6 +58,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 text-[0.8125rem] text-zinc-400">
           <span>{{ toolHint }}</span>
+          <span v-if="selectedInfo" class="px-2.5 py-0.5 rounded-full liquid-glass-inset text-zinc-200">已选 {{ selectedInfo }}</span>
           <span class="ml-auto flex items-center gap-2">
             <button type="button" @click="zoomPercent = 100" class="px-3 py-1 rounded-full liquid-glass-inset text-zinc-200">适应宽度</button>
             <input v-model.number="zoomPercent" type="range" min="25" max="300" class="w-28 accent-ios-blue" />
@@ -155,6 +156,20 @@ import { IconShieldLock, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
 import { detectSensitive, CATEGORIES } from '../../lib/privacy-mask.js';
+import {
+  frameCorners,
+  maskBounds,
+  normalizeAngle,
+  pointInRotatedRect,
+  pointerAngleDeg,
+  rectCorners,
+  resizeRectFromCorner,
+  rotateHandlePosAuto,
+  rotatePoints,
+  scaleStrokeFromCorner,
+  selectionFrame,
+  snapAngle,
+} from '../../lib/privacy-mask-transform.js';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const OCR_MODE_KEY = 'prohub-privacy-mask-ocr-mode';
@@ -199,6 +214,7 @@ let mosaicCanvas = null;
 let blurCanvas = null;
 let draft = null; // 正在绘制的遮罩
 let drawing = false;
+let transformDrag = null; // 选择工具下的移动/缩放/旋转拖拽（以开始时几何为基准）
 let tessWorker = null;
 let resizeObserver = null;
 let rafPending = false;
@@ -211,8 +227,19 @@ const enabledCount = computed(() => masks.value.filter((m) => m.enabled).length)
 const toolHint = computed(() => ({
   rect: '在图片上拖拽框出要遮盖的区域',
   brush: '按住拖动涂抹要遮盖的区域',
-  select: '点击遮罩选中它，可删除或换遮盖样式',
+  select: '点击遮罩选中：拖动移动，拖角部方块缩放，拖顶部圆点旋转（Shift 按 15° 吸附）',
 }[tool.value]));
+const selectedMask = computed(() => masks.value.find((m) => m.id === selectedId.value) || null);
+const selectedInfo = computed(() => {
+  const m = selectedMask.value;
+  if (!m) return '';
+  if (m.kind === 'stroke') {
+    const b = maskBounds(m);
+    return `${Math.round(b.w)}×${Math.round(b.h)}`;
+  }
+  const angle = Math.round(normalizeAngle(m.angle || 0));
+  return `${Math.round(m.w)}×${Math.round(m.h)} · ${angle}°`;
+});
 const autoGroups = computed(() => {
   const groups = [];
   for (const [category, meta] of Object.entries(CATEGORIES)) {
@@ -385,7 +412,10 @@ function shapePath(ctx, mask, s) {
     ctx.strokeStyle = '#fff';
     ctx.stroke();
   } else {
-    ctx.rect(mask.x * s, mask.y * s, mask.w * s, mask.h * s);
+    const corners = rectCorners(mask);
+    ctx.moveTo(corners[0].x * s, corners[0].y * s);
+    for (const c of corners.slice(1)) ctx.lineTo(c.x * s, c.y * s);
+    ctx.closePath();
     ctx.fillStyle = '#fff';
     ctx.fill();
   }
@@ -441,16 +471,50 @@ function render() {
   ctx.drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
   const list = draft ? [...masks.value, draft] : masks.value;
   drawMasks(ctx, list, s);
-  // 描边提示：选中=蓝实线，未启用自动遮罩=橙虚线（提醒这条不会被遮）
+  // 描边提示：选中=蓝实线（旋转框/涂抹包围盒），未启用自动遮罩=橙虚线（提醒这条不会被遮）
   ctx.lineWidth = Math.max(1.5, 2 * dpr);
   for (const m of list) {
     const isSelected = m.id === selectedId.value;
-    if (!isSelected && m.enabled) continue;
-    if (m.kind !== 'rect') continue;
+    if (!isSelected && (m.enabled || m.kind !== 'rect')) continue;
     ctx.save();
     ctx.strokeStyle = isSelected ? '#0a84ff' : 'rgba(255,159,10,0.9)';
     ctx.setLineDash(isSelected ? [] : [6 * dpr, 4 * dpr]);
-    ctx.strokeRect(m.x * s, m.y * s, m.w * s, m.h * s);
+    const corners = frameCorners(selectionFrame(m));
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x * s, corners[0].y * s);
+    for (const c of corners.slice(1)) ctx.lineTo(c.x * s, c.y * s);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // 选中手柄：只在选择工具下显示，避免框选/涂抹时误触
+  const sel = list.find((m) => m.id === selectedId.value);
+  if (sel && tool.value === 'select') {
+    const frame = selectionFrame(sel);
+    const px = s / displayScale.value; // 1 显示像素 = 多少画布像素
+    const corners = frameCorners(frame);
+    const { topMid, handle } = rotateHandlePosAuto(frame, 28 / displayScale.value);
+    ctx.save();
+    ctx.strokeStyle = '#0a84ff';
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = Math.max(1.5, 2 * dpr);
+    // 旋转手柄连接线 + 圆点
+    ctx.beginPath();
+    ctx.moveTo(topMid.x * s, topMid.y * s);
+    ctx.lineTo(handle.x * s, handle.y * s);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(handle.x * s, handle.y * s, 7 * px, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 角部缩放手柄（小方块）
+    const half = 5 * px;
+    for (const c of corners) {
+      ctx.beginPath();
+      ctx.rect(c.x * s - half, c.y * s - half, half * 2, half * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -463,13 +527,14 @@ function scheduleRender() {
     render();
   });
 }
-watch([masks, selectedId, zoomPercent, fitScale], scheduleRender, { deep: true });
+watch([masks, selectedId, zoomPercent, fitScale, tool], scheduleRender, { deep: true });
 
 // ---------- 指针绘制 ----------
-function pointerToImage(e) {
+function pointerToImage(e, clamp = true) {
   const rect = canvasRef.value.getBoundingClientRect();
   const x = ((e.clientX - rect.left) / rect.width) * img.value.w;
   const y = ((e.clientY - rect.top) / rect.height) * img.value.h;
+  if (!clamp) return { x, y };
   return {
     x: Math.min(Math.max(x, 0), img.value.w),
     y: Math.min(Math.max(y, 0), img.value.h),
@@ -480,7 +545,7 @@ function hitTest(p) {
   for (let i = masks.value.length - 1; i >= 0; i -= 1) {
     const m = masks.value[i];
     if (m.kind === 'rect') {
-      if (p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h) return m;
+      if (pointInRotatedRect(p, m)) return m;
     } else if (m.points?.length) {
       const tol = m.brushSize / 2 + 6 / displayScale.value;
       for (let j = 0; j < m.points.length; j += 1) {
@@ -500,23 +565,102 @@ function distToSegment(p, a, b) {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
+/** 命中已选中遮罩的手柄：返回 { type: 'resize', corner } / { type: 'rotate' } / null */
+function hitHandle(mask, p) {
+  const frame = selectionFrame(mask);
+  const tol = 12 / displayScale.value; // 12 显示像素命中半径，触摸友好
+  const { handle } = rotateHandlePosAuto(frame, 28 / displayScale.value);
+  if (Math.hypot(p.x - handle.x, p.y - handle.y) <= tol) return { type: 'rotate' };
+  const corners = frameCorners(frame);
+  for (let i = 0; i < corners.length; i += 1) {
+    if (Math.hypot(p.x - corners[i].x, p.y - corners[i].y) <= tol) {
+      return { type: 'resize', corner: i };
+    }
+  }
+  return null;
+}
+
+function startTransform(type, mask, p, extra = {}) {
+  const frame = selectionFrame(mask);
+  transformDrag = {
+    type,
+    id: mask.id,
+    orig: JSON.parse(JSON.stringify(mask)),
+    startPointer: p,
+    center: { x: frame.cx, y: frame.cy },
+    startPointerAngle: pointerAngleDeg(p, { x: frame.cx, y: frame.cy }),
+    ...extra,
+  };
+}
+
+function applyTransform(e) {
+  const drag = transformDrag;
+  const mask = masks.value.find((m) => m.id === drag.id);
+  if (!mask) return;
+  const p = pointerToImage(e, false);
+  const orig = drag.orig;
+  if (drag.type === 'move') {
+    const dx = p.x - drag.startPointer.x;
+    const dy = p.y - drag.startPointer.y;
+    if (mask.kind === 'stroke') {
+      mask.points = orig.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy }));
+    } else {
+      mask.x = orig.x + dx;
+      mask.y = orig.y + dy;
+    }
+  } else if (drag.type === 'resize') {
+    if (mask.kind === 'stroke') {
+      const out = scaleStrokeFromCorner(orig, drag.corner, p);
+      mask.points = out.points;
+      mask.brushSize = out.brushSize;
+    } else {
+      Object.assign(mask, resizeRectFromCorner(orig, drag.corner, p));
+    }
+  } else if (drag.type === 'rotate') {
+    const delta = pointerAngleDeg(p, drag.center) - drag.startPointerAngle;
+    if (mask.kind === 'stroke') {
+      // 涂抹无基准角度：对本次旋转量吸附（Shift 15° 步进，或接近整直角）
+      const snapped = snapAngle(delta, { shift: e.shiftKey });
+      const applied = e.shiftKey || Math.abs(snapped - delta) <= 4 ? snapped : delta;
+      mask.points = rotatePoints(orig.points, drag.center, applied);
+    } else {
+      mask.angle = snapAngle((orig.angle || 0) + delta, { shift: e.shiftKey });
+    }
+  }
+  scheduleRender();
+}
+
 function onPointerDown(e) {
   if (!img.value) return;
   e.preventDefault();
   canvasRef.value.setPointerCapture?.(e.pointerId);
-  const p = pointerToImage(e);
   if (tool.value === 'select') {
+    const p = pointerToImage(e, false);
+    const sel = selectedMask.value;
+    // 优先级：已选中遮罩的手柄 > 任意遮罩本体（选中+移动）> 取消选中
+    if (sel) {
+      const handle = hitHandle(sel, p);
+      if (handle) {
+        startTransform(handle.type, sel, p, { corner: handle.corner });
+        return;
+      }
+    }
     const hit = hitTest(p);
     selectedId.value = hit ? hit.id : null;
-    if (hit) style.value = hit.style;
+    if (hit) {
+      style.value = hit.style;
+      startTransform('move', hit, p);
+    }
+    scheduleRender();
     return;
   }
+  const p = pointerToImage(e);
   drawing = true;
   maskSeq += 1;
   if (tool.value === 'rect') {
     draft = {
       id: `manual-${maskSeq}`, kind: 'rect', source: 'manual', style: style.value,
-      enabled: true, x: p.x, y: p.y, w: 0, h: 0, _x0: p.x, _y0: p.y,
+      enabled: true, x: p.x, y: p.y, w: 0, h: 0, angle: 0, _x0: p.x, _y0: p.y,
     };
   } else {
     draft = {
@@ -527,6 +671,10 @@ function onPointerDown(e) {
   scheduleRender();
 }
 function onPointerMove(e) {
+  if (transformDrag) {
+    applyTransform(e);
+    return;
+  }
   if (!drawing || !draft) return;
   const p = pointerToImage(e);
   if (draft.kind === 'rect') {
@@ -540,11 +688,28 @@ function onPointerMove(e) {
   }
   scheduleRender();
 }
-function onPointerUp() {
+function onPointerUp(e) {
+  const cancelled = e?.type === 'pointercancel';
+  if (transformDrag) {
+    const drag = transformDrag;
+    transformDrag = null;
+    const mask = masks.value.find((m) => m.id === drag.id);
+    if (mask) {
+      if (cancelled) {
+        // 中途取消：恢复拖拽开始时的几何，不入历史
+        const idx = masks.value.findIndex((m) => m.id === drag.id);
+        masks.value.splice(idx, 1, drag.orig);
+      } else if (JSON.stringify(mask) !== JSON.stringify(drag.orig)) {
+        pushHistory();
+      }
+    }
+    scheduleRender();
+    return;
+  }
   if (!drawing) return;
   drawing = false;
   if (draft) {
-    const valid = draft.kind === 'stroke' || (draft.w >= 4 && draft.h >= 4);
+    const valid = !cancelled && (draft.kind === 'stroke' || (draft.w >= 4 && draft.h >= 4));
     if (valid) {
       const { _x0, _y0, ...mask } = draft;
       masks.value = [...masks.value, mask];
@@ -568,12 +733,14 @@ function setStyle(key) {
 }
 function selectMask(id, scroll = false) {
   selectedId.value = id;
+  tool.value = 'select'; // 点清单条目直接进入选择工具，方便立刻拖拽微调
   const m = masks.value.find((item) => item.id === id);
   if (m) style.value = m.style;
-  if (scroll && m && containerRef.value && m.kind === 'rect') {
+  if (scroll && m && containerRef.value) {
+    const b = maskBounds(m);
     containerRef.value.scrollTo({
-      left: (m.x + m.w / 2) * displayScale.value - containerRef.value.clientWidth / 2,
-      top: (m.y + m.h / 2) * displayScale.value - containerRef.value.clientHeight / 2,
+      left: (b.x + b.w / 2) * displayScale.value - containerRef.value.clientWidth / 2,
+      top: (b.y + b.h / 2) * displayScale.value - containerRef.value.clientHeight / 2,
       behavior: 'smooth',
     });
   }
@@ -699,12 +866,16 @@ async function runAutoDetect() {
   try {
     const lines = ocrMode.value === 'local' ? await detectLocal() : await detectServer();
     const found = detectSensitive(lines, { imageWidth: img.value.w, imageHeight: img.value.h })
-      .map((m) => ({ ...m, style: style.value }));
+      .map((m) => ({ ...m, style: style.value, angle: 0 }));
     // 重新识别只替换自动遮罩，手动补的框保留
     masks.value = [...masks.value.filter((m) => m.source !== 'auto'), ...found];
     selectedId.value = null;
     pushHistory();
     if (found.length) {
+      // 切到选择工具并选中第一条，手柄直接可见，方便立刻微调大小/旋转
+      tool.value = 'select';
+      selectedId.value = found[0].id;
+      style.value = found[0].style;
       setNotice(`识别到 ${found.length} 处敏感信息，已自动遮盖。逐条核对下面的清单，漏掉的手动补框。`);
     } else {
       setNotice('没识别到敏感信息。自动识别可能漏检，请人工检查，必要时手动框选。');
