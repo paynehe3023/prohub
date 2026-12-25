@@ -341,9 +341,7 @@ body {
   }
 }
 
-.mobile-interface-shell { position: relative; min-height: 100%;
-  -webkit-overflow-scrolling: touch;
-}
+
 
 /* =============================================================
    全局点击灵敏度（300ms 延迟 / 小点击目标 / 合成层误吞事件）
