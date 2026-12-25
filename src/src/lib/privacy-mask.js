@@ -31,18 +31,15 @@ export function normalizeOcrText(text) {
     if (c === '·' || c === '•') return '·';
     return c;
   });
-  const isDigit = (c) => c >= '0' && c <= '9';
-  return half
-    .map((c, i) => {
-      const prev = half[i - 1] || '';
-      const next = half[i + 1] || '';
-      const digitContext = isDigit(prev) || isDigit(next);
-      if (!digitContext) return c;
-      if (c === 'O' || c === 'o') return '0';
-      if (c === 'l' || c === 'I' || c === '|') return '1';
-      return c;
-    })
-    .join('');
+  const confusable = { O: '0', o: '0', l: '1', I: '1', '|': '1' };
+  // 按「数字组序列」判断：空格/横线分隔的数字与易混淆字符组（如 4III IIII IIII IIII），
+  // 整串含真数字且总长够长时，易混淆字符全部转成数字。
+  // 只看相邻字符会漏掉连续误读（第二个 I 的邻居也是 I，后面整组 IIII 更是没数字）。
+  return half.join('').replace(/[0-9OolI|]+(?:[ -][0-9OolI|]+)*/g, (span) => {
+    const alnum = span.replace(/[ -]/g, '');
+    if (!/[0-9]/.test(alnum) || alnum.length < 7) return span;
+    return [...span].map((c) => confusable[c] || c).join('');
+  });
 }
 
 export function luhnCheck(digits) {
