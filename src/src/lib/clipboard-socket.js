@@ -202,7 +202,6 @@ function buildStreamUrl(baseUrl, roomId, clientId, ttlMinutes, options = {}) {
   streamUrl.searchParams.set('roomId', roomId);
   streamUrl.searchParams.set('clientId', clientId);
   streamUrl.searchParams.set('ttlMinutes', String(ttlMinutes));
-  if (options.hostToken) streamUrl.searchParams.set('hostToken', String(options.hostToken));
   if (options.deviceType) streamUrl.searchParams.set('deviceType', String(options.deviceType));
   if (options.deviceLocation) streamUrl.searchParams.set('deviceLocation', String(options.deviceLocation));
   return streamUrl.toString();
@@ -264,6 +263,7 @@ export function io(baseUrl, options = {}) {
       method: 'GET',
       headers: {
         Accept: 'text/event-stream',
+        ...(state.hostToken ? { 'x-host-token': state.hostToken } : {}),
       },
       signal: state.connectAbortController.signal,
     });

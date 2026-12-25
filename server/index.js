@@ -291,6 +291,9 @@ app.use('/api/stats/hit', rateLimit({ windowMs: 60 * 1000, max: 60 }));
 app.use('/api', statsRoute);
 app.use('/api', netToolsRoute);
 app.get('/s/:id', shortLink.redirectHandler);
+app.use('/api/clipboard/room/session', rateLimit({ windowMs: 60 * 1000, max: 30 }));
+app.use('/api/clipboard/event', rateLimit({ windowMs: 60 * 1000, max: 180 }));
+app.use('/api/clipboard/upload', rateLimit({ windowMs: 60 * 1000, max: 30 }));
 registerClipboardRealtime(app, server);
 
 // ---- Static files (production frontend build) ----

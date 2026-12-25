@@ -464,6 +464,7 @@ function buildTextClip(room, payload, msgId, clientId) {
 function buildInlineClip(room, payload, msgId, clientId) {
   const dataUrl = String(payload?.dataUrl || '');
   if (!dataUrl.startsWith('data:')) throw new Error('INVALID_DATA_URL');
+  if (dataUrl.length > 3 * 1024 * 1024) throw new Error('图片太大，请改用文件上传方式发送');
   const mimeType = String(payload?.mimeType || dataUrl.slice(5, dataUrl.indexOf(';')) || 'application/octet-stream');
   const isImage = String(payload?.kind || '').toLowerCase() === 'image' || mimeType.startsWith('image/');
   const fileName = safeFileName(payload?.fileName || (isImage ? 'image.png' : 'clipboard-file'));
@@ -573,9 +574,14 @@ function handleClipSend(room, payload, clientId) {
   return { ok: true, room: roomState, clip };
 }
 
-function handleClipDelete(room, payload) {
+function handleClipDelete(room, payload, clientId) {
+  const target = room.clips.find((item) => item.id === payload?.clipId);
+  if (!target) throw new Error('CLIP_NOT_FOUND');
+  const senderId = normalizeClientId(payload?.clientId) || normalizeClientId(clientId);
+  if (!hasValidHostToken(room, payload?.hostToken) && target.clientId && senderId && target.clientId !== senderId) {
+    throw new Error('只能删除自己发送的内容，房主可删除任意内容');
+  }
   const clip = removeClip(room, payload?.clipId);
-  if (!clip) throw new Error('CLIP_NOT_FOUND');
   touchRoom(room);
   const roomState = clipSummary(room);
   broadcastRoom(room, 'clip:delete', { room: roomState, clipId: clip.id });
@@ -694,7 +700,7 @@ function registerClipboardRealtime(app, httpServer) {
       socket.on('clip:delete', (payload = {}, acknowledge) => {
         try {
           const room = getSocketRoom(payload);
-          const result = handleClipDelete(room, payload);
+          const result = handleClipDelete(room, payload, socket.data.clientId);
           socket.to(room.roomId).emit('clip:delete', { room: result.room, clipId: payload.clipId });
           if (typeof acknowledge === 'function') acknowledge(result);
         } catch (error) {
@@ -854,7 +860,7 @@ function registerClipboardRealtime(app, httpServer) {
         location: req.query.deviceLocation,
         deviceType: req.query.deviceType,
       });
-      const hostToken = String(req.query.hostToken || '');
+      const hostToken = String(req.header('x-host-token') || req.query.hostToken || '');
       registerRoomDevice(room, clientId, {
         clientId,
         hostToken,
@@ -924,7 +930,7 @@ function registerClipboardRealtime(app, httpServer) {
           }
           break;
         case 'clip:delete':
-          result = handleClipDelete(room, payload);
+          result = handleClipDelete(room, payload, clientId);
           break;
         case 'room:clear':
           result = handleRoomClear(room, payload);
@@ -989,6 +995,10 @@ function registerClipboardRealtime(app, httpServer) {
         return res.status(404).json({ error: '房间不存在或已销毁' });
       }
       requireRoomMember(room, req);
+      const totalAssetBytes = Array.from(room.assets.values()).reduce((sum, a) => sum + (a.size || 0), 0);
+      if (room.assets.size >= 40 || totalAssetBytes + file.size > 200 * 1024 * 1024) {
+        return res.status(413).json({ error: '房间文件总量已达上限，请删除旧文件或清空房间后再传' });
+      }
       touchRoom(room);
       const asset = storeAsset(room, file);
 

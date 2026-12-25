@@ -1501,6 +1501,10 @@ function sendTextNow() {
     return;
   }
   const text = textDraft.value.trim();
+  if (text.length > 20000) {
+    showToast('error', '文本太长', `单条最多 20000 字，当前 ${text.length} 字，请分段发送。`);
+    return;
+  }
   if (!text) {
     showToast('error', '内容为空', '请输入一点文本再同步。');
     return;
