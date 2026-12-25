@@ -6,7 +6,7 @@
         <div class="flex items-start gap-3">
           <IconAlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
           <div class="min-w-0">
-            <p class="font-semibold">Host 已退出，房间已被销毁</p>
+            <p class="font-semibold">{{ roomResetReason || '房间已被销毁' }}</p>
             <p class="mt-1 text-sm leading-6 text-amber-800/80 dark:text-amber-100/80">界面将在 {{ roomResetCountdown }} 秒后自动重置为您的独立 Host 房间。</p>
           </div>
         </div>
@@ -1152,9 +1152,10 @@ function connectSocket() {
         return;
       } catch {}
     }
-    isRoomDestroyed.value = true;
     socketState.value = 'offline';
-    showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+    roomInitialized.value = true;
+    startRoomResetCountdown('房间不存在或已过期');
+    showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
   });
 
   socketInstance.on('clip:init', (payload) => {
@@ -2098,9 +2099,10 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
       await refreshQr();
     } catch (error) {
       if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
-        isRoomDestroyed.value = true;
         socketState.value = 'offline';
-        showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+        roomInitialized.value = true;
+        startRoomResetCountdown('房间不存在或已过期');
+        showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
         return;
       }
       socketState.value = 'reconnecting';
@@ -2165,9 +2167,10 @@ watch(() => route.params.roomId, async (value) => {
       socketState.value = 'offline';
       if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
         // 访客加入不存在/已过期的房间：重试不会让房间出现，直接明确提示
-        isRoomDestroyed.value = true;
         socketState.value = 'offline';
-        showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+        roomInitialized.value = true;
+        startRoomResetCountdown('房间不存在或已过期');
+        showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
       } else if (isTransientRoomError(error) || requestedSession.intent === 'join') {
         socketState.value = 'reconnecting';
         showToast('info', '正在连接房间', requestedSession.intent === 'create'
