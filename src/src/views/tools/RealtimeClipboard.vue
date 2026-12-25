@@ -2097,6 +2097,12 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
       connectSocket();
       await refreshQr();
     } catch (error) {
+      if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
+        isRoomDestroyed.value = true;
+        socketState.value = 'offline';
+        showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+        return;
+      }
       socketState.value = 'reconnecting';
       scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId);
     }
@@ -2157,7 +2163,12 @@ watch(() => route.params.roomId, async (value) => {
     if (requestId === roomSessionRequestId) {
       cleanupCurrentRoomConnections();
       socketState.value = 'offline';
-      if (isTransientRoomError(error) || requestedSession.intent === 'join') {
+      if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
+        // 访客加入不存在/已过期的房间：重试不会让房间出现，直接明确提示
+        isRoomDestroyed.value = true;
+        socketState.value = 'offline';
+        showToast('error', '房间已过期', '该房间不存在或已销毁，请让房主重新分享链接，或新建房间。');
+      } else if (isTransientRoomError(error) || requestedSession.intent === 'join') {
         socketState.value = 'reconnecting';
         showToast('info', '正在连接房间', requestedSession.intent === 'create'
           ? '正在连接信令服务并创建房间，请稍候。'
