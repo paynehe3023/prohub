@@ -38,7 +38,7 @@
             <button type="button" class="ml-2 text-ios-blue" @click="copy(String(dtResult.ms))">复制</button>
           </p>
         </div>
-        <p v-if="copied" class="text-[0.8125rem] text-ios-green">已复制</p>
+        <p v-if="copied==='ok'" class="text-[0.8125rem] text-ios-green">已复制</p><p v-if="copied==='fail'" class="text-[0.8125rem] text-red-400">复制失败，请手动选中复制</p>
       </section>
 
       <section class="liquid-glass p-5 sm:p-6 space-y-5">
@@ -70,6 +70,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { IconClock, IconCalendarClock } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -82,11 +83,11 @@ const nowSec = computed(() => Math.floor(nowMs.value / 1000));
 const fmt = (d) => d.toLocaleString('zh-CN', { hour12: false });
 const nowText = computed(() => fmt(new Date(nowMs.value)));
 
-const copied = ref(false);
+const copied = ref('');
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true;
-  setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+  
+  setTimeout(() => { copied.value = ''; }, 1500);
 }
 
 const tsInput = ref('');

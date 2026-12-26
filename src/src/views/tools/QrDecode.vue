@@ -21,7 +21,7 @@
       <div v-if="result" class="space-y-3">
         <div class="rounded-[18px] liquid-glass-inset p-4 break-all text-[0.9375rem] text-zinc-100">{{ result }}</div>
         <div class="flex flex-wrap gap-2.5">
-          <button type="button" @click="copy" class="px-5 py-2.5 rounded-[14px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">{{ copied ? '已复制' : '复制内容' }}</button>
+          <button type="button" @click="copy" class="px-5 py-2.5 rounded-[14px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制内容' }}</button>
           <a v-if="isUrl" :href="result" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-[14px] btn-ios btn-ios-primary font-semibold">打开链接</a>
         </div>
         <p v-if="isUrl" class="text-[0.8125rem] text-zinc-500">打开前先看清域名，陌生二维码的链接别乱点。</p>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { IconQrcode, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -38,7 +39,7 @@ import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 const preview = ref('');
 const result = ref('');
 const error = ref('');
-const copied = ref(false);
+const copied = ref('');
 const isUrl = computed(() => /^https?:\/\//i.test(result.value));
 
 async function decode(file) {
@@ -69,7 +70,7 @@ function onPaste(e) {
 onMounted(() => window.addEventListener('paste', onPaste));
 onBeforeUnmount(() => window.removeEventListener('paste', onPaste));
 async function copy() {
-  try { await navigator.clipboard.writeText(result.value); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(result.value)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 </script>

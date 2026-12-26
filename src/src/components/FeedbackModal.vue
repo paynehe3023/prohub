@@ -111,6 +111,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../lib/clipboard-copy';
 import { onUnmounted, ref, watch } from 'vue';
 import { apiConfig, apiFetch } from '../config/api';
 import { IconCheck, IconCopy, IconLoader2, IconPaperclip, IconSend, IconTrash, IconX } from '@tabler/icons-vue';
@@ -151,20 +152,7 @@ function resetForm() {
 
 async function copyContactEmail() {
   const email = 'paynehe3023@gmail.com';
-  try {
-    await navigator.clipboard.writeText(email);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = email;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
-  }
-  contactEmailCopied.value = true;
+  contactEmailCopied.value = await copyText(email);
   emit('copied');
   if (contactEmailTimer) window.clearTimeout(contactEmailTimer);
   contactEmailTimer = window.setTimeout(() => {

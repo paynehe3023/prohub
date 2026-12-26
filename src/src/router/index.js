@@ -79,8 +79,8 @@ const routes = [
     name: 'CidrCalculator',
     component: () => import('../views/tools/CidrCalculator.vue'),
     meta: {
-      title: 'CIDR 子网划分与重叠校验器 - proHub',
-      description: '纯前端 CIDR 子网划分工具，支持多网段输入、重叠检测、可视化区间条和华为/Cisco ACL 导出。',
+      title: '多网段重叠校验与 ACL 生成 - proHub',
+      description: '纯前端多网段重叠校验工具，支持 CIDR/掩码/反掩码输入、重叠检测、可视化区间条和华为/Cisco ACL 导出。',
       keywords: 'CIDR,子网划分,重叠检测,IPv4,ACL,华为,Cisco,网络工具',
     },
   },
@@ -191,7 +191,7 @@ const routes = [
     component: () => import('../views/tools/ShortLink.vue'),
     meta: {
       title: '短链接生成 - proHub',
-      description: '免费短链接生成，长网址一键缩短，永久有效不跳广告。',
+      description: '免费短链接生成，长网址一键缩短，长期有效不跳广告。',
       keywords: '短链接,短网址,URL缩短',
     },
   },

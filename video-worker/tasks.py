@@ -30,7 +30,7 @@ class JobManager:
         for queue in self.events.get(job.id, []):
             queue.put_nowait(job.public())
 
-    async def run(self, job: Job, model_name: str, selected_tasks: set[str] | None = None) -> None:
+    async def run(self, job: Job, model_name: str, selected_tasks: set[str] | None = None, options: dict | None = None) -> None:
         job.status = "processing"
         self._publish(job)
         loop = asyncio.get_running_loop()
@@ -46,6 +46,7 @@ class JobManager:
                 progress,
                 model_name,
                 selected_tasks,
+                options,
             )
             for result_key in ("bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"):
                 bgm = job.result.get(result_key) if isinstance(job.result, dict) else None

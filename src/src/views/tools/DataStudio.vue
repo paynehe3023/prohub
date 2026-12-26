@@ -31,7 +31,7 @@
       <template v-if="configOutput">
         <div class="flex items-center gap-2">
           <span class="text-[0.8125rem] text-zinc-400">转换结果</span><span class="flex-1"></span>
-          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(configOutput)">{{ copied ? '已复制' : '复制' }}</button>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(configOutput)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}</button>
           <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="downloadConfig">下载</button>
         </div>
         <pre class="overflow-auto max-h-[50vh] rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100">{{ configOutput }}</pre>
@@ -42,7 +42,7 @@
           <span class="text-[0.8125rem] text-zinc-400">{{ table.rows.length }} 行 · {{ table.cols.length }} 列</span>
           <span class="flex-1"></span>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(output)">
-            {{ copied ? '已复制' : (tab === 'json2csv' ? '复制 CSV' : '复制 JSON') }}
+            {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : (tab === 'json2csv' ? '复制 CSV' : '复制 JSON') }}
           </button>
           <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="download">
             下载 {{ tab === 'json2csv' ? '.csv' : '.json' }}
@@ -67,6 +67,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed } from 'vue';
 import { IconTable } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -84,7 +85,7 @@ const tabs = [
 const CONFIG_TABS = new Set(['json2yaml', 'yaml2json', 'json2toml', 'toml2json']);
 const tab = ref('json2csv');
 const input = ref('');
-const copied = ref(false);
+const copied = ref('');
 const placeholderText = computed(() => ({
   json2csv: '[{"name":"张三","age":28},{"name":"李四","age":31}]',
   csv2json: 'name,age\n张三,28\n李四,31',
@@ -192,9 +193,9 @@ async function downloadConfig() {
   await saveBlob(new Blob([configOutput.value], { type: 'text/plain' }), `config.${ext}`);
 }
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true;
-  setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+  
+  setTimeout(() => { copied.value = ''; }, 1500);
 }
 async function download() {
   const isCsv = tab.value === 'json2csv';

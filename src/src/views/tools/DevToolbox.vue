@@ -34,6 +34,7 @@
         <textarea v-model="testText" rows="4" spellcheck="false" placeholder="要测试的文本"
           class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"></textarea>
         <p v-if="regexError" class="text-[0.875rem] text-ios-red">{{ regexError }}</p>
+        <p v-else-if="regexWarning" class="text-[0.875rem] text-ios-orange">{{ regexWarning }}</p>
         <template v-else-if="pattern">
           <p class="text-[0.8125rem] text-zinc-400">匹配 {{ matches.length }} 处</p>
           <div class="rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words" v-html="highlighted"></div>
@@ -54,6 +55,10 @@
           <div v-if="jwt.expText" class="rounded-[18px] p-4" :class="jwt.expired ? 'bg-ios-red/15 border border-ios-red/30' : 'bg-ios-green/15 border border-ios-green/30'">
             <p class="text-[0.9375rem] font-semibold" :class="jwt.expired ? 'text-ios-red' : 'text-ios-green'">{{ jwt.expText }}</p>
           </div>
+          <div v-for="w in jwt.warnings" :key="w" class="rounded-[18px] p-4 bg-ios-orange/15 border border-ios-orange/30">
+            <p class="text-[0.875rem] text-ios-orange">{{ w }}</p>
+          </div>
+          <p v-if="jwt.claimsText" class="text-[0.8125rem] text-zinc-400">{{ jwt.claimsText }}</p>
           <div>
             <p class="text-[0.8125rem] font-medium text-zinc-300 mb-1.5">Header</p>
             <pre class="overflow-auto rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] text-zinc-100">{{ jwt.header }}</pre>
@@ -73,7 +78,7 @@
             <input v-model.number="mockCount" type="number" min="1" max="100" class="w-20 px-3 py-2 rounded-[14px] liquid-glass-inset text-white outline-none text-center" />
           </label>
           <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="genMock">重新生成</button>
-          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(JSON.stringify(mockRows, null, 2))">{{ copied ? '已复制 JSON' : '复制 JSON' }}</button>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(JSON.stringify(mockRows, null, 2))">{{ copied==='ok' ? '已复制 JSON' : copied==='fail' ? '复制失败，请手动复制' : '复制 JSON' }}</button>
         </div>
         <pre class="overflow-auto rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.75rem] leading-relaxed text-zinc-100 max-h-96">{{ JSON.stringify(mockRows, null, 2) }}</pre>
         <p class="text-[0.8125rem] text-zinc-500">姓名/手机号/身份证均为随机生成，仅供开发测试，身份证校验位正确但不对应真实个人。</p>
@@ -81,13 +86,13 @@
 
       <!-- TOTP -->
       <div v-else-if="tab === 'totp'" class="space-y-4">
-        <input v-model="totpSecret" placeholder="粘贴 Base32 密钥（开通 2FA 时那串）" spellcheck="false"
+        <input v-model="totpSecret" placeholder="粘贴 Base32 密钥或 otpauth:// 链接" spellcheck="false"
           class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.875rem]" />
         <p v-if="totpError" class="text-[0.875rem] text-ios-red">{{ totpError }}</p>
         <div v-if="totpCode" class="rounded-[18px] liquid-glass-inset p-5 text-center">
-          <p class="font-mono text-4xl font-bold tracking-[0.2em] text-white">{{ totpCode.slice(0, 3) }} {{ totpCode.slice(3) }}</p>
-          <p class="mt-2 text-[0.8125rem] text-zinc-400">{{ totpLeft }} 秒后刷新</p>
-          <div class="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-ios-blue transition-all duration-1000" :style="{ width: (totpLeft / 30 * 100) + '%' }"></div></div>
+          <p class="font-mono text-4xl font-bold tracking-[0.2em] text-white">{{ totpCode.length > 6 ? totpCode : totpCode.slice(0, 3) + ' ' + totpCode.slice(3) }}</p>
+          <p class="mt-2 text-[0.8125rem] text-zinc-400">{{ totpLeft }} 秒后刷新<span v-if="totpMeta"> · {{ totpMeta }}</span></p>
+          <div class="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-ios-blue transition-all duration-1000" :style="{ width: (totpLeft / totpPeriod * 100) + '%' }"></div></div>
         </div>
         <p class="text-[0.8125rem] text-zinc-500">纯本地计算，密钥不上传、不保存，刷新页面即消失。正式使用请用手机验证器 App 托管密钥。</p>
       </div>
@@ -129,7 +134,7 @@
             <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="uuidNoDash" /> 去连字符
           </label>
           <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="genUuids">重新生成</button>
-          <button v-if="uuids.length" type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(uuids.join('\n'))">{{ copied ? '已复制全部' : '复制全部' }}</button>
+          <button v-if="uuids.length" type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(uuids.join('\n'))">{{ copied==='ok' ? '已复制全部' : copied==='fail' ? '复制失败，请手动复制' : '复制全部' }}</button>
         </div>
         <ul class="space-y-1.5">
           <li v-for="u in uuids" :key="u" class="flex items-center justify-between rounded-[14px] liquid-glass-inset px-4 py-2.5 font-mono text-[0.875rem] text-zinc-100 break-all">
@@ -142,6 +147,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { IconCode } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -155,10 +161,10 @@ const tabs = [
   { key: 'http', label: '状态码 / UA' },
 ];
 const tab = ref('regex');
-const copied = ref(false);
+const copied = ref('');
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 
 // 正则
@@ -166,16 +172,18 @@ const pattern = ref('1[3-9]\\d{9}');
 const flags = ref('g');
 const testText = ref('联系电话 13812345678，备用 19987654321，座机 010-88888888');
 const regexPresets = [
-  { label: '手机号', pattern: '1[3-9]\\d{9}', flags: 'g' },
-  { label: '邮箱', pattern: '[\\w.+-]+@[\\w-]+\\.[\\w.]+', flags: 'g' },
-  { label: '身份证', pattern: '\\d{17}[\\dXx]', flags: 'g' },
-  { label: 'IPv4', pattern: '(?:\\d{1,3}\\.){3}\\d{1,3}', flags: 'g' },
+  { label: '手机号', pattern: '(?<!\\d)1[3-9]\\d{9}(?!\\d)', flags: 'g' },
+  { label: '邮箱', pattern: '[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+', flags: 'g' },
+  { label: '身份证', pattern: '(?<!\\d)[1-9]\\d{5}(?:18|19|20)\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx](?![\\dXx])', flags: 'g' },
+  { label: 'IPv4', pattern: '(?<!\\d)(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?!\\d)', flags: 'g' },
   { label: 'URL', pattern: 'https?://[^\\s]+', flags: 'g' },
   { label: '中文', pattern: '[\\u4e00-\\u9fa5]+', flags: 'g' },
-  { label: '日期', pattern: '\\d{4}-\\d{2}-\\d{2}', flags: 'g' },
+  { label: '日期', pattern: '\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])', flags: 'g' },
 ];
 const regexParsed = computed(() => {
   if (!pattern.value) return { matches: [], error: '' };
+  if (testText.value.length > 20000) return { matches: [], error: `测试文本 ${testText.value.length} 字符，超过 20000 上限（防页面卡死），请删减后再测` };
+  if (pattern.value.length > 500) return { matches: [], error: '正则超过 500 字符上限，请精简后再测' };
   try {
     const f = flags.value.includes('g') ? flags.value : flags.value + 'g';
     const re = new RegExp(pattern.value, f);
@@ -184,6 +192,10 @@ const regexParsed = computed(() => {
   } catch (e) { return { matches: [], error: `正则语法错误：${e.message}` }; }
 });
 const matches = computed(() => regexParsed.value.matches);
+// 嵌套量词（如 (a+)+）在长文本上会灾难回溯冻死页面，提前警告
+const regexWarning = computed(() => (/\([^)]*[+*][^)]*\)[+*{]/.test(pattern.value) && testText.value.length > 200)
+  ? '警告：正则含嵌套量词（如 (a+)+），长文本可能灾难回溯卡死页面，请先用短文本验证'
+  : '');
 const regexError = computed(() => regexParsed.value.error);
 const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const highlighted = computed(() => {
@@ -207,15 +219,27 @@ const jwtParsed = computed(() => {
     const decode = (p) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
     const header = decode(parts[0]);
     const payload = decode(parts[1]);
+    const warnings = [];
+    if (String(header.alg || '').toLowerCase() === 'none') warnings.push('⚠ alg=none：这个 token 没有签名，任何人都能伪造，服务端绝不能接受');
+    if (!parts[2]) warnings.push('⚠ 签名段为空，token 未签名');
+    // exp/nbf/iat 应为秒级时间戳；量级像毫秒（>1e11）时按毫秒换算并提示
+    const normTs = (v, name) => {
+      if (typeof v !== 'number') return null;
+      if (v > 1e11) { warnings.push(`${name} 看起来是毫秒时间戳（标准应为秒），已按毫秒换算显示`); return v; }
+      return v * 1000;
+    };
+    const fmtTs = (ms) => new Date(ms).toLocaleString('zh-CN', { hour12: false });
     let expText = '', expired = false;
-    if (payload.exp) {
-      const expDate = new Date(payload.exp * 1000);
-      expired = Date.now() > expDate;
-      expText = expired
-        ? `已过期（${expDate.toLocaleString('zh-CN', { hour12: false })}）`
-        : `有效，到期 ${expDate.toLocaleString('zh-CN', { hour12: false })}`;
+    const expMs = normTs(payload.exp, 'exp');
+    if (expMs) {
+      expired = Date.now() > expMs;
+      expText = expired ? `已过期（${fmtTs(expMs)}）` : `有效，到期 ${fmtTs(expMs)}`;
     }
-    return { jwt: { header: JSON.stringify(header, null, 2), payload: JSON.stringify(payload, null, 2), expText, expired }, error: '' };
+    const nbfMs = normTs(payload.nbf, 'nbf');
+    if (nbfMs && Date.now() < nbfMs) warnings.push(`尚未生效：nbf 为 ${fmtTs(nbfMs)}，在此之前服务端应拒绝`);
+    const iatMs = normTs(payload.iat, 'iat');
+    const claimsText = iatMs ? `签发时间 iat：${fmtTs(iatMs)}` : '';
+    return { jwt: { header: JSON.stringify(header, null, 2), payload: JSON.stringify(payload, null, 2), expText, expired, warnings, claimsText }, error: '' };
   } catch { return { jwt: null, error: '解码失败，检查 token 是否完整' }; }
 });
 const jwt = computed(() => jwtParsed.value.jwt);
@@ -277,11 +301,34 @@ const totpSecret = ref('');
 const totpCode = ref('');
 const totpError = ref('');
 const totpLeft = ref(30);
+const totpPeriod = ref(30);
+const totpMeta = ref('');
 let totpTimer = null;
+function parseTotpInput(raw) {
+  const input = raw.trim();
+  const cfg = { secret: input, digits: 6, period: 30, algorithm: 'SHA-1', label: '' };
+  if (/^otpauth:\/\//i.test(input)) {
+    let url;
+    try { url = new URL(input); } catch { throw new Error('otpauth 链接格式不对'); }
+    cfg.secret = url.searchParams.get('secret') || '';
+    if (!cfg.secret) throw new Error('otpauth 链接里缺少 secret 参数');
+    cfg.digits = Math.min(10, Math.max(4, parseInt(url.searchParams.get('digits'), 10) || 6));
+    cfg.period = Math.min(300, Math.max(5, parseInt(url.searchParams.get('period'), 10) || 30));
+    const alg = (url.searchParams.get('algorithm') || 'SHA1').toUpperCase().replace('-', '');
+    cfg.algorithm = { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA512: 'SHA-512' }[alg] || null;
+    if (!cfg.algorithm) throw new Error(`不支持的算法 ${alg}（支持 SHA1/SHA256/SHA512）`);
+    cfg.label = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  }
+  return cfg;
+}
 function base32Decode(s) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const clean = s.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  const stripped = s.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  const invalid = [...new Set([...stripped].filter((c) => !alphabet.includes(c)))];
+  if (invalid.length) throw new Error(`密钥含非法字符「${invalid.join('、')}」：Base32 只允许 A-Z 和 2-7（注意 0/O、1/I/L 容易看错）`);
+  const clean = stripped;
   if (clean.length < 8) throw new Error('密钥太短，检查是否粘贴完整');
+  if ([1, 3, 6].includes(clean.length % 8)) throw new Error('密钥长度不对，检查是否少粘或多粘了字符');
   let bits = 0, value = 0;
   const bytes = [];
   for (const ch of clean) {
@@ -292,17 +339,22 @@ function base32Decode(s) {
   return new Uint8Array(bytes);
 }
 async function refreshTotp() {
-  totpLeft.value = 30 - (Math.floor(Date.now() / 1000) % 30);
-  if (!totpSecret.value.trim()) { totpCode.value = ''; totpError.value = ''; return; }
+  if (!totpSecret.value.trim()) { totpCode.value = ''; totpError.value = ''; totpMeta.value = ''; totpPeriod.value = 30; totpLeft.value = 30 - (Math.floor(Date.now() / 1000) % 30); return; }
   try {
-    const key = await crypto.subtle.importKey('raw', base32Decode(totpSecret.value), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-    const counter = Math.floor(Date.now() / 1000 / 30);
+    const cfg = parseTotpInput(totpSecret.value);
+    totpPeriod.value = cfg.period;
+    totpLeft.value = cfg.period - (Math.floor(Date.now() / 1000) % cfg.period);
+    totpMeta.value = [cfg.label, `${cfg.digits} 位`, cfg.period !== 30 ? `${cfg.period} 秒周期` : '', cfg.algorithm !== 'SHA-1' ? cfg.algorithm : ''].filter(Boolean).join(' · ');
+    const key = await crypto.subtle.importKey('raw', base32Decode(cfg.secret), { name: 'HMAC', hash: cfg.algorithm }, false, ['sign']);
+    const counter = Math.floor(Date.now() / 1000 / cfg.period);
     const buf = new ArrayBuffer(8);
-    new DataView(buf).setUint32(4, counter);
+    const view = new DataView(buf);
+    view.setUint32(0, Math.floor(counter / 2 ** 32));
+    view.setUint32(4, counter >>> 0);
     const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf));
     const offset = sig[sig.length - 1] & 0x0f;
-    const code = ((sig[offset] & 0x7f) << 24 | sig[offset + 1] << 16 | sig[offset + 2] << 8 | sig[offset + 3]) % 1000000;
-    totpCode.value = String(code).padStart(6, '0');
+    const code = (((sig[offset] & 0x7f) << 24 | sig[offset + 1] << 16 | sig[offset + 2] << 8 | sig[offset + 3]) >>> 0) % 10 ** cfg.digits;
+    totpCode.value = String(code).padStart(cfg.digits, '0');
     totpError.value = '';
   } catch (e) {
     totpCode.value = '';
@@ -338,13 +390,32 @@ const currentUa = navigator.userAgent;
 const uaInfo = computed(() => {
   const ua = uaInput.value.trim();
   if (!ua) return null;
-  const browser = /MicroMessenger/.test(ua) ? '微信内置' : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome'
+  // 国内 App 内置浏览器优先（它们 UA 里也带 Chrome/Safari 字样）
+  const appRules = [
+    [/wxwork\//i, '企业微信内置', /wxwork\/([\d.]+)/i],
+    [/MicroMessenger\//i, '微信内置', /MicroMessenger\/([\d.]+)/i],
+    [/AlipayClient\//i, '支付宝内置', /AlipayClient\/([\d.]+)/i],
+    [/DingTalk\//i, '钉钉内置', /DingTalk\/([\d.]+)/i],
+    [/Lark\/|Feishu\//i, '飞书内置', /(?:Lark|Feishu)\/([\d.]+)/i],
+    [/QQBrowser\//i, 'QQ 浏览器', /QQBrowser\/([\d.]+)/i],
+    [/MQQBrowser\//i, 'QQ 内置浏览器', /MQQBrowser\/([\d.]+)/i],
+    [/\bQQ\//i, 'QQ 内置', /\bQQ\/([\d.]+)/i],
+    [/SamsungBrowser\//i, '三星浏览器', /SamsungBrowser\/([\d.]+)/i],
+    [/^curl\//i, 'curl 命令行', /^curl\/([\d.]+)/i],
+    [/^Wget\//i, 'Wget 命令行', /^Wget\/([\d.]+)/i],
+    [/PostmanRuntime\//i, 'Postman', /PostmanRuntime\/([\d.]+)/i],
+  ];
+  const appHit = appRules.find(([re]) => re.test(ua));
+  const browser = appHit ? appHit[1]
+    : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome'
     : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '未知';
-  const ver = ua.match(/(?:Edg|OPR|Chrome|Firefox|Version)\/([\d.]+)/);
-  const os = /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Windows/.test(ua) ? 'Windows'
+  const ver = appHit ? ua.match(appHit[2]) : ua.match(/(?:Edg|OPR|Chrome|Firefox|Version)\/([\d.]+)/);
+  const os = /HarmonyOS|OpenHarmony/i.test(ua) ? '鸿蒙 HarmonyOS'
+    : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Windows/.test(ua) ? 'Windows'
     : /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS'
     : /Linux/.test(ua) ? 'Linux' : '未知';
-  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android.*Mobile/.test(ua) ? 'Android 手机'
+  const device = /^(curl|Wget|PostmanRuntime)\//i.test(ua) ? '命令行/API 工具'
+    : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android.*Mobile/.test(ua) ? 'Android 手机'
     : /Android/.test(ua) ? 'Android 平板' : /Mobile/.test(ua) ? '移动设备' : '桌面';
   const engine = /AppleWebKit/.test(ua) ? 'WebKit/Blink' : /Gecko\//.test(ua) ? 'Gecko' : '未知';
   return [['浏览器', browser + (ver ? ' ' + ver[1] : '')], ['操作系统', os], ['设备', device], ['渲染引擎', engine]];

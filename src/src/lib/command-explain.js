@@ -15,6 +15,7 @@ const COMMANDS = {
   top: '实时进程监控', htop: '实时进程监控', free: '查看内存', uname: '系统信息', whoami: '当前用户',
   sudo: '以管理员权限执行', crontab: '定时任务', nginx: 'Nginx 服务管理', mysql: 'MySQL 客户端',
   'redis-cli': 'Redis 客户端', tcpdump: '抓包分析', nmap: '端口扫描', traceroute: '路由追踪',
+  sh: 'Shell 解释器（执行脚本/命令）', bash: 'Bash Shell 解释器', zsh: 'Zsh Shell 解释器',
   hostname: '主机名', date: '日期时间', echo: '输出文本', export: '设置环境变量', source: '加载脚本到当前 shell',
   history: '命令历史', alias: '命令别名', which: '查找命令路径', man: '查看手册', touch: '创建空文件/更新时间',
   wc: '统计行数/字数', sort: '排序', uniq: '去重', cut: '截取列', xargs: '把输入转成命令参数',
@@ -57,10 +58,14 @@ const FLAGS = {
   '-X': '指定请求方法', '-H': '请求头', '-d': '请求体数据', '--data': '请求体数据',
   '-L': '跟随重定向', '-I': '只看响应头', '--insecure': '跳过证书校验',
   '-P': '指定端口（scp）', '-i': '指定私钥文件（ssh）',
+  '-fsSL': '失败静默 + 静默进度 + 显示错误 + 跟随重定向（curl 常用组合）',
+  '-sSL': '静默进度 + 显示错误 + 跟随重定向（curl）',
+  '-qO-': '安静下载并把内容输出到标准输出（wget，常配合管道）',
+  '-O-': '把下载内容输出到标准输出（wget）',
 };
 const CONTEXT_FLAGS = {
   docker: { '-d': '后台运行容器', '-v': '挂载数据卷', '-e': '环境变量', '-p': '端口映射 宿主:容器', '--rm': '退出后自动删除容器' },
-  curl: { '-d': '请求体数据', '-o': '保存到文件', '-I': '只看响应头' },
+  curl: { '-d': '请求体数据', '-o': '保存到文件', '-I': '只看响应头', '-f': 'HTTP 错误时失败且不输出错误页（fail）', '--fail': 'HTTP 错误时失败且不输出错误页（fail）', '-s': '静默模式，不显示进度', '-S': '静默时仍显示错误信息', '-L': '跟随重定向', '-fsSL': '失败静默 + 静默进度 + 显示错误 + 跟随重定向（常用组合）' },
   tar: { '-f': '指定归档文件名', '-C': '切换到目录再操作', '-x': '解包', '-c': '打包', '-t': '列出包内文件' },
   ssh: { '-i': '指定私钥文件', '-p': '指定端口', '-L': '本地端口转发', '-R': '远程端口转发', '-N': '不执行命令只转发' },
   grep: { '-i': '忽略大小写', '-r': '递归搜索目录', '-n': '显示行号', '-v': '反向匹配', '-E': '扩展正则', '-c': '只统计匹配行数' },
@@ -69,8 +74,21 @@ const CONTEXT_FLAGS = {
   rsync: { '-a': '归档模式（保留权限时间）', '-v': '显示过程', '-z': '传输压缩', '-P': '显示进度+断点续传' },
   kubectl: { '-n': '指定命名空间', '-f': '指定配置文件', '-o': '输出格式' },
   git: { '-m': '提交信息', '-b': '新建并切换分支', '-f': '强制推送（慎用）' },
+  npm: { '-g': '全局安装（global）', '--global': '全局安装（global）', '-D': '装为开发依赖', '--save-dev': '装为开发依赖', '-S': '装为生产依赖' },
+  head: { '-n': '显示前 N 行', '-c': '显示前 N 字节' },
+  journalctl: { '-u': '指定服务单元（unit）', '--unit': '指定服务单元（unit）', '-f': '实时跟随新日志', '-n': '显示最后 N 行', '--since': '只看该时间之后的日志', '-b': '只看本次开机日志', '-p': '按日志级别过滤' },
+  wget: { '-q': '安静模式', '-O': '输出到指定文件', '-qO-': '安静下载并把内容输出到标准输出（常配合管道）', '-O-': '把下载内容输出到标准输出', '-c': '断点续传' },
+  openssl: { '-new': '生成新的证书请求', '-newkey': '同时生成新私钥（如 rsa:2048）', '-keyout': '私钥输出文件', '-out': '输出文件', '-days': '证书有效天数', '-nodes': '私钥不加密（无密码）', '-x509': '直接生成自签证书', '-subj': '证书主体信息', '-text': '以文本形式输出详情', '-noout': '不输出编码内容', '-in': '输入文件', '-passout': '输出私钥的加密密码', '-config': '指定配置文件' },
 };
-const VALUE_FLAGS = new Set(['-p', '-P', '-u', '-g', '-o', '-O', '-e', '-m', '-b', '-w', '-H', '-X', '--name', '--restart', '--network', '--exclude', '-v', '--volume', '--env', '--env-file', '-n', '--lines', '-c', '--config', '-f', '--file', '-t', '--tag', '-C', '--port', '--host', '--user', '--password']);
+const VALUE_FLAGS = new Set(['-newkey', '-keyout', '-out', '-days', '-subj', '-in', '-passout', '--unit', '--since', '-p', '-P', '-u', '-g', '-o', '-O', '-e', '-m', '-b', '-w', '-H', '-X', '--name', '--restart', '--network', '--exclude', '-v', '--volume', '--env', '--env-file', '-n', '--lines', '-c', '--config', '-f', '--file', '-t', '--tag', '-C', '--port', '--host', '--user', '--password']);
+
+function describeChmodMode(mode) {
+  const digits = mode.padStart(4, '0');
+  const special = { 0: '', 1: 'sticky 粘滞位', 2: 'setgid', 3: 'setgid+sticky', 4: 'setuid', 5: 'setuid+sticky', 6: 'setuid+setgid', 7: 'setuid+setgid+sticky' }[digits[0]];
+  const perm = (d) => `${d & 4 ? 'r' : '-'}${d & 2 ? 'w' : '-'}${d & 1 ? 'x' : '-'}`;
+  const [o, g, t] = [Number(digits[1]), Number(digits[2]), Number(digits[3])];
+  return `权限 ${mode}：属主 ${perm(o)} / 属组 ${perm(g)} / 其他 ${perm(t)}${special ? '，含 ' + special : ''}`;
+}
 
 function tokenize(input) {
   const tokens = [];
@@ -99,11 +117,22 @@ export function explainCommand(input) {
       continue;
     }
     const tokens = tokenize(seg);
-    let cmd = tokens[0] || '';
     let idx = 0;
+    // 环境变量前缀：FOO=bar cmd
+    while (idx < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[idx])) {
+      const eq = tokens[idx].indexOf('=');
+      parts.push({ token: tokens[idx], desc: `设置环境变量 ${tokens[idx].slice(0, eq)}（仅对这条命令生效）`, kind: 'env' });
+      idx++;
+    }
+    let cmd = tokens[idx] || '';
     if (cmd === 'sudo') {
       parts.push({ token: 'sudo', desc: '以管理员（root）权限执行', kind: 'cmd' });
-      idx = 1; cmd = tokens[1] || '';
+      idx++; cmd = tokens[idx] || '';
+      while (idx < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[idx])) {
+        const eq = tokens[idx].indexOf('=');
+        parts.push({ token: tokens[idx], desc: `设置环境变量 ${tokens[idx].slice(0, eq)}（仅对这条命令生效）`, kind: 'env' });
+        idx++; cmd = tokens[idx] || '';
+      }
     }
     if (cmd) parts.push({ token: cmd, desc: COMMANDS[cmd] || '命令（词典未收录）', kind: 'cmd' });
     const subs = SUBCOMMANDS[cmd] || {};
@@ -118,15 +147,27 @@ export function explainCommand(input) {
         let flag = tok, inline = null;
         if (tok.includes('=')) { const j = tok.indexOf('='); flag = tok.slice(0, j); inline = tok.slice(j + 1); }
         let desc = (CONTEXT_FLAGS[cmd] || {})[flag] || FLAGS[flag];
-        if (!desc && /^-[a-zA-Z]{2,}$/.test(flag) && !FLAGS[flag]) {
-          const each = [...flag.slice(1)].map((c) => FLAGS['-' + c]).filter(Boolean);
-          desc = each.length ? each.join('；') : '组合参数（词典未收录）';
+        if (!desc && /^-[a-zA-Z]{2}$/.test(flag)) {
+          const each = [...flag.slice(1)].map((c) => (CONTEXT_FLAGS[cmd] || {})['-' + c] || FLAGS['-' + c]).filter(Boolean);
+          desc = each.length === 2 ? each.join('；') : '组合参数（词典未收录）';
         }
-        parts.push({ token: tok, desc: desc || '参数（词典未收录）', kind: 'flag' });
-        if (inline === null && VALUE_FLAGS.has(flag) && tokens[i + 1] && !tokens[i + 1].startsWith('-')) {
+        // 单横线长参数（如 openssl -newkey）整体未收录，绝不逐字母拆解编造解释
+        parts.push({ token: tok, desc: desc || `参数 ${flag}（词典未收录）`, kind: 'flag' });
+        const noValue = (cmd === 'npm' && (flag === '-g' || flag === '--global'));
+        if (inline === null && !noValue && VALUE_FLAGS.has(flag) && tokens[i + 1] && !tokens[i + 1].startsWith('-')) {
           parts.push({ token: tokens[i + 1], desc: `↑ ${flag} 的值`, kind: 'value' });
           i++;
         }
+        continue;
+      }
+      if (cmd === 'chmod' && /^[0-7]{3,4}$/.test(tok)) {
+        parts.push({ token: tok, desc: describeChmodMode(tok), kind: 'arg' });
+        continue;
+      }
+      if (cmd === 'dd' && /^(if|of|bs|count|seek|skip|status|conv)=/.test(tok)) {
+        const [k, v] = tok.split(/=(.*)/s).filter((x) => x !== '');
+        const ddDesc = { if: `输入文件/设备：${v}`, of: `输出文件/设备：${v}（会覆盖写入，务必确认）`, bs: `块大小：${v}`, count: `只拷贝 ${v} 个块`, seek: `输出跳过 ${v} 个块`, skip: `输入跳过 ${v} 个块`, status: `进度显示方式：${v}`, conv: `转换选项：${v}` }[k];
+        parts.push({ token: tok, desc: ddDesc, kind: 'arg' });
         continue;
       }
       parts.push({ token: tok, desc: '参数/路径/目标', kind: 'arg' });

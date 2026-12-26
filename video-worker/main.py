@@ -30,6 +30,8 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*
 @app.post("/ocr")
 async def ocr_image(file: UploadFile = File(...), lang: str = Form("chi_sim+eng")) -> dict:
     data = await file.read()
+    if not data:
+        raise HTTPException(400, "没有收到图片文件，请重新选择图片")
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(413, "图片不能超过 15MB")
     if lang not in {"chi_sim+eng", "chi_sim", "eng"}:
@@ -47,7 +49,7 @@ async def ocr_image(file: UploadFile = File(...), lang: str = Form("chi_sim+eng"
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(400, f"识别失败：{exc}")
+        raise HTTPException(400, "识别失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
     return {"text": text.strip(), "lang": lang}
 
 
@@ -66,7 +68,7 @@ async def ocr_boxes_image(file: UploadFile = File(...)) -> dict:
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(400, f"识别失败：{exc}")
+        raise HTTPException(400, "识别失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
 
 
 @app.get("/health")
@@ -94,7 +96,7 @@ async def complete_upload(payload: dict = Body(...)) -> dict:
     shutil.move(str(source_path), video_path)
     job = Job(id=job_id, video_path=str(video_path), filename=filename)
     manager.create(job)
-    asyncio.create_task(manager.run(job, str(payload.get("whisper_model") or "small"), selected_tasks))
+    asyncio.create_task(manager.run(job, str(payload.get("whisper_model") or "small"), selected_tasks, payload.get("options") if isinstance(payload.get("options"), dict) else {}))
     return job.public()
 
 

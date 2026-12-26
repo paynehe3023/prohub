@@ -9,7 +9,13 @@
           </div>
           <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">文本 Diff 对比</h1>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer select-none">
+            <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="ignoreWhitespace" /> 忽略空白
+          </label>
+          <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer select-none">
+            <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="ignoreCase" /> 忽略大小写
+          </label>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="swap">交换左右</button>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="left = ''; right = ''">清空</button>
         </div>
@@ -38,6 +44,7 @@
           <span class="mx-2 text-zinc-600">|</span>
           {{ stats.same }} 行相同
         </p>
+        <p v-if="degraded" class="text-[0.875rem] text-ios-orange">文本过大，已切换粗略对比（只判断行是否存在，不保证顺序与重复行计数准确）。</p>
         <div class="rounded-[18px] liquid-glass-inset overflow-auto max-h-[55vh] font-mono text-[0.8125rem] leading-relaxed">
           <div v-for="(row, i) in rows" :key="i" class="flex"
             :class="row.type === 'add' ? 'bg-ios-green/10' : row.type === 'del' ? 'bg-ios-red/10' : ''">
@@ -63,30 +70,43 @@ import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 const left = ref('');
 const right = ref('');
+const ignoreWhitespace = ref(false);
+const ignoreCase = ref(false);
 function swap() { [left.value, right.value] = [right.value, left.value]; }
+
+const splitLines = (v) => (v ? v.replace(/\r\n|\r/g, '\n').split('\n') : []);
+const lineKey = (t) => {
+  let k = t;
+  if (ignoreWhitespace.value) k = k.trim().replace(/\s+/g, ' ');
+  if (ignoreCase.value) k = k.toLowerCase();
+  return k;
+};
+const degraded = computed(() => splitLines(left.value).length * splitLines(right.value).length > 400000);
 
 // LCS 逐行 diff（行数过大时退化为简单对比，避免卡死）
 const rows = computed(() => {
-  const a = left.value ? left.value.split('\n') : [];
-  const b = right.value ? right.value.split('\n') : [];
+  const a = splitLines(left.value);
+  const b = splitLines(right.value);
+  const ka = a.map(lineKey);
+  const kb = b.map(lineKey);
   if (a.length * b.length > 400000) {
-    const setB = new Set(b);
-    const setA = new Set(a);
+    const setB = new Set(kb);
+    const setA = new Set(ka);
     return [
-      ...a.map((t, i) => ({ type: setB.has(t) ? 'same' : 'del', text: t, oldNo: i + 1 })),
-      ...b.filter((t) => !setA.has(t)).map((t) => ({ type: 'add', text: t })),
+      ...a.map((t, i) => ({ type: setB.has(ka[i]) ? 'same' : 'del', text: t, oldNo: i + 1 })),
+      ...b.filter((t, j) => !setA.has(kb[j])).map((t) => ({ type: 'add', text: t })),
     ];
   }
   const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] = ka[i] === kb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
   const out = [];
   let i = 0, j = 0;
   while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { out.push({ type: 'same', text: a[i], oldNo: i + 1, newNo: j + 1 }); i++; j++; }
+    if (ka[i] === kb[j]) { out.push({ type: 'same', text: a[i], oldNo: i + 1, newNo: j + 1 }); i++; j++; }
     else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: 'del', text: a[i], oldNo: i + 1 }); i++; }
     else { out.push({ type: 'add', text: b[j], newNo: j + 1 }); j++; }
   }

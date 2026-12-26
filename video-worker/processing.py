@@ -22,6 +22,7 @@ def process_video(
     progress: Progress,
     model_name: str = "small",
     selected_tasks: set[str] | None = None,
+    options: dict | None = None,
 ) -> dict:
     selected = {"subtitle", "transcript", "bgm"} if selected_tasks is None else selected_tasks
     result = {"subtitles": None, "transcript": None, "bgm": None, "bgm_separation": None,
@@ -45,6 +46,9 @@ def process_video(
         progress(10 + int(index * 85 / max(1, len(enabled_steps))), stage)
         if task_name == "transcript":
             result[task_name] = worker(video_path, model_name)
+        elif task_name == "gif":
+            opts = options or {}
+            result[task_name] = worker(video_path, output_dir, int(opts.get("gif_width") or 480), int(opts.get("gif_fps") or 12))
         elif task_name == "bgm_separation":
             result[task_name] = worker(video_path, output_dir)
         else:

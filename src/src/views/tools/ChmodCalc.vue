@@ -7,7 +7,7 @@
           <IconLock class="w-4 h-4 text-ios-blue" /> 纯前端 · 即时换算
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">chmod 权限计算器</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">勾选权限或直接输入八进制，三种表示实时互转。</p>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">勾选权限，或输入八进制 / 符号表示（如 rwxr-xr-x），三者实时互转。</p>
       </div>
 
       <div class="grid grid-cols-3 gap-3">
@@ -34,13 +34,15 @@
             class="mt-1 w-full bg-transparent text-2xl font-bold font-mono text-white outline-none" />
         </div>
         <div class="rounded-[18px] liquid-glass-inset p-4">
-          <p class="text-[0.75rem] text-zinc-500">符号表示</p>
-          <p class="mt-1 text-2xl font-bold font-mono text-white">{{ symbolic }}</p>
+          <p class="text-[0.75rem] text-zinc-500">符号表示（可输入）</p>
+          <input :value="symbolicDraft ?? symbolic" maxlength="10" spellcheck="false" @input="onSymbolic" @blur="symbolicDraft = null"
+            class="mt-1 w-full bg-transparent text-2xl font-bold font-mono text-white outline-none" />
+          <p v-if="symbolicError" class="text-[0.75rem] text-ios-red">{{ symbolicError }}</p>
         </div>
         <div class="rounded-[18px] liquid-glass-inset p-4">
           <p class="text-[0.75rem] text-zinc-500">命令</p>
           <p class="mt-1 text-[0.9375rem] font-mono text-zinc-100 break-all">chmod {{ octal }} 文件名
-            <button type="button" class="ml-1 text-ios-blue text-[0.8125rem]" @click="copy(`chmod ${octal}`)">{{ copied ? '已复制' : '复制' }}</button>
+            <button type="button" class="ml-1 text-ios-blue text-[0.8125rem]" @click="copy(`chmod ${octal} <文件名>`)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}</button>
           </p>
         </div>
       </div>
@@ -51,12 +53,13 @@
           {{ p.octal }} {{ p.label }}
         </button>
       </div>
-      <p class="text-[0.8125rem] text-zinc-500 leading-relaxed">常见：755 目录/可执行文件、644 普通文件、600 私钥与敏感配置、777 谁都能改（慎用）。setuid 让程序以文件属主身份运行，sticky 粘滞位常用于 /tmp 防误删他人文件。</p>
+      <p class="text-[0.8125rem] text-zinc-500 leading-relaxed">常见：755 目录/可执行文件、644 普通文件、600 私钥与敏感配置、777 谁都能改（慎用）。setuid 让程序以文件属主身份运行；setgid 让程序以文件属组身份运行，作用于目录时新建文件自动继承该目录的属组；sticky 粘滞位常用于 /tmp 防误删他人文件。</p>
     </div>
   </div>
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, reactive, computed } from 'vue';
 import { IconLock } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -78,7 +81,9 @@ const bits = reactive([
   { r: true, w: true, x: true }, { r: true, w: false, x: true }, { r: true, w: false, x: true },
 ]);
 const special = reactive({ setuid: false, setgid: false, sticky: false });
-const copied = ref(false);
+const copied = ref('');
+const symbolicDraft = ref(null);
+const symbolicError = ref('');
 
 const digits = computed(() => bits.map((b) => (b.r ? 4 : 0) + (b.w ? 2 : 0) + (b.x ? 1 : 0)));
 const specialDigit = computed(() => (special.setuid ? 4 : 0) + (special.setgid ? 2 : 0) + (special.sticky ? 1 : 0));
@@ -106,8 +111,30 @@ function onOctal(e) {
   e.target.value = v;
   if (v.length >= 3) setOctal(v);
 }
+function parseSymbolic(str) {
+  let s = String(str || '').trim();
+  if (s.length === 10) s = s.slice(1); // 容忍 ls -l 的文件类型位 d/-/l
+  if (!/^[r-][w-][xSs-][r-][w-][xSs-][r-][w-][xTt-]$/.test(s)) return null;
+  let oct = '';
+  let sp = 0;
+  for (let gi = 0; gi < 3; gi++) {
+    const [r, w, x] = s.slice(gi * 3, gi * 3 + 3);
+    let d = (r === 'r' ? 4 : 0) + (w === 'w' ? 2 : 0);
+    if (x === 'x' || x === 's' || x === 't') d += 1;
+    if ('sS'.includes(x)) sp += gi === 0 ? 4 : 2;
+    if ('tT'.includes(x)) sp += 1;
+    oct += d;
+  }
+  return (sp ? String(sp) : '') + oct;
+}
+function onSymbolic(e) {
+  symbolicDraft.value = e.target.value;
+  const parsed = parseSymbolic(e.target.value);
+  if (parsed) { symbolicError.value = ''; setOctal(parsed); }
+  else symbolicError.value = e.target.value.trim() ? '格式应为 9 位，如 rwxr-xr-x（s/S/t/T 表示特殊位）' : '';
+}
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 </script>

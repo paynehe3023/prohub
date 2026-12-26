@@ -65,6 +65,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconArrowsExchange, IconCopy, IconCheck } from '@tabler/icons-vue';
@@ -115,7 +116,7 @@ async function loadRates() {
   const url = import.meta.env.VITE_EXCHANGE_RATE_API_URL || 'https://open.er-api.com/v6/latest/USD';
   try { const response = await fetch(url); if (!response.ok) throw new Error('网络请求失败'); const data = await response.json(); if (!data.rates || typeof data.rates.USD !== 'number') throw new Error('接口返回数据无效'); rates.value = data.rates; ratesUpdated.value = data.time_last_update_utc || new Date().toLocaleString('zh-CN'); localStorage.setItem(rateCacheKey, JSON.stringify({ rates: data.rates, updated: ratesUpdated.value })); } catch (error) { ratesError.value = '汇率更新失败'; try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } } finally { ratesLoading.value = false; }
 }
-async function copyResult() { try { await navigator.clipboard.writeText(`${amount.value} ${fromUnitInfo.value.label} = ${formattedResult.value} ${toUnitInfo.value.label}`); copyHint.value = '已复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); } catch { copyHint.value = '复制失败'; } }
+async function copyResult() { copyHint.value = (await copyText(`${amount.value} ${fromUnitInfo.value.label} = ${formattedResult.value} ${toUnitInfo.value.label}`)) ? '已复制' : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); }
 watch(unitList, (units) => { if (!units.some((item) => item.key === fromUnit.value)) fromUnit.value = units[0]?.key; if (!units.some((item) => item.key === toUnit.value)) toUnit.value = units[1]?.key || units[0]?.key; }, { immediate: true });
 onMounted(() => { try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } loadRates(); });
 </script>

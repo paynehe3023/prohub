@@ -104,9 +104,9 @@
           </div>
           <button @click="copyText(buildCopyText())"
             class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-[14px] liquid-glass-inset text-zinc-400 text-[0.75rem] hover:text-white active:scale-[0.96] transition-all text-glass-sm"
-            :class="{ 'text-ios-green border-ios-green/30 bg-ios-green/10': copied }">
-            <IconCheck v-if="copied" class="w-3.5 h-3.5" />
-            <IconCopy v-else class="w-3.5 h-3.5" /> {{ copied ? '已复制' : '复制文案' }}
+            :class="{ 'text-ios-green border-ios-green/30 bg-ios-green/10': copied==='ok' }">
+            <IconCheck v-if="copied==='ok'" class="w-3.5 h-3.5" />
+            <IconCopy v-else class="w-3.5 h-3.5" /> {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制文案' }}
           </button>
         </div>
         <div v-if="allDownloads.length > 1" class="mt-4 flex flex-wrap gap-2">
@@ -133,6 +133,7 @@
 </template>
 
 <script setup>
+import { copyText as copyTextShared } from '../../lib/clipboard-copy';
 import { ref, computed, nextTick } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconChevronRight, IconSearch, IconLoader2, IconDownload, IconPhoto, IconVideo, IconCopy, IconCheck, IconLink, IconShieldCheck, IconAlertTriangle } from '@tabler/icons-vue';
@@ -141,7 +142,7 @@ import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
 
 useHead({ title: '社交平台无水印解析下载 - proHub' });
-const inputRef = ref(null), inputUrl = ref(''), loading = ref(false), error = ref(''), result = ref(null), copied = ref(false), downloading = ref(false), toast = ref('');
+const inputRef = ref(null), inputUrl = ref(''), loading = ref(false), error = ref(''), result = ref(null), copied = ref(''), downloading = ref(false), toast = ref('');
 const platformLabel = computed(() => ({ xiaohongshu:'小红书', douyin:'抖音', weibo:'微博', unknown:'网页' }[result.value?.platform] || '网页'));
 const VERSION_NOTICE_PATTERN = /版本过低[，,]\s*升级后可展示全部信息/g;
 function cleanDisplayText(value) {
@@ -173,7 +174,7 @@ async function reportFailure() {
   } catch {}
   reported.value = true;
 }
-async function copyText(t) { try { await navigator.clipboard.writeText(t); } catch { const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } copied.value=true; setTimeout(()=>{copied.value=false;},2000); }
+async function copyText(t) { copied.value = (await copyTextShared(t)) ? 'ok' : 'fail'; setTimeout(()=>{copied.value='';},2000); }
 function onImgError(e) { e.target.style.display='none'; }
 const videoFailed = ref(false);
 const reported = ref(false);

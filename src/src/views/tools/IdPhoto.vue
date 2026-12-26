@@ -9,6 +9,9 @@
         </div>
         <h1 class="text-3xl font-bold mb-2">证件照换底</h1>
         <p class="text-slate-500 dark:text-slate-400">上传照片，AI 自动去除背景，一键更换底色</p>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-300 text-xs mt-3">
+          需上传服务器 · 不保留任何数据
+        </div>
       </div>
 
       <!-- Upload Area -->
@@ -23,11 +26,11 @@
       >
         <IconUpload size="48" class="mx-auto mb-4 text-slate-400" />
         <p class="text-lg font-medium text-slate-600 dark:text-slate-300 mb-1">拖拽照片到此处，或点击上传</p>
-        <p class="text-sm text-slate-600 dark:text-slate-400">支持 JPG、PNG、WebP，最大 20MB</p>
+        <p class="text-sm text-slate-600 dark:text-slate-400">支持 JPG、PNG、WebP、HEIC，最大 20MB</p>
         <input
           ref="fileInput"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
           class="sr-only"
           @change="handleFileSelect"
         />
@@ -92,11 +95,17 @@
             </div>
             <span v-if="previewDims" class="text-xs text-slate-600 dark:text-slate-400">{{ previewDims }}</span>
           </div>
+          <p class="px-4 pt-2 text-xs text-slate-500 dark:text-slate-400">可直接拖动预览图调整人像位置，下方滑杆调缩放。</p>
           <div class="flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-900 min-h-[280px]">
             <div
               v-if="compositedPreview"
-              class="relative max-w-full shadow-lg rounded-md overflow-hidden"
+              class="relative max-w-full shadow-lg rounded-md overflow-hidden cursor-move touch-none select-none"
               :style="{ aspectRatio: previewAspect, width: previewWidth }"
+              title="拖动调整人像位置"
+              @pointerdown="onPreviewPointerDown"
+              @pointermove="onPreviewPointerMove"
+              @pointerup="onPreviewPointerUp"
+              @pointercancel="onPreviewPointerUp"
             >
               <img :src="compositedPreview" alt="成品预览" class="absolute inset-0 w-full h-full object-fill" />
             </div>
@@ -182,6 +191,42 @@
               <span class="text-[0.625rem] text-slate-400 leading-tight">{{ s.width }}×{{ s.height }}mm</span>
             </button>
           </div>
+        </div>
+
+        <!-- 自定义尺寸 / 人像调整 / 输出格式 -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4">
+          <div v-if="selectedSize?.label === '自定义'" class="flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-medium">自定义尺寸</span>
+            <label class="flex items-center gap-1.5">宽
+              <input v-model.number="customW" type="number" min="1" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+            </label>
+            <label class="flex items-center gap-1.5">高
+              <input v-model.number="customH" type="number" min="1" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+            </label>
+            <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
+              <button type="button" class="px-3 py-1.5" :class="customUnit === 'px' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('px')">px</button>
+              <button type="button" class="px-3 py-1.5" :class="customUnit === 'mm' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('mm')">mm</button>
+            </div>
+            <span class="text-xs text-slate-500">报名常用 295×413px；mm 按 300dpi 换算</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-medium">人像缩放</span>
+            <input v-model.number="zoom" type="range" min="0.5" max="2" step="0.01" class="w-48 accent-blue-500" />
+            <span class="tabular-nums text-slate-500">{{ Math.round(zoom * 100) }}%</span>
+            <button type="button" class="text-blue-600 dark:text-blue-400 underline text-xs" @click="resetTransform">重置位置/缩放</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-medium">输出格式</span>
+            <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
+              <button type="button" class="px-3 py-1.5" :class="outFormat === 'jpg' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'jpg'">JPG（报名常用）</button>
+              <button type="button" class="px-3 py-1.5" :class="outFormat === 'png' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'png'">PNG</button>
+            </div>
+            <label v-if="outFormat === 'jpg'" class="flex items-center gap-1.5">目标大小 ≤
+              <input v-model.number="targetKb" type="number" min="0" placeholder="不限" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" /> KB
+              <span class="text-xs text-slate-500">填 0 或留空为不限</span>
+            </label>
+          </div>
+          <p v-if="downloadNotice" class="text-sm" :class="downloadNoticeOk ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-300'">{{ downloadNotice }}</p>
         </div>
 
         <!-- Action Buttons -->
@@ -273,6 +318,35 @@ const photoSizes = [
   { label: '自定义', width: 0, height: 0 },
 ];
 const selectedSize = ref(photoSizes[0]);
+const customUnit = ref('px');
+const customW = ref(295);
+const customH = ref(413);
+const zoom = ref(1);
+const offsetX = ref(0); // 相对目标宽度的偏移比例 -0.5~0.5
+const offsetY = ref(0);
+const outFormat = ref('jpg');
+const targetKb = ref(200);
+const downloadNotice = ref('');
+const downloadNoticeOk = ref(true);
+function setCustomUnit(unit) {
+  if (customUnit.value === unit) return;
+  const factor = unit === 'mm' ? 25.4 / 300 : 300 / 25.4;
+  customW.value = Math.max(1, Math.round((customW.value || 0) * factor));
+  customH.value = Math.max(1, Math.round((customH.value || 0) * factor));
+  customUnit.value = unit;
+}
+function resetTransform() { zoom.value = 1; offsetX.value = 0; offsetY.value = 0; }
+// 有效尺寸（统一换算成 mm 供既有逻辑使用；px 模式按 300dpi 反算）
+const effectiveSize = computed(() => {
+  if (selectedSize.value?.label !== '自定义') return selectedSize.value;
+  const clamp = (v, lo, hi, dft) => (Number.isFinite(v) && v >= lo ? Math.min(v, hi) : dft);
+  if (customUnit.value === 'px') {
+    const w = clamp(customW.value, 10, 5000, 295);
+    const h = clamp(customH.value, 10, 5000, 413);
+    return { label: '自定义', width: (w * 25.4) / 300, height: (h * 25.4) / 300, pxW: Math.round(w), pxH: Math.round(h) };
+  }
+  return { label: '自定义', width: clamp(customW.value, 5, 300, 25), height: clamp(customH.value, 5, 300, 35) };
+});
 
 const checkerboardPattern = computed(() =>
   'repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% / 16px 16px'
@@ -281,6 +355,7 @@ const checkerboardPattern = computed(() =>
 // 300dpi 冲印级：px = mm / 25.4 * 300
 const DPI = 300;
 function sizeToPx(size) {
+  if (size.pxW && size.pxH) return { w: size.pxW, h: size.pxH };
   return {
     w: Math.round((size.width / 25.4) * DPI),
     h: Math.round((size.height / 25.4) * DPI),
@@ -298,18 +373,21 @@ function sizeGhostStyle(s) {
 const compositedPreview = ref('');
 const previewTimer = ref(null);
 const previewAspect = computed(() => {
-  if (selectedSize.value.width > 0) return `${selectedSize.value.width} / ${selectedSize.value.height}`;
+  if (effectiveSize.value.width > 0) return `${effectiveSize.value.width} / ${effectiveSize.value.height}`;
   return previewNatural.value ? `${previewNatural.value.w} / ${previewNatural.value.h}` : '3 / 4';
 });
 const previewWidth = computed(() => {
-  const ratio = selectedSize.value.width > 0 ? selectedSize.value.width / selectedSize.value.height : 0.75;
+  const ratio = effectiveSize.value.width > 0 ? effectiveSize.value.width / effectiveSize.value.height : 0.75;
   // 窄比例用小宽度，宽比例占满
   return ratio < 0.8 ? `${Math.max(180, 340 * ratio)}px` : '100%';
 });
 const previewDims = computed(() => {
-  if (selectedSize.value.width > 0) {
-    const { w, h } = sizeToPx(selectedSize.value);
-    return `${selectedSize.value.width}×${selectedSize.value.height}mm · ${w}×${h}px`;
+  const es = effectiveSize.value;
+  if (es.pxW) return `自定义 ${es.pxW}×${es.pxH}px`;
+  if (es.width > 0) {
+    const { w, h } = sizeToPx(es);
+    const mm = (v) => Math.round(v * 10) / 10;
+    return `${mm(es.width)}×${mm(es.height)}mm · ${w}×${h}px`;
   }
   return previewNatural.value ? `原图尺寸 ${previewNatural.value.w}×${previewNatural.value.h}px` : '';
 });
@@ -359,20 +437,51 @@ function compositeToCanvas(fg, bgHex, size) {
   ctx.fillStyle = bgHex;
   ctx.fillRect(0, 0, targetW, targetH);
   // cover：等比放大至铺满，居中裁剪（标准证件照构图）
-  const scale = Math.max(targetW / fg.naturalWidth, targetH / fg.naturalHeight);
+  const scale = Math.max(targetW / fg.naturalWidth, targetH / fg.naturalHeight) * zoom.value;
   const dw = fg.naturalWidth * scale;
   const dh = fg.naturalHeight * scale;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(fg, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+  ctx.drawImage(fg, (targetW - dw) / 2 + offsetX.value * targetW, (targetH - dh) / 2 + offsetY.value * targetH, dw, dh);
   return canvas;
 }
 
-function canvasToBlob(canvas, type = 'image/png') {
+function canvasToBlob(canvas, type = 'image/png', quality) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('图片导出失败'))), type);
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('图片导出失败'))), type, quality);
   });
 }
+
+// JPG 目标 KB：质量二分逼近，取不超过目标的最高质量；最低质量仍超限则返回最低质量并标记未达标
+async function encodeJpegToTarget(canvas, targetBytes) {
+  if (!targetBytes || targetBytes <= 0) {
+    const blob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+    return { blob, reached: true };
+  }
+  let lo = 0.05, hi = 0.95, best = null;
+  for (let i = 0; i < 9; i++) {
+    const q = (lo + hi) / 2;
+    const blob = await canvasToBlob(canvas, 'image/jpeg', q);
+    if (blob.size <= targetBytes) { best = blob; lo = q; } else { hi = q; }
+  }
+  if (best) return { blob: best, reached: true };
+  const blob = await canvasToBlob(canvas, 'image/jpeg', 0.05);
+  return { blob, reached: blob.size <= targetBytes };
+}
+
+// 预览拖动调整人像位置
+let dragState = null;
+function onPreviewPointerDown(e) {
+  dragState = { x: e.clientX, y: e.clientY, ox: offsetX.value, oy: offsetY.value, rect: e.currentTarget.getBoundingClientRect() };
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+}
+function onPreviewPointerMove(e) {
+  if (!dragState) return;
+  const clamp = (v) => Math.max(-0.5, Math.min(0.5, v));
+  offsetX.value = clamp(dragState.ox + (e.clientX - dragState.x) / dragState.rect.width);
+  offsetY.value = clamp(dragState.oy + (e.clientY - dragState.y) / dragState.rect.height);
+}
+function onPreviewPointerUp() { dragState = null; }
 
 // 底色/尺寸变化 → 300ms 防抖重新合成预览
 watch(customColor, (val) => {
@@ -380,13 +489,13 @@ watch(customColor, (val) => {
   selectedColor.value = { name: '自定义', hex: val };
 });
 
-watch([selectedColor, selectedSize, transparentBlob], async () => {
+watch([selectedColor, effectiveSize, transparentBlob, zoom, offsetX, offsetY], async () => {
   if (!transparentBlob.value) return;
   if (previewTimer.value) clearTimeout(previewTimer.value);
   previewTimer.value = setTimeout(async () => {
     try {
       const fg = await loadFgImage();
-      const canvas = compositeToCanvas(fg, selectedColor.value?.hex || customColor.value, selectedSize.value);
+      const canvas = compositeToCanvas(fg, selectedColor.value?.hex || customColor.value, effectiveSize.value);
       // 预览导出限制在 720px 内，避免大图卡顿
       const maxSide = 720;
       let out = canvas;
@@ -403,14 +512,14 @@ watch([selectedColor, selectedSize, transparentBlob], async () => {
     } catch (e) {
       console.error('[ID Photo] preview:', e);
     }
-  }, 300);
+  }, 120);
 }, { immediate: true });
 
 function triggerUpload() {
   // 动态创建临时文件输入，避免 hidden input 的浏览器兼容问题
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'image/jpeg,image/png,image/webp';
+  input.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
   input.onchange = (e) => {
     const file = e.target.files?.[0];
     if (file) processFile(file);
@@ -469,8 +578,8 @@ async function compressBeforeUpload(file) {
 }
 
 async function processFile(file) {
-  if (!file.type.startsWith('image/')) {
-    error.value = '请上传图片文件';
+  if (!file.type.startsWith('image/') && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name)) {
+    error.value = '请上传 JPG、PNG、WebP 或 HEIC 图片文件';
     return;
   }
   if (file.size > 20 * 1024 * 1024) {
@@ -563,10 +672,31 @@ async function downloadResult() {
   downloading.value = true;
   try {
     const fg = await loadFgImage();
-    const canvas = compositeToCanvas(fg, selectedColor.value.hex, selectedSize.value);
-    const blob = await canvasToBlob(canvas, 'image/png');
+    const canvas = compositeToCanvas(fg, selectedColor.value.hex, effectiveSize.value);
+    downloadNotice.value = '';
+    let blob;
+    let ext;
+    if (outFormat.value === 'jpg') {
+      const target = targetKb.value > 0 ? targetKb.value * 1024 : 0;
+      const encoded = await encodeJpegToTarget(canvas, target);
+      blob = encoded.blob;
+      ext = 'jpg';
+      const kb = Math.max(1, Math.round(blob.size / 1024));
+      if (target && !encoded.reached) {
+        downloadNoticeOk.value = false;
+        downloadNotice.value = `已用最低质量导出，仍有 ${kb}KB，超过目标 ${targetKb.value}KB。可减小自定义尺寸像素或放宽目标大小。`;
+      } else {
+        downloadNoticeOk.value = true;
+        downloadNotice.value = `已生成 JPG，约 ${kb}KB${target ? `（目标 ≤${targetKb.value}KB）` : ''}。`;
+      }
+    } else {
+      blob = await canvasToBlob(canvas, 'image/png');
+      ext = 'png';
+      downloadNoticeOk.value = true;
+      downloadNotice.value = `已生成 PNG，约 ${Math.max(1, Math.round(blob.size / 1024))}KB。`;
+    }
     // 统一保存逻辑：移动端调起系统分享面板（可"存储到相册"），桌面直接下载
-    await saveBlob(blob, `证件照_${selectedColor.value.name}_${selectedSize.value.label}.png`);
+    await saveBlob(blob, `证件照_${selectedColor.value.name}_${selectedSize.value.label}.${ext}`);
   } catch (err) {
     if (err?.name === 'AbortError') return; // 用户取消分享面板
     error.value = err.message || '下载失败，请重新上传';
@@ -586,6 +716,8 @@ function resetAll() {
   processing.value = false;
   downloading.value = false;
   selectedColor.value = presetColors[0];
+  resetTransform();
+  downloadNotice.value = '';
   if (fileInput.value) fileInput.value.value = '';
 }
 

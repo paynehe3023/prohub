@@ -44,6 +44,16 @@
             {{ o.label }}
           </label>
         </div>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[14px] liquid-glass-inset cursor-pointer text-[0.875rem] text-zinc-200">
+            <input v-model="includeAmbiguous" type="checkbox" class="accent-ios-blue w-4 h-4" @change="generate" />
+            包含易混淆字符 i/l/o/I/O/0/1（默认排除，防抄错）
+          </label>
+          <label class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[14px] liquid-glass-inset cursor-pointer text-[0.875rem] text-zinc-200">
+            <input v-model="commonSymbolsOnly" type="checkbox" class="accent-ios-blue w-4 h-4" @change="generate" />
+            符号仅用常用集 !@#$%^&amp;*（部分网站拒绝 ;:,.? 等符号时勾选）
+          </label>
+        </div>
         <p v-if="poolError" class="text-[0.875rem] text-ios-red">至少选择一种字符类型</p>
       </section>
 
@@ -55,13 +65,13 @@
           <h2 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">哈希计算</h2>
         </div>
         <textarea v-model="hashInput" rows="4" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none resize-y"
-          placeholder="输入要计算哈希的文本"></textarea>
+          placeholder="输入要计算哈希的文本（留空显示空字符串的哈希）"></textarea>
         <ul class="space-y-2">
           <li v-for="h in hashes" :key="h.name" class="px-4 py-3 rounded-[14px] liquid-glass-inset">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-[0.75rem] font-semibold tracking-wider text-zinc-400">{{ h.name }}</span>
+              <span class="text-[0.75rem] font-semibold tracking-wider text-zinc-400">{{ h.name }}<span v-if="h.name === 'MD5' || h.name === 'SHA-1'" class="ml-2 font-normal text-zinc-500">已不安全，不适合存密码</span></span>
               <button type="button" class="text-ios-blue text-[0.75rem]" @click="copy(h.value, h.name)">
-                {{ copiedKey === h.name ? '已复制' : '复制' }}
+                {{ copiedKey === h.name ? '已复制' : copiedKey === '__fail__' ? '复制失败' : '复制' }}
               </button>
             </div>
             <p class="font-mono text-[0.8125rem] text-zinc-200 break-all">{{ h.value || '—' }}</p>
@@ -73,26 +83,32 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, watch, onMounted } from 'vue';
 import { IconKey, IconHash, IconCopy, IconCheck, IconRefresh } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 const copiedKey = ref('');
 async function copy(t, key = 'pwd') {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copiedKey.value = key;
+  copiedKey.value = (await copyText(t)) ? key : '__fail__';
   setTimeout(() => { copiedKey.value = ''; }, 1500);
 }
 
 // ---- 密码生成 ----
 const length = ref(16);
+const includeAmbiguous = ref(false);
+const commonSymbolsOnly = ref(false);
 const options = ref([
-  { key: 'lower', label: '小写字母 a-z', chars: 'abcdefghjkmnpqrstuvwxyz', on: true },
-  { key: 'upper', label: '大写字母 A-Z', chars: 'ABCDEFGHJKMNPQRSTUVWXYZ', on: true },
-  { key: 'digit', label: '数字 0-9', chars: '23456789', on: true },
-  { key: 'symbol', label: '符号 !@#$…', chars: '!@#$%^&*()-_=+[]{};:,.?', on: true },
+  { key: 'lower', label: '小写字母', chars: 'abcdefghjkmnpqrstuvwxyz', full: 'abcdefghijklmnopqrstuvwxyz', on: true },
+  { key: 'upper', label: '大写字母', chars: 'ABCDEFGHJKMNPQRSTUVWXYZ', full: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', on: true },
+  { key: 'digit', label: '数字', chars: '23456789', full: '0123456789', on: true },
+  { key: 'symbol', label: '符号 !@#$…', chars: '!@#$%^&*()-_=+[]{};:,.?', common: '!@#$%^&*', on: true },
 ]);
-const pool = computed(() => options.value.filter((o) => o.on).map((o) => o.chars).join(''));
+function charsOf(o) {
+  if (o.key === 'symbol') return commonSymbolsOnly.value ? o.common : o.chars;
+  return includeAmbiguous.value ? o.full : o.chars;
+}
+const pool = computed(() => options.value.filter((o) => o.on).map((o) => charsOf(o)).join(''));
 const poolError = computed(() => !pool.value);
 const password = ref('');
 
@@ -106,7 +122,7 @@ function generate() {
     return chars[buf[0] % chars.length];
   };
   // 保证每种已选字符至少出现一次
-  const chars = sets.map((o) => pick(o.chars));
+  const chars = sets.map((o) => pick(charsOf(o)));
   while (chars.length < length.value) chars.push(pick(pool.value));
   for (let i = chars.length - 1; i > 0; i--) {
     const buf = new Uint32Array(1);
@@ -124,7 +140,7 @@ const strength = computed(() => {
   if (bits < 100) return { bits, pct, label: '强', color: 'text-ios-green', bar: 'bg-ios-green' };
   return { bits, pct, label: '极强', color: 'text-ios-green', bar: 'bg-ios-green' };
 });
-onMounted(generate);
+onMounted(() => { generate(); hashInput.value = ''; });
 
 // ---- 哈希 ----
 const hashInput = ref('');
@@ -133,7 +149,6 @@ const hashes = ref([
   { name: 'SHA-256', value: '' }, { name: 'SHA-512', value: '' },
 ]);
 watch(hashInput, async (text) => {
-  if (!text) { hashes.value.forEach((h) => { h.value = ''; }); return; }
   const data = new TextEncoder().encode(text);
   hashes.value[0].value = md5(text);
   const algos = ['SHA-1', 'SHA-256', 'SHA-512'];
@@ -142,7 +157,7 @@ watch(hashInput, async (text) => {
     if (hashInput.value !== text) return;
     hashes.value[i + 1].value = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-});
+}, { immediate: true });
 
 // MD5（RFC 1321，UTF-8 输入）
 function md5(input) {

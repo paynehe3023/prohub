@@ -11,7 +11,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copyHtml">
-            {{ copied === 'html' ? '已复制 HTML' : '复制 HTML' }}
+            {{ copied === 'html' ? '已复制 HTML' : copied === 'fail' ? '复制失败，请手动复制' : '复制 HTML' }}
           </button>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="downloadMd">下载 .md</button>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="clearAll">清空</button>
@@ -39,6 +39,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, watch } from 'vue';
 import { IconMarkdown } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -79,14 +80,25 @@ const stats = computed(() => {
 function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+const SAFE_URL = /^(https?:\/\/|mailto:|tel:|#|\/|\.\/|\.\.\/)/i;
 function inline(s) {
-  return esc(s)
-    .replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<img alt="$1" src="$2" style="max-width:100%;border-radius:12px" />')
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+  // 先保护行内代码，内部不再解析链接/加粗等格式
+  const codeSpans = [];
+  const protectedText = s.replace(/`([^`]+)`/g, (m, code) => {
+    codeSpans.push(`<code>${esc(code)}</code>`);
+    return `\uE000${codeSpans.length - 1}\uE001`;
+  });
+  const rendered = esc(protectedText)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => (SAFE_URL.test(url) ? `<img alt="${alt}" src="${url}" style="max-width:100%;border-radius:12px" />` : m))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
+      if (!SAFE_URL.test(url)) return m;
+      const external = /^https?:\/\//i.test(url);
+      return `<a href="${url}"${external ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return rendered.replace(/\uE000(\d+)\uE001/g, (m, i) => codeSpans[Number(i)] || m);
 }
 const html = computed(() => {
   const lines = text.value.split('\n');
@@ -124,7 +136,7 @@ const html = computed(() => {
       i += 2;
       const rows = [];
       while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
-      out.push(`<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      out.push(`<div class="md-table-wrap"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
     } else if (!line.trim()) {
       i++;
     } else {
@@ -138,14 +150,17 @@ const html = computed(() => {
 });
 
 async function copyHtml() {
-  try { await navigator.clipboard.writeText(html.value); } catch {}
-  copied.value = 'html';
+  copied.value = (await copyText(html.value)) ? 'html' : 'fail';
+  
   setTimeout(() => { copied.value = ''; }, 1500);
 }
 async function downloadMd() {
   await saveBlob(new Blob([text.value], { type: 'text/markdown' }), 'document.md');
 }
-function clearAll() { text.value = ''; }
+function clearAll() {
+  if (text.value.trim() && !window.confirm('确定清空编辑器？草稿会一并删除，无法恢复。')) return;
+  text.value = '';
+}
 </script>
 
 <style scoped>
@@ -164,7 +179,8 @@ function clearAll() { text.value = ''; }
 .md-preview :deep(ul) { list-style: disc; }
 .md-preview :deep(ol) { list-style: decimal; }
 .md-preview :deep(hr) { border: none; border-top: 1px solid rgba(127,127,127,0.3); margin: 1.2em 0; }
-.md-preview :deep(table) { border-collapse: collapse; margin: 0.7em 0; width: 100%; }
+.md-preview :deep(.md-table-wrap) { overflow-x: auto; margin: 0.7em 0; }
+.md-preview :deep(table) { border-collapse: collapse; width: 100%; min-width: max-content; }
 .md-preview :deep(th), .md-preview :deep(td) { border: 1px solid rgba(127,127,127,0.3); padding: 6px 10px; text-align: left; }
 .md-preview :deep(th) { background: rgba(127,127,127,0.12); }
 </style>

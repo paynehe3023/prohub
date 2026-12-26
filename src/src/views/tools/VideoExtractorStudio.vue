@@ -29,7 +29,7 @@
             >
               <IconUpload class="w-7 h-7 mx-auto mb-2 text-ios-blue" />
               <p class="text-sm text-white text-glass">拖拽视频到这里</p>
-              <p class="text-xs text-zinc-500 mt-2">支持 MP4、MOV、WEBM、MKV</p>
+              <p class="text-xs text-zinc-500 mt-2">支持 MP4、MOV、WEBM、MKV，单文件上限 2GB；长视频处理较久</p>
               <label class="btn-ios btn-ios-primary inline-flex self-center mt-3 cursor-pointer text-xs">
                 <IconUpload class="w-4 h-4" />选择视频
                 <input type="file" class="hidden" accept="video/*,.mkv" @change="onFileChange" />
@@ -65,6 +65,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" class="btn-ios btn-ios-primary" :disabled="!videoFile || !selectedTasks.length || processing" @click="startExtraction"><IconUpload v-if="!processing" class="w-4 h-4" /><IconLoader2 v-else class="w-4 h-4 animate-spin" />{{ processing ? `处理中 ${progress}%` : '开始提取' }}</button>
+            <button v-if="processing" type="button" class="btn-ios btn-ios-glass" @click="cancelExtraction">取消处理</button>
             <span v-if="statusMessage" class="text-xs text-zinc-400">{{ statusMessage }}</span>
           </div>
         </section>
@@ -101,6 +102,8 @@
               </div>
             </div>
             <pre v-if="result.content" class="max-h-28 overflow-y-auto whitespace-pre-wrap break-words text-xs text-zinc-300 leading-relaxed">{{ result.content }}</pre>
+            <p v-else-if="result.kind === 'transcript'" class="text-xs text-ios-orange">未识别到语音（可能是无声、纯音乐或音量过低），没有可下载的转录文本。</p>
+            <p v-else-if="result.kind === 'subtitle'" class="text-xs text-ios-orange">未识别到硬字幕，没有可下载的字幕文件。</p>
             <div class="flex gap-2"><button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-ios-blue/50 bg-ios-blue/10 text-ios-blue px-3 py-2 text-xs transition-colors hover:bg-ios-blue/20" @click="downloadResult(result)"><IconDownload class="w-3.5 h-3.5 text-ios-blue" />下载</button><button v-if="result.content" type="button" class="rounded-xl liquid-glass-inset text-zinc-300 px-3 py-2 text-xs hover:text-white" @click="copyResult(result)"><IconCopy class="w-3.5 h-3.5 inline mr-1" />复制</button></div>
           </article>
         </section>
@@ -110,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import { copyText } from '../../lib/clipboard-copy';
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { IconCopy, IconDownload, IconFileText, IconLoader2, IconUpload, IconVideo, IconX } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -147,6 +151,7 @@ const sseState = ref<'idle' | 'connected' | 'closed'>('idle');
 let eventSource: EventSource | null = null;
 let activeJobId = '';
 let reconnectTimer: number | null = null;
+let cancelRequested = false;
 
 const allSelected = computed(() => selectedTasks.value.length === tasks.length);
 const resultCount = computed(() => results.value.length);
@@ -155,10 +160,10 @@ const sseStateLabel = computed(() => ({ idle: '未连接', connected: '已连接
 function formatBytes(bytes: number) { return bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`; }
 function stamp() { return new Date().toLocaleTimeString('zh-CN', { hour12: false }); }
 function addLog(message: string, type: LogEntry['type'] = 'info') { logs.value.push({ time: stamp(), message, type }); nextTick(() => { const panel = document.querySelector('.font-mono'); if (panel) panel.scrollTop = panel.scrollHeight; }); }
-function acceptFile(file?: File) { if (!file || (!file.type.startsWith('video/') && !/\.(mkv|mov|mp4|webm)$/i.test(file.name))) { statusMessage.value = '请选择有效的视频文件'; return; } if (videoUrl.value) URL.revokeObjectURL(videoUrl.value); videoFile.value = file; videoUrl.value = URL.createObjectURL(file); previewError.value = false; videoMeta.value = '正在读取元数据'; results.value = []; logs.value = []; statusMessage.value = ''; }
+function acceptFile(file?: File) { if (!file || (!file.type.startsWith('video/') && !/\.(mkv|mov|mp4|webm)$/i.test(file.name))) { statusMessage.value = '请选择有效的视频文件'; return; } if (file.size > 2 * 1024 * 1024 * 1024) { statusMessage.value = `文件 ${(file.size / 1024 ** 3).toFixed(1)}GB 超过 2GB 上限，请先压缩或截取片段`; return; } if (videoUrl.value) URL.revokeObjectURL(videoUrl.value); videoFile.value = file; videoUrl.value = URL.createObjectURL(file); previewError.value = false; videoMeta.value = '正在读取元数据'; results.value = []; logs.value = []; statusMessage.value = ''; }
 function onFileChange(event: Event) { acceptFile((event.target as HTMLInputElement).files?.[0]); }
 function onDrop(event: DragEvent) { dragging.value = false; acceptFile(event.dataTransfer?.files?.[0]); }
-function onMetadata(event: Event) { const video = event.target as HTMLVideoElement; videoMeta.value = `${Math.floor(video.duration / 60)}:${String(Math.floor(video.duration % 60)).padStart(2, '0')} · ${video.videoWidth} × ${video.videoHeight}`; }
+function onMetadata(event: Event) { const video = event.target as HTMLVideoElement; if (video.duration > 7200) statusMessage.value = '视频超过 2 小时，处理会很久，建议截取片段后再提取'; videoMeta.value = `${Math.floor(video.duration / 60)}:${String(Math.floor(video.duration % 60)).padStart(2, '0')} · ${video.videoWidth} × ${video.videoHeight}`; }
 function onPreviewError() { previewError.value = true; videoMeta.value = '无法预览当前视频编码'; }
 function toggleAll() { selectedTasks.value = allSelected.value ? [] : tasks.map(task => task.id); }
 async function downloadSegment(seg: SegmentInfo) {
@@ -176,7 +181,7 @@ function sourceIcon(track?: TrackInfo) { return track?.source === 'netease' ? '�
 function sourceIconClass(track?: TrackInfo) { return track?.source === 'netease' ? 'bg-red-500 text-white' : track?.source === 'qq' ? 'bg-green-500 text-white' : 'bg-ios-blue text-white'; }
 function sourceButtonClass(track?: TrackInfo) { return track?.source === 'netease' ? 'border-red-500/50 bg-red-500/10 text-red-200 hover:bg-red-500/20' : track?.source === 'qq' ? 'border-green-500/50 bg-green-500/10 text-green-200 hover:bg-green-500/20' : 'border-ios-blue/50 bg-ios-blue/10 text-ios-blue hover:bg-ios-blue/20'; }
 
-function startExtraction() { if (!videoFile.value || !selectedTasks.value.length) return; processing.value = true; progress.value = 0; results.value = []; addLog(`已载入「${videoFile.value.name}」，准备处理 ${selectedTasks.value.length} 项任务`); void createJob(); }
+function startExtraction() { if (!videoFile.value || !selectedTasks.value.length) return; cancelRequested = false; processing.value = true; progress.value = 0; results.value = []; addLog(`已载入「${videoFile.value.name}」，准备处理 ${selectedTasks.value.length} 项任务`); void createJob(); }
 async function createJob() {
   try {
     const file = videoFile.value as File;
@@ -190,6 +195,7 @@ async function createJob() {
       const chunk = file.slice(start, Math.min(file.size, start + chunkSize));
       addLog(`正在上传分片 ${index + 1}/${total}…`);
       const response = await fetch(`/video-upload/sessions/${encodeURIComponent(session.upload_id)}/chunks/${index}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Chunk-Start': String(start), 'X-Chunk-Length': String(chunk.size) }, body: chunk });
+      if (cancelRequested) return;
       if (!response.ok) throw new Error(`分片 ${index + 1} HTTP ${response.status}`);
       progress.value = Math.floor(((index + 1) / total) * 45);
     }
@@ -199,6 +205,7 @@ async function createJob() {
     const job = await completeResponse.json() as { id?: string; job_id?: string; jobId?: string };
     activeJobId = job.id || job.job_id || job.jobId || '';
     if (!activeJobId) throw new Error('服务端未返回任务 ID');
+    if (cancelRequested) { void fetch(`${workerUrl.value.replace(/\/$/, '')}/jobs/${encodeURIComponent(activeJobId)}`, { method: 'DELETE' }).catch(() => {}); return; }
     connectSse(`${workerUrl.value.replace(/\/$/, '')}/jobs/${encodeURIComponent(activeJobId)}/events`);
   } catch (error) { processing.value = false; statusMessage.value = '任务提交失败'; addLog(`任务提交失败：${error instanceof Error ? error.message : '未知错误'}`, 'error'); }
 }
@@ -228,11 +235,24 @@ function applyWorkerResults(incoming: WorkerResult | WorkerResult[]) {
   const mapped = items.map((item, index) => { const kind = item.kind || item.type || selectedTasks.value[index] || 'transcript'; const audio = item.audio; const identification = item.identification || item.track; return { id: `${kind}-${Date.now()}-${index}`, kind, title: item.title || ({ subtitle: '字幕文件', transcript: '转录文本', bgm: '背景音乐', bgm_separation: '人声/BGM 分离' }[kind]), meta: item.meta || (kind === 'bgm' || kind === 'bgm_separation' ? `${audio?.format?.toUpperCase() || 'MP3'} · 音频与识别结果` : kind === 'subtitle' ? 'SRT · UTF-8' : 'TXT · UTF-8'), content: formatWorkerContent(kind, item), url: audio?.url || item.url, filename: audio?.filename || item.filename, track: identification, segments: item.segments, sourceUrl: item.source_url || identification?.source_url }; });
   results.value = [...results.value.filter(result => !mapped.some(item => item.kind === result.kind)), ...mapped];
 }
-function finishExtraction() { eventSource?.close(); eventSource = null; activeJobId = ''; sseState.value = 'closed'; processing.value = false; progress.value = 100; statusMessage.value = `已完成 ${results.value.length} 项提取`; addLog('全部任务完成，可下载或复制结果', 'success'); }
+function cancelExtraction() {
+  cancelRequested = true;
+  eventSource?.close(); eventSource = null;
+  if (reconnectTimer) window.clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  if (activeJobId) void fetch(`${workerUrl.value.replace(/\/$/, '')}/jobs/${encodeURIComponent(activeJobId)}`, { method: 'DELETE' }).catch(() => {});
+  activeJobId = '';
+  processing.value = false;
+  sseState.value = 'closed';
+  statusMessage.value = '已取消。已请求服务端删除任务；若服务端仍在处理，会自动清理，不影响再次提取。';
+  addLog('用户已取消处理', 'error');
+}
+function finishExtraction() { eventSource?.close(); eventSource = null; activeJobId = ''; sseState.value = 'closed'; processing.value = false; progress.value = 100; const emptyText = results.value.find(r => (r.kind === 'transcript' || r.kind === 'subtitle') && !r.content);
+  statusMessage.value = emptyText ? (emptyText.kind === 'transcript' ? '已完成，但未识别到语音' : '已完成，但未识别到硬字幕') : `已完成 ${results.value.length} 项提取`; addLog('全部任务完成，可下载或复制结果', 'success'); }
 function resolveWorkerUrl(url: string) { return url.startsWith('http') ? url : `${workerUrl.value.replace(/\/$/, '')}/${url.replace(/^\//, '')}`; }
 function safeFilename(value: string) { return value.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim() || '未命名'; }
-async function downloadResult(result: ExtractionResult) { const extension = result.kind === 'subtitle' ? 'srt' : result.kind === 'bgm' || result.kind === 'bgm_separation' ? 'mp3' : 'txt'; if (result.url) { const name = result.kind === 'bgm' || result.kind === 'bgm_separation' ? `${safeFilename(displayTrackTitle(result.track))}_${safeFilename(result.track?.artist || '未知作者')}.${extension}` : result.filename || `${result.kind}.${extension}`; try { const blob = await (await fetch(resolveWorkerUrl(result.url))).blob(); await saveBlob(blob, name); } catch { statusMessage.value = '下载失败，请重试'; } return; } if (result.kind === 'bgm' || result.kind === 'bgm_separation') { statusMessage.value = 'BGM 音频地址不可用，请检查 Worker 输出'; return; } const blob = new Blob([result.content], { type: 'text/plain;charset=utf-8' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${videoFile.value?.name.replace(/\.[^.]+$/, '') || 'video'}-${result.kind}.${extension}`; link.click(); URL.revokeObjectURL(link.href); }
-async function copyResult(result: ExtractionResult) { await navigator.clipboard?.writeText(result.content); statusMessage.value = '结果已复制到剪贴板'; }
+async function downloadResult(result: ExtractionResult) { const extension = result.kind === 'subtitle' ? 'srt' : result.kind === 'bgm' || result.kind === 'bgm_separation' ? 'mp3' : 'txt'; if (result.url) { const name = result.kind === 'bgm' || result.kind === 'bgm_separation' ? `${safeFilename(displayTrackTitle(result.track))}_${safeFilename(result.track?.artist || '未知作者')}.${extension}` : result.filename || `${result.kind}.${extension}`; try { const blob = await (await fetch(resolveWorkerUrl(result.url))).blob(); await saveBlob(blob, name); } catch { statusMessage.value = '下载失败，请重试'; } return; } if (result.kind === 'bgm' || result.kind === 'bgm_separation') { statusMessage.value = 'BGM 音频地址不可用，请检查 Worker 输出'; return; } const blob = new Blob([result.content], { type: 'text/plain;charset=utf-8' }); try { await saveBlob(blob, `${videoFile.value?.name.replace(/\.[^.]+$/, '') || 'video'}-${result.kind}.${extension}`); } catch { statusMessage.value = '下载失败，请重试'; } }
+async function copyResult(result: ExtractionResult) { statusMessage.value = (await copyText(result.content)) ? '结果已复制到剪贴板' : '复制失败，请手动选中复制'; }
 function reset() { eventSource?.close(); eventSource = null; if (reconnectTimer) window.clearTimeout(reconnectTimer); reconnectTimer = null; activeJobId = ''; if (videoUrl.value) URL.revokeObjectURL(videoUrl.value); videoFile.value = null; videoUrl.value = ''; videoMeta.value = '等待读取时长'; previewError.value = false; results.value = []; logs.value = []; progress.value = 0; processing.value = false; statusMessage.value = ''; sseState.value = 'idle'; }
 onBeforeUnmount(reset);
 </script>

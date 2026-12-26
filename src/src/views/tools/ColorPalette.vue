@@ -86,6 +86,7 @@
 </template>
 
 <script setup>
+import { copyText as copyTextShared } from '../../lib/clipboard-copy';
 import { computed, ref, watch } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconPalette, IconCopy, IconCheck } from '@tabler/icons-vue';
@@ -116,7 +117,7 @@ const palette = computed(() => { const [h, s, l] = hexToHsl(normalizedColor.valu
 const gradient = computed(() => `linear-gradient(135deg, ${palette.value.map((color, index) => `${color} ${Math.round(index / (palette.value.length - 1) * 100)}%`).join(', ')})`);
 
 function randomize() { baseColor.value = `#${Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')}`.toUpperCase(); }
-async function copyText(text, hint) { try { await navigator.clipboard.writeText(text); copyHint.value = hint; window.setTimeout(() => { copyHint.value = ''; }, 1800); } catch { copyHint.value = '复制失败'; } }
+async function copyText(text, hint) { copyHint.value = (await copyTextShared(text)) ? hint : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); }
 function copyColor(color) { copyText(color, `${color} 已复制`); }
 function copyGradient() { copyText(`background: ${gradient.value};`, '渐变已复制'); }
 function copyExport(format) { const colors = palette.value; const content = format === 'css' ? `:root {\n${colors.map((color, index) => `  --color-${index + 1}: ${color};`).join('\n')}\n}` : format === 'json' ? JSON.stringify({ scheme: activeScheme.value.key, colors }, null, 2) : `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${colors.map((color, index) => `        'palette-${index + 1}': '${color}',`).join('\n')}\n      }\n    }\n  }\n}`; copyText(content, `${formats.find((item) => item.key === format).label} 已复制`); }

@@ -22,7 +22,7 @@
           <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="uppercase" /> 关键字大写
         </label>
         <span class="flex-1"></span>
-        <button v-if="output" type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(output)">{{ copied ? '已复制' : '复制结果' }}</button>
+        <button v-if="output" type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(output)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制结果' }}</button>
         <button v-if="output" type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="input = output">结果填回输入框</button>
       </div>
       <pre v-if="output" class="overflow-auto rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100 whitespace-pre-wrap break-words">{{ output }}</pre>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed } from 'vue';
 import { IconDatabase } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -39,13 +40,13 @@ import { formatSql, minifySql } from '../../lib/sql-format';
 const input = ref('');
 const mode = ref('format');
 const uppercase = ref(true);
-const copied = ref(false);
+const copied = ref('');
 const output = computed(() => {
   if (!input.value.trim()) return '';
   return mode.value === 'format' ? formatSql(input.value, { uppercase: uppercase.value }) : minifySql(input.value);
 });
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 </script>

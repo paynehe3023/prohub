@@ -1,6 +1,6 @@
 <template>
   <div class="theme-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
-    <BreadcrumbNav label="CIDR 子网划分与重叠校验" />
+    <BreadcrumbNav label="多网段重叠校验与 ACL 生成" />
 
     <div class="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6">
       <!-- 左侧：输入与控制 -->
@@ -12,7 +12,7 @@
                 <IconNetwork class="w-4 h-4 text-ios-blue" />
                 纯前端 · IPv4 · 位运算
               </div>
-              <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">CIDR 子网划分与重叠校验器</h1>
+              <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">多网段重叠校验与 ACL 生成器</h1>
               <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">
                 支持动态多网段输入、网段重叠检测、可视化区间条与 ACL 脚本导出。
               </p>
@@ -45,7 +45,7 @@
           <div class="flex items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-semibold text-white text-glass">网段输入</h2>
-              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">支持直接输入 CIDR，如 10.10.1.0/24</p>
+              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">支持 10.10.1.0/24、10.10.1.0 255.255.255.0、反掩码 10.10.1.0 0.0.0.255</p>
             </div>
             <span class="text-[0.75rem] px-2.5 py-1 rounded-full liquid-glass-inset text-zinc-400 text-glass-sm">{{ analysis.valid.length }} 个有效</span>
           </div>
@@ -58,7 +58,7 @@
                   type="text"
                   inputmode="text"
                   spellcheck="false"
-                  placeholder="10.10.1.0/24"
+                  placeholder="10.10.1.0/24 或 10.10.1.0 255.255.255.0" @blur="row.touched = true"
                   class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 text-[0.9375rem] tracking-[-0.01em] outline-none transition-all"
                   :class="rowClass(row.id)"
                 />
@@ -267,17 +267,18 @@
 </template>
 
 <script setup>
+import { copyText as copyTextShared } from '../../lib/clipboard-copy';
 import { computed, ref } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconNetwork, IconCopy, IconCheck, IconAlertTriangle } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 useHead({
-  title: 'CIDR 子网划分与重叠校验器 - proHub',
+  title: '多网段重叠校验与 ACL 生成器 - proHub',
   meta: [
     {
       name: 'description',
-      content: '纯前端 CIDR 子网划分工具，支持多网段输入、重叠检测、可视化区间条和华为/Cisco ACL 脚本导出。',
+      content: '纯前端多网段重叠校验工具，支持 CIDR/掩码/反掩码多格式输入、重叠检测、可视化区间条和华为/Cisco ACL 脚本导出。',
     },
     {
       name: 'keywords',
@@ -319,10 +320,10 @@ const barTicks = [
 
 let rowSeed = 1;
 function createRow(value = '') {
-  return { id: rowSeed++, value };
+  return { id: rowSeed++, value, touched: Boolean(value) };
 }
 
-const rows = ref([createRow('10.10.1.0/24'), createRow('10.10.0.0/23')]);
+const rows = ref([createRow('10.10.1.0/24'), createRow('10.10.2.0/24')]);
 const aclVendor = ref('huawei');
 const copyHint = ref('');
 
@@ -344,7 +345,7 @@ function applyPreset(key) {
 }
 
 function resetAll() {
-  rows.value = [createRow('10.10.1.0/24'), createRow('10.10.0.0/23')];
+  rows.value = [createRow('10.10.1.0/24'), createRow('10.10.2.0/24')];
   aclVendor.value = 'huawei';
   copyHint.value = '';
 }
@@ -419,26 +420,42 @@ function overlapText(relation, a, b, start, end) {
   return `${a.input} 与 ${b.input} 存在${relationText(relation)}，重叠区间 ${formatRange(start, end)}`;
 }
 
+function prefixFromMask(maskInt) {
+  // 掩码：连续 1 后连续 0；反掩码：连续 0 后连续 1。返回前缀或 null
+  const bits = maskInt.toString(2).padStart(32, '0');
+  if (/^1*0*$/.test(bits)) return bits.indexOf('0') === -1 ? 32 : bits.indexOf('0');
+  if (/^0*1+$/.test(bits)) return bits.indexOf('1');
+  return null;
+}
+
 function parseCidr(rawValue, index, id) {
-  const normalized = String(rawValue || '').trim().replace(/\s+/g, '');
-  if (!normalized) {
-    return { id, index, input: '', valid: false, error: '请输入 CIDR 网段' };
+  const raw = String(rawValue || '').trim();
+  if (!raw) {
+    return { id, index, input: '', valid: false, error: '请输入网段' };
+  }
+  const normalized = raw.replace(/\s+/g, ' ');
+  let ipText = '';
+  let prefix = null;
+  let m = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
+  if (m) {
+    ipText = m[1];
+    if (Number(m[2]) > 32) return { id, index, input: normalized, valid: false, error: '前缀长度应在 0-32 之间' };
+    prefix = Number(m[2]);
+  } else if ((m = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})[ /](\d{1,3}(?:\.\d{1,3}){3})$/))) {
+    ipText = m[1];
+    const maskInt = parseIpv4(m[2]);
+    if (maskInt === null) return { id, index, input: normalized, valid: false, error: '掩码必须是 0-255 的四段数字' };
+    prefix = prefixFromMask(maskInt);
+    if (prefix === null) return { id, index, input: normalized, valid: false, error: '掩码/反掩码不连续，无法换算前缀' };
+  } else {
+    return { id, index, input: normalized, valid: false, error: '格式应为 10.10.1.0/24 或 10.10.1.0 255.255.255.0' };
   }
 
-  const match = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
-  if (!match) {
-    return { id, index, input: normalized, valid: false, error: '格式应为 10.10.1.0/24' };
-  }
-  if (Number(match[2]) > 32) {
-    return { id, index, input: normalized, valid: false, error: '前缀长度应在 0-32 之间' };
-  }
-
-  const ip = parseIpv4(match[1]);
+  const ip = parseIpv4(ipText);
   if (ip === null) {
     return { id, index, input: normalized, valid: false, error: 'IP 地址段必须是 0-255 的四段数字' };
   }
 
-  const prefix = Number(match[2]);
   const mask = maskFromPrefix(prefix);
   const wildcard = IPV4_MAX ^ mask;
   const network = ip & mask;
@@ -579,13 +596,15 @@ const aclScript = computed(() => {
 });
 
 function rowError(id) {
+  const row = rows.value.find((r) => r.id === id);
+  if (row && !row.touched && !row.value.trim()) return '';
   return analysis.value.parsed.find((item) => item.id === id)?.error || '';
 }
 
 function rowClass(id) {
   const item = analysis.value.parsed.find((entry) => entry.id === id);
   if (!item) return 'border-transparent';
-  if (!item.valid) return 'border-ios-red/40 focus:ring-2 focus:ring-ios-red/20';
+  if (!item.valid) return rowError(id) ? 'border-ios-red/40 focus:ring-2 focus:ring-ios-red/20' : 'border-transparent focus:ring-2 focus:ring-ios-blue/20';
   if (item.conflictCount) return 'border-ios-red/30 focus:ring-2 focus:ring-ios-red/20';
   return 'border-transparent focus:ring-2 focus:ring-ios-blue/20';
 }
@@ -610,21 +629,8 @@ const overlapPatternStyle = {
 };
 
 async function copyText(text, doneHint) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-  }
-
-  copyHint.value = doneHint;
-  setTimeout(() => {
-    copyHint.value = '';
-  }, 1800);
+  copyHint.value = (await copyTextShared(text)) ? doneHint : '复制失败，请手动选中复制';
+  setTimeout(() => { copyHint.value = ''; }, 1800);
 }
 
 function copyAclScript() {

@@ -48,7 +48,8 @@ function createId() {
 }
 
 router.post('/short', (req, res) => {
-  const raw = String(req.body?.url || '').trim();
+  let raw = String(req.body?.url || '').trim();
+  if (raw && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) raw = 'https://' + raw;
   let url;
   try {
     url = new URL(raw);
@@ -65,7 +66,7 @@ router.post('/short', (req, res) => {
   }
   let id;
   do { id = createId(); } while (store.has(id));
-  store.set(id, { url: raw, createdAt: Date.now(), clicks: 0 });
+  store.set(id, { url: url.href, createdAt: Date.now(), clicks: 0 });
   if (store.size > MAX_ENTRIES) {
     const evict = Math.floor(MAX_ENTRIES * 0.1);
     let n = 0;
@@ -73,6 +74,19 @@ router.post('/short', (req, res) => {
   }
   persistStore();
   res.json({ ok: true, id, path: `/s/${id}` });
+});
+
+router.get('/short/:id/stats', (req, res) => {
+  const entry = store.get(req.params.id);
+  if (!entry) return res.status(404).json({ ok: false, error: '短链不存在或已失效' });
+  res.json({ ok: true, id: req.params.id, clicks: entry.clicks || 0, createdAt: entry.createdAt });
+});
+
+// 删除自己的短链：id 即凭证（7 位随机，知道完整短链的人才能删，风险自担）
+router.delete('/short/:id', (req, res) => {
+  if (!store.delete(req.params.id)) return res.status(404).json({ ok: false, error: '短链不存在或已失效' });
+  persistStore();
+  res.json({ ok: true });
 });
 
 // 跳转（在 index.js 中挂到 SPA fallback 之前）

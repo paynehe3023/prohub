@@ -62,7 +62,7 @@
           <div class="flex items-center gap-2">
             <span class="text-[0.8125rem] text-zinc-400">共 {{ range.count }} 个地址{{ range.truncated ? `，只展开前 ${range.list.length} 个` : '' }}</span>
             <span class="flex-1"></span>
-            <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(range.list.join('\n'))">{{ copied ? '已复制' : '复制列表' }}</button>
+            <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(range.list.join('\n'))">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制列表' }}</button>
           </div>
           <pre class="overflow-auto max-h-[40vh] rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100">{{ range.list.join('\n') }}</pre>
         </template>
@@ -122,12 +122,13 @@
         </dl>
       </div>
 
-      <p v-if="copied" class="text-[0.8125rem] text-ios-green">已复制</p>
+      <p v-if="copied==='ok'" class="text-[0.8125rem] text-ios-green">已复制</p><p v-if="copied==='fail'" class="text-[0.8125rem] text-red-400">复制失败，请手动选中复制</p>
     </div>
   </div>
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, computed, onMounted } from 'vue';
 import { IconNetwork } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -142,10 +143,10 @@ const tabs = [
   { key: 'ula', label: 'IPv6 ULA 生成器' },
 ];
 const tab = ref('subnet');
-const copied = ref(false);
+const copied = ref('');
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(t)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 
 const subnetIp = ref('192.168.1.10');

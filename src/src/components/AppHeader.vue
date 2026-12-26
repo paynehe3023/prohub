@@ -152,6 +152,7 @@
 </template>
 
 <script setup>
+import { copyText } from '../lib/clipboard-copy';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useTheme } from '../composables/useTheme';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
@@ -210,19 +211,10 @@ let emailCopiedTimer = null;
 let qqCopiedTimer = null;
 
 async function copyContact(value, type) {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = value;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
-  }
+  const ok = await copyText(value);
   const copiedState = type === 'qq' ? qqCopied : emailCopied;
   const timerKey = type === 'qq' ? 'qq' : 'email';
-  copiedState.value = true;
+  copiedState.value = ok;
   if (timerKey === 'qq') {
     if (qqCopiedTimer) window.clearTimeout(qqCopiedTimer);
     qqCopiedTimer = window.setTimeout(() => { qqCopied.value = false; qqCopiedTimer = null; }, 1800);

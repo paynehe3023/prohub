@@ -19,9 +19,11 @@
       <template v-if="cert">
         <div class="rounded-[18px] p-4" :class="cert.expired ? 'bg-ios-red/15 border border-ios-red/30' : cert.daysLeft <= 30 ? 'bg-ios-orange/15 border border-ios-orange/30' : 'bg-ios-green/15 border border-ios-green/30'">
           <p class="text-[0.9375rem] font-semibold" :class="cert.expired ? 'text-ios-red' : cert.daysLeft <= 30 ? 'text-ios-orange' : 'text-ios-green'">
-            {{ cert.expired ? '证书已过期' : cert.notYetValid ? '证书尚未生效' : `证书有效，还剩 ${cert.daysLeft} 天` }}
+            {{ cert.expired ? '证书已过期' : cert.notYetValid ? '证书尚未生效' : cert.daysLeft <= 1 ? '证书有效，今天内到期' : `证书有效，还剩 ${cert.daysLeft} 天` }}
           </p>
           <p class="mt-1 text-[0.8125rem] text-zinc-300">{{ fmt(cert.notBefore) }} 至 {{ fmt(cert.notAfter) }}</p>
+          <p v-if="cert.certCount > 1" class="mt-1 text-[0.8125rem] text-zinc-300">检测到证书链共 {{ cert.certCount }} 张证书，以下解析的是第一张（叶子证书）。</p>
+          <p v-if="cert.selfSigned" class="mt-1 text-[0.8125rem] text-zinc-300">主体与颁发者相同，这是一张自签证书（浏览器默认不信任）。</p>
         </div>
         <dl class="space-y-2">
           <div v-for="row in rows" :key="row[0]" class="flex items-baseline justify-between gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
@@ -60,7 +62,7 @@ const fmt = (d) => d.toLocaleString('zh-CN', { hour12: false });
 const rows = computed(() => cert.value ? [
   ['主体', nameStr(cert.value.subject)],
   ['颁发者', nameStr(cert.value.issuer)],
-  ['覆盖域名 (SAN)', cert.value.san.join(', ') || '无'],
+  ['备用名 (SAN)', cert.value.san.join(', ') || '无'],
   ['公钥', cert.value.publicKey],
   ['签名算法', cert.value.signatureAlgorithm],
   ['序列号', cert.value.serial],

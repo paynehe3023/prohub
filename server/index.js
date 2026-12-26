@@ -111,7 +111,7 @@ app.post('/video-upload/sessions/:id/complete', express.json({ limit: '1mb' }), 
   if (stat.size !== session.size) {
     return res.status(400).json({ error: '视频文件大小不一致' });
   }
-  const body = JSON.stringify({ filename: session.filename, file_path: session.filePath, tasks: req.body?.tasks || [], whisper_model: req.body?.whisper_model || 'small' });
+  const body = JSON.stringify({ filename: session.filename, file_path: session.filePath, tasks: req.body?.tasks || [], options: req.body?.options || {}, whisper_model: req.body?.whisper_model || 'small' });
   const target = new URL(`${videoWorkerUrl}/uploads/complete`);
   const proxyRequest = http.request(target, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, workerResponse => {
     res.status(workerResponse.statusCode || 502);

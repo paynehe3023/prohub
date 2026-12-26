@@ -10,8 +10,23 @@ resolver.setServers(['223.5.5.5', '119.29.29.29', '8.8.8.8']);
 
 const RECORD_TYPES = new Set(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']);
 
+// 输入归一化：容忍完整 URL / 带端口 / 带路径 / 尾点 / 前后空格，中文域名转 punycode
+function normalizeHost(input) {
+  let v = String(input || '').trim().replace(/\s+/g, '');
+  if (!v) return '';
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(v)) {
+    try { return new URL(v).hostname.replace(/\.$/, '').toLowerCase(); } catch { return ''; }
+  }
+  v = v.split(/[/?#]/)[0];
+  if (v.includes('@')) v = v.split('@').pop();
+  if (v.startsWith('[')) { const end = v.indexOf(']'); if (end > 0) v = v.slice(1, end); }
+  else if ((v.match(/:/g) || []).length === 1) v = v.split(':')[0]; // host:port（IPv6 多冒号不动）
+  v = v.replace(/\.$/, '').toLowerCase();
+  try { return new URL('http://' + v).hostname.replace(/\.$/, ''); } catch { return v; }
+}
+
 router.get('/dns', async (req, res) => {
-  const name = String(req.query.name || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+  const name = normalizeHost(req.query.name);
   const type = String(req.query.type || 'A').toUpperCase();
   if (!/^[a-z0-9\u4e00-\u9fff]([a-z0-9\u4e00-\u9fff-]*[a-z0-9\u4e00-\u9fff])?(\.[a-z0-9\u4e00-\u9fff]([a-z0-9\u4e00-\u9fff-]*[a-z0-9\u4e00-\u9fff])?)+$/.test(name)) {
     return res.status(400).json({ ok: false, error: '域名格式不正确' });
@@ -65,10 +80,24 @@ function classifySpecialIp(ip) {
 }
 
 router.get('/ip-info', async (req, res) => {
-  const ip = String(req.query.ip || '').trim();
-  if (!net.isIP(ip)) return res.status(400).json({ ok: false, error: 'IP 地址格式不正确' });
+  let ip = normalizeHost(req.query.ip);
+  let resolvedFrom = '';
+  if (!net.isIP(ip)) {
+    // 输的是域名/URL：先解析 A 记录再查归属
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(ip)) {
+      return res.status(400).json({ ok: false, error: '请输入 IP 地址或域名，如 8.8.8.8 或 example.com' });
+    }
+    try {
+      const addrs = await resolver.resolve4(ip);
+      if (!addrs.length) throw new Error('empty');
+      resolvedFrom = ip;
+      ip = addrs[0];
+    } catch {
+      return res.status(400).json({ ok: false, error: `域名 ${ip} 解析不到 A 记录，无法查归属` });
+    }
+  }
   const special = classifySpecialIp(ip);
-  if (special) return res.json({ ok: true, ip, special: true, ...special });
+  if (special) return res.json({ ok: true, ip, resolvedFrom, special: true, ...special });
   try {
     const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN`, {
       signal: AbortSignal.timeout(8000),
@@ -76,7 +105,7 @@ router.get('/ip-info', async (req, res) => {
     const d = await r.json();
     if (d.status !== 'success') return res.json({ ok: false, error: '没有查到这个 IP 的归属信息' });
     res.json({
-      ok: true, ip,
+      ok: true, ip, resolvedFrom,
       country: d.country, region: d.regionName, city: d.city,
       isp: d.isp, org: d.org, as: d.as, timezone: d.timezone,
       lat: d.lat, lon: d.lon,

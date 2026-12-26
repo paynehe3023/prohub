@@ -16,10 +16,12 @@ def _result(path: Path, kind: str) -> dict:
     return {"audio": {"filename": path.name, "kind": kind, "size": path.stat().st_size}}
 
 
-def make_gif(video_path: str, output_dir: str) -> dict:
+def make_gif(video_path: str, output_dir: str, width: int = 480, fps: int = 12) -> dict:
     out = Path(output_dir) / "output.gif"
-    # 12fps、宽 480、调色板优化；截取前 30 秒避免 GIF 过大
-    vf = "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
+    width = width if width in (320, 480, 640) else 480
+    fps = fps if fps in (8, 12, 15) else 12
+    # 调色板优化；截取前 30 秒避免 GIF 过大
+    vf = f"fps={fps},scale={width}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
     _run(["ffmpeg", "-y", "-t", "30", "-i", video_path, "-vf", vf, "-loop", "0", str(out)])
     return _result(out, "gif")
 

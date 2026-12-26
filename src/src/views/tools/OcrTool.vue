@@ -14,12 +14,14 @@
           class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
           :class="lang === l.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ l.label }}</button>
       </div>
-      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
+      <label class="block border-2 border-dashed rounded-[20px] p-8 text-center cursor-pointer transition-colors"
+        :class="dragging ? 'border-ios-blue bg-ios-blue/10' : 'border-white/15 hover:border-ios-blue/50'"
+        @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
         <input type="file" class="hidden" accept="image/*" @change="onFile" />
         <img v-if="preview" :src="preview" class="max-h-64 mx-auto rounded-[14px]" alt="待识别图片" />
         <template v-else>
           <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
-          <span class="text-[0.875rem] text-zinc-300 text-glass-sm">点击选择图片，或 Ctrl+V 粘贴截图</span>
+          <span class="text-[0.875rem] text-zinc-300 text-glass-sm">点击选择图片、拖拽到此处，或 Ctrl+V 粘贴截图</span>
         </template>
       </label>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
@@ -28,9 +30,13 @@
           class="px-6 py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
           {{ busy ? '识别中…' : '开始识别' }}
         </button>
+        <button v-if="text" type="button" @click="exportTxt"
+          class="px-6 py-3 rounded-[16px] liquid-glass-inset text-zinc-200 font-semibold active:scale-[0.97] transition-all">
+          导出 txt
+        </button>
         <button v-if="text" type="button" @click="copy"
           class="px-6 py-3 rounded-[16px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">
-          {{ copied ? '已复制' : '复制文字' }}
+          {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制文字' }}
         </button>
       </div>
       <textarea v-if="text !== null" v-model="text" rows="8" placeholder="识别结果（可编辑）"
@@ -41,9 +47,11 @@
 </template>
 
 <script setup>
+import { copyText } from '../../lib/clipboard-copy';
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { IconScanText, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import { saveBlob } from '../../lib/download';
 
 const langs = [
   { key: 'chi_sim+eng', label: '中英文' },
@@ -56,17 +64,29 @@ const preview = ref('');
 const text = ref(null);
 const error = ref('');
 const busy = ref(false);
-const copied = ref(false);
+const copied = ref('');
+const dragging = ref(false);
 
 function setFile(f) {
   if (!f) return;
   if (f.size > 15 * 1024 * 1024) { error.value = '图片不能超过 15MB'; return; }
   error.value = '';
   file.value = f;
+  if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = URL.createObjectURL(f);
   text.value = null;
 }
 function onFile(e) { setFile(e.target.files[0]); e.target.value = ''; }
+function onDrop(e) {
+  dragging.value = false;
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+  if (f) setFile(f); else error.value = '拖入的不是图片文件，请拖入 JPG/PNG/WebP 图片';
+}
+async function exportTxt() {
+  if (!text.value) return;
+  try { await saveBlob(new Blob([text.value], { type: 'text/plain;charset=utf-8' }), 'ocr-识别结果.txt'); }
+  catch { error.value = '导出失败，请重试'; }
+}
 function onPaste(e) {
   const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
   if (item) setFile(item.getAsFile());
@@ -80,17 +100,21 @@ async function run() {
     const fd = new FormData();
     fd.append('file', file.value);
     fd.append('lang', lang.value);
-    const res = await fetch('/video-worker/ocr', { method: 'POST', body: fd });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60000);
+    let res;
+    try { res = await fetch('/video-worker/ocr', { method: 'POST', body: fd, signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || `识别失败（${res.status}）`);
     text.value = data.text || '';
     if (!text.value) error.value = '没识别到文字，换张更清晰的图试试';
   } catch (e) {
-    error.value = e.message || '识别失败';
+    error.value = e.name === 'AbortError' ? '识别超时（60 秒），图片可能过大或服务繁忙，请缩小图片后重试' : (e.message || '识别失败');
   } finally { busy.value = false; }
 }
 async function copy() {
-  try { await navigator.clipboard.writeText(text.value); } catch {}
-  copied.value = true; setTimeout(() => { copied.value = false; }, 1500);
+  copied.value = (await copyText(text.value)) ? 'ok' : 'fail';
+   setTimeout(() => { copied.value = ''; }, 1500);
 }
 </script>
