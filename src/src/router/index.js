@@ -351,7 +351,7 @@ const routes = [
     path: '/tools/mermaid',
     name: 'MermaidStudio',
     component: () => import('../views/tools/MermaidStudio.vue'),
-    meta: { title: '图表绘制 - Mermaid 流程图/时序图/甘特图在线编辑器 - proHub', description: '在线 Mermaid 图表编辑器：文本画流程图、时序图、甘特图、ER 图、思维导图，中文模板、实时预览、导出 PNG/SVG、分享链接，纯前端本地渲染不上传。', keywords: 'mermaid在线编辑器,流程图在线,时序图,甘特图,思维导图,ER图,架构图' },
+    meta: { title: '图表绘制 - 拖拽画流程图/架构图 + Mermaid 代码画图 - proHub', description: '在线流程图工具：拖拽形状连线画流程图、架构图、组织架构，中文模板、导出 PNG/SVG；也可切 Mermaid 代码模式画时序图、甘特图、思维导图，分享链接还原。纯前端本地绘制不上传。', keywords: '流程图在线,拖拽画图,架构图,组织架构图,mermaid在线编辑器,时序图,甘特图,思维导图' },
   },
   {
     path: '/stats',

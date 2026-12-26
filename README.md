@@ -68,7 +68,7 @@
 | [SQL 格式化](https://prohub.paynehe.me/tools/sql-formatter) | 关键字大写、子句换行美化，或压缩成一行 |
 | [开发小工具](https://prohub.paynehe.me/tools/dev-toolbox) | 正则、JWT、UUID、模拟数据、TOTP、状态码/UA、HMAC、XML↔JSON、JSON 转 TS、URL 解析、Git 速查、日志信息提取 |
 | [代码转图片](https://prohub.paynehe.me/tools/code-shot) | 代码生成带窗口边框的漂亮截图 |
-| [图表绘制](https://prohub.paynehe.me/tools/mermaid) | Mermaid 文本画流程图/时序图/甘特图/思维导图，中文模板、导出 PNG/SVG、分享链接，本地渲染 |
+| [图表绘制](https://prohub.paynehe.me/tools/mermaid) | 拖拽画流程图/架构图/组织架构（形状库、连线、模板、导出 PNG/SVG/工程文件），或 Mermaid 代码画时序图/甘特图/思维导图，本地绘制 |
 
 ## 技术栈
 

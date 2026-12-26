@@ -403,13 +403,13 @@ export const tools = [
     id: 'mermaid',
     mode: 'local',
     title: '图表绘制',
-    desc: 'Mermaid 文本画流程图、时序图、甘特图、ER 图、思维导图，实时预览，导出 PNG/SVG，分享链接还原，本地渲染不上传',
+    desc: '拖拽画流程图/架构图/组织架构（形状连线随手拖），或 Mermaid 代码画时序图/甘特图/思维导图，导出 PNG/SVG，本地绘制不上传',
     category: '开发运维',
     icon: 'IconSitemap',
     route: '/tools/mermaid',
     status: 'online',
     isNew: true,
-    keywords: ['mermaid', '流程图', '时序图', '甘特图', '思维导图', 'ER图', '类图', '状态图', '架构图', '在线画流程图', 'mermaid在线编辑器'],
+    keywords: ['流程图', '拖拽画图', '在线画流程图', '架构图', '组织架构图', 'mermaid', '时序图', '甘特图', '思维导图', 'ER图', 'mermaid在线编辑器'],
   },
 ];
 
