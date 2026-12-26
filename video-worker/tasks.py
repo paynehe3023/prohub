@@ -6,9 +6,11 @@ from typing import AsyncIterator
 try:
     from .models import Job, utc_now
     from .processing import process_video
+    from .transcode import cancel_job
 except ImportError:
     from models import Job, utc_now
     from processing import process_video
+    from transcode import cancel_job
 
 
 class JobManager:
@@ -47,8 +49,9 @@ class JobManager:
                 model_name,
                 selected_tasks,
                 options,
+                job.id,
             )
-            for result_key in ("bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"):
+            for result_key in ("bgm", "bgm_separation", "gif", "compress", "edit", "reverse", "transform", "contact", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"):
                 bgm = job.result.get(result_key) if isinstance(job.result, dict) else None
                 audio = bgm.get("audio") if isinstance(bgm, dict) else None
                 if isinstance(audio, dict) and audio.get("filename"):
@@ -85,6 +88,8 @@ class JobManager:
         shutil.rmtree(Path(job.video_path).parent, ignore_errors=True)
 
     def remove(self, job_id: str) -> None:
+        # 先杀正在跑的 ffmpeg，再删目录，取消才真的停
+        cancel_job(job_id)
         job = self.jobs.pop(job_id, None)
         self.events.pop(job_id, None)
         if job:
