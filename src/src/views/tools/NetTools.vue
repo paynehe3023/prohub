@@ -85,14 +85,14 @@ function normalizeHost(input) {
   try { return new URL('http://' + v).hostname.replace(/\.$/, ''); } catch { return v; }
 }
 const isIpv4 = (v) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every((x) => Number(x) <= 255);
-const isDomain = (v) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(v)
+const isDomain = (v) => /^[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)+$/.test(v) // 放行 _dmarc/_sip._tcp 等下划线标签
   && !/^\d+$/.test(v.split('.').pop()); // 纯数字尾段不是域名（999.1.1.1 这类写错的 IP 不能当域名查）
 async function fetchJson(url) {
   let r;
   try { r = await fetch(url); } catch { throw new Error('网络请求失败，请检查连接后重试'); }
   try { return await r.json(); } catch { throw new Error(`查询服务返回异常（HTTP ${r.status}），请稍后重试`); }
 }
-const types = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'];
+const types = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SOA', 'CAA', 'SRV'];
 const domain = ref('');
 const recordType = ref('A');
 const dnsBusy = ref(false);

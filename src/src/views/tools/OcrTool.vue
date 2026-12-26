@@ -129,6 +129,51 @@ function cancelRun(silent = false) {
     if (!silent) error.value = '已取消识别';
   }
 }
+// 与 PrivacyMask 一致的摆正实现：EXIF 方向摆正后生成副本上传，
+// 避免服务器按存储方向识别导致横躺照片识别率差；副本同时不带 EXIF。
+async function decodeImage(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch { /* 继续降级 */ }
+  try {
+    return await createImageBitmap(file);
+  } catch { /* 继续降级 */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const el = new Image();
+    await new Promise((resolve, reject) => {
+      el.onload = resolve;
+      el.onerror = reject;
+      el.src = url;
+    });
+    return el;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+async function orientedUpload(file) {
+  try {
+    const bmp = await decodeImage(file);
+    const w = bmp.width || bmp.naturalWidth;
+    const h = bmp.height || bmp.naturalHeight;
+    if (!w || !h) throw new Error('no size');
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; // 白底防透明 PNG 转 JPEG 黑底黑字
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0);
+    bmp.close?.();
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('encode failed');
+    return { blob, name: 'ocr.jpg', oriented: true };
+  } catch {
+    return { blob: file, name: file.name || 'ocr-image', oriented: false };
+  }
+}
+
 async function run() {
   if (!file.value || busy.value) return;
   const seq = ++runSeq;
@@ -140,8 +185,11 @@ async function run() {
   runTimedOut = false;
   const timer = setTimeout(() => { runTimedOut = true; ctrl.abort(); }, 60000);
   try {
+    const upload = await orientedUpload(currentFile);
+    if (seq !== runSeq) return;
+    if (!upload.oriented) note.value = '图片方向摆正失败，已按原图识别，横拍照片结果可能不准。';
     const fd = new FormData();
-    fd.append('file', currentFile);
+    fd.append('file', upload.blob, upload.name);
     fd.append('lang', currentLang);
     const res = await fetch('/video-worker/ocr', { method: 'POST', body: fd, signal: ctrl.signal });
     const data = await res.json().catch(() => ({}));

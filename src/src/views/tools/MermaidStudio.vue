@@ -26,7 +26,7 @@
         </button>
       </div>
 
-      <DragDiagram v-show="mode === 'drag'" />
+      <DragDiagram v-show="mode === 'drag'" :active="mode === 'drag'" />
       <MermaidCodeEditor v-if="codeActivated" v-show="mode === 'code'" />
     </div>
   </div>

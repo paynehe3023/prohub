@@ -8,7 +8,37 @@ const router = express.Router();
 const resolver = new dns.Resolver();
 resolver.setServers(['223.5.5.5', '119.29.29.29', '8.8.8.8']);
 
-const RECORD_TYPES = new Set(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']);
+const RECORD_TYPES = new Set(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SOA', 'CAA', 'SRV']);
+
+// DNS 名称校验：放行下划线标签（_dmarc、_sip._tcp 等服务发现/策略记录），
+// 但仍防注入与畸形：总长 ≤253、单标签 1–63、标签不以连字符开头/结尾、
+// 不能是纯下划线/连字符、至少两段。中文域名已在 normalizeHost 转 punycode。
+function isValidDnsName(name) {
+  if (!name || name.length > 253) return false;
+  const labels = name.split('.');
+  if (labels.length < 2) return false;
+  return labels.every((label) =>
+    label.length >= 1 && label.length <= 63 &&
+    /^[a-z0-9_\u4e00-\u9fff-]+$/.test(label) &&
+    !label.startsWith('-') && !label.endsWith('-') &&
+    /[a-z0-9\u4e00-\u9fff]/.test(label));
+}
+
+// 各记录类型统一格式化为字符串数组给前端展示
+function formatRecords(type, raw) {
+  if (type === 'MX') return raw.map((r) => `${r.exchange}（优先级 ${r.priority}）`);
+  if (type === 'TXT') return raw.map((r) => r.join(''));
+  if (type === 'SOA') {
+    const r = raw;
+    return [`${r.nsname} ${r.hostmaster}（serial ${r.serial}，refresh ${r.refresh}，retry ${r.retry}，expire ${r.expire}，min TTL ${r.minttl}）`];
+  }
+  if (type === 'CAA') return raw.map((r) => {
+    const tag = r.issue !== undefined ? 'issue' : r.issuewild !== undefined ? 'issuewild' : 'iodef';
+    return `${r.critical} ${tag} "${r[tag]}"`;
+  });
+  if (type === 'SRV') return raw.map((r) => `${r.name}:${r.port}（优先级 ${r.priority}，权重 ${r.weight}）`);
+  return raw;
+}
 
 // 输入归一化：容忍完整 URL / 带端口 / 带路径 / 尾点 / 前后空格，中文域名转 punycode
 function normalizeHost(input) {
@@ -28,15 +58,19 @@ function normalizeHost(input) {
 router.get('/dns', async (req, res) => {
   const name = normalizeHost(req.query.name);
   const type = String(req.query.type || 'A').toUpperCase();
-  if (!/^[a-z0-9\u4e00-\u9fff]([a-z0-9\u4e00-\u9fff-]*[a-z0-9\u4e00-\u9fff])?(\.[a-z0-9\u4e00-\u9fff]([a-z0-9\u4e00-\u9fff-]*[a-z0-9\u4e00-\u9fff])?)+$/.test(name)) {
+  if (!isValidDnsName(name)) {
     return res.status(400).json({ ok: false, error: '域名格式不正确' });
   }
   if (!RECORD_TYPES.has(type)) return res.status(400).json({ ok: false, error: '不支持的记录类型' });
   try {
-    let records;
-    if (type === 'MX') records = (await resolver.resolveMx(name)).map((r) => `${r.exchange}（优先级 ${r.priority}）`);
-    else if (type === 'TXT') records = (await resolver.resolveTxt(name)).map((r) => r.join(''));
-    else records = await resolver.resolve(name, type);
+    let raw;
+    if (type === 'MX') raw = await resolver.resolveMx(name);
+    else if (type === 'TXT') raw = await resolver.resolveTxt(name);
+    else if (type === 'SOA') raw = await resolver.resolveSoa(name);
+    else if (type === 'CAA') raw = await resolver.resolveCaa(name);
+    else if (type === 'SRV') raw = await resolver.resolveSrv(name);
+    else raw = await resolver.resolve(name, type);
+    const records = formatRecords(type, raw);
     res.json({ ok: true, name, type, records });
   } catch (err) {
     const msg = err.code === 'ENOTFOUND' || err.code === 'ENODATA'
@@ -116,3 +150,4 @@ router.get('/ip-info', async (req, res) => {
 });
 
 module.exports = router;
+module.exports._test = { isValidDnsName, normalizeHost, formatRecords, RECORD_TYPES };

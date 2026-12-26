@@ -47,23 +47,42 @@ function createId() {
   return id;
 }
 
-router.post('/short', (req, res) => {
-  let raw = String(req.body?.url || '').trim();
-  if (raw && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) raw = 'https://' + raw;
+// 校验并归一化待缩短链接，返回 { url } 或 { error }
+function validateShortUrl(input) {
+  let raw = String(input || '').trim();
+  if (!raw) return { error: '请先粘贴要缩短的链接' };
+  if (raw.length > 4096) return { error: '链接太长' };
+  // 无协议补 https。注意 example.com:8080 / example.com:abc 里的冒号是端口分隔符，
+  // 不是协议（旧逻辑把 example.com: 当协议，报「只支持 http/https」误导用户）：
+  // 冒号前含点（域名）或冒号后是数字（端口）时按 host[:port] 处理。
+  const schemeMatch = raw.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  const looksLikeHostPort = schemeMatch && (schemeMatch[1].includes('.') || /^\d/.test(raw.slice(schemeMatch[0].length)));
+  if (!schemeMatch || looksLikeHostPort) raw = 'https://' + raw;
   let url;
   try {
     url = new URL(raw);
   } catch {
-    return res.status(400).json({ ok: false, error: '链接格式不正确，请粘贴完整的 http(s) 链接' });
+    // 多半是端口写错，如 example.com:abc
+    if (/^[a-zA-Z0-9.-]+:[^/\d]/.test(raw.replace(/^https?:\/\//, ''))) {
+      return { error: '链接里的端口不正确，端口只能是数字，如 example.com:8080' };
+    }
+    return { error: '链接格式不正确，请粘贴完整的 http(s) 链接' };
   }
   if (!/^https?:$/.test(url.protocol)) {
-    return res.status(400).json({ ok: false, error: '只支持 http/https 链接' });
+    return { error: '只支持 http/https 链接' };
   }
-  if (raw.length > 4096) return res.status(400).json({ ok: false, error: '链接太长' });
-  // 防自引用死循环
-  if (/^\/s\/[A-Za-z0-9]+$/.test(url.pathname) && /prohub\.paynehe\.me$/i.test(url.hostname)) {
-    return res.status(400).json({ ok: false, error: '不能对本站短链再次缩短' });
+  // 防自引用死循环：只拦本站域名本身的短链路径。
+  // 子域名（如 x.prohub.paynehe.me、evilprohub.paynehe.me）并不由本站短链服务应答，
+  // 旧后缀正则会误伤，故改精确匹配 hostname。
+  if (url.hostname.toLowerCase() === 'prohub.paynehe.me' && /^\/s\/[A-Za-z0-9]+\/?$/.test(url.pathname)) {
+    return { error: '不能对本站短链再次缩短' };
   }
+  return { url };
+}
+
+router.post('/short', (req, res) => {
+  const { url, error } = validateShortUrl(req.body?.url);
+  if (error) return res.status(400).json({ ok: false, error });
   let id;
   do { id = createId(); } while (store.has(id));
   store.set(id, { url: url.href, createdAt: Date.now(), clicks: 0 });
@@ -98,4 +117,4 @@ function redirectHandler(req, res) {
   res.redirect(302, entry.url);
 }
 
-module.exports = { router, redirectHandler };
+module.exports = { router, redirectHandler, _test: { validateShortUrl } };

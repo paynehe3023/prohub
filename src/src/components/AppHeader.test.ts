@@ -31,7 +31,7 @@ vi.mock('../composables/useTheme', () => ({
 }));
 
 vi.mock('../composables/useHideOnScroll', () => ({
-  useHideOnScroll: () => ({ hidden: ref(false) }),
+  useHideOnScroll: () => ({ hidden: ref(false), progress: ref(0) }),
 }));
 
 vi.mock('../config/tools', () => ({ tools: [] }));

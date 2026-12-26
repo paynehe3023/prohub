@@ -172,7 +172,7 @@
 
     <!-- 样式面板 -->
     <Teleport to="body" :disabled="!isMobile">
-    <div v-if="selectedShapes.length" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
+    <div v-if="props.active && selectedShapes.length" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
       @pointerdown="captureStyleBefore" @focusin="captureStyleBefore">
       <span class="text-[0.8125rem] text-zinc-300 font-medium">已选 {{ selectedShapes.length }} 个形状</span>
       <button type="button" class="md:hidden ml-auto tool-btn" @click="selectOnly(null)">收起</button>
@@ -215,7 +215,7 @@
 
     </Teleport>
     <Teleport to="body" :disabled="!isMobile">
-    <div v-if="!selectedShapes.length && selectedConnector" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
+    <div v-if="props.active && !selectedShapes.length && selectedConnector" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
       @pointerdown="captureStyleBefore" @focusin="captureStyleBefore">
       <span class="text-[0.8125rem] text-zinc-300 font-medium">已选连线{{ selectedConnector.label ? `「${selectedConnector.label}」` : '' }}</span>
       <button type="button" class="md:hidden ml-auto tool-btn" @click="selectedConnectorId = null">收起</button>
@@ -276,7 +276,7 @@
     </div>
     <Teleport to="body">
     <!-- 移动端底部操作栏 -->
-    <div v-show="barVisible" class="mobile-bottom-bar md:hidden" data-testid="mobile-bottom-bar">
+    <div v-show="props.active && barVisible" class="mobile-bottom-bar md:hidden" data-testid="mobile-bottom-bar">
       <button type="button" data-m-action="undo" :disabled="!undoStack.length" aria-label="撤销" @click="undo"><IconArrowBackUp class="w-5 h-5" /><span>撤销</span></button>
       <button type="button" data-m-action="redo" :disabled="!redoStack.length" aria-label="重做" @click="redo"><IconArrowForwardUp class="w-5 h-5" /><span>重做</span></button>
       <button type="button" data-m-action="copy" :disabled="!selectedIds.length" aria-label="复制" @click="copySelection"><IconCopy class="w-5 h-5" /><span>复制</span></button>
@@ -350,6 +350,7 @@
 </template>
 
 <script setup>
+const props = defineProps({ active: { type: Boolean, default: true } });
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import {
   IconArrowBackUp, IconArrowForwardUp, IconCopy, IconClipboard, IconTrash, IconHandMove,
