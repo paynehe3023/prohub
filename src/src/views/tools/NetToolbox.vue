@@ -21,8 +21,8 @@
       <!-- 子网计算 -->
       <div v-if="tab === 'subnet'" class="space-y-4">
         <div class="flex flex-wrap items-center gap-2">
-          <input v-model="subnetIp" placeholder="192.168.1.10 或 192.168.1.10/24" class="flex-1 min-w-[10rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
-          <input v-model="subnetMask" placeholder="掩码：/24 或 255.255.255.0 或 0.0.0.255"
+          <input v-model="subnetIp" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.10 或 192.168.1.10/24" class="flex-1 min-w-[10rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
+          <input v-model="subnetMask" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="掩码：/24 或 255.255.255.0 或 0.0.0.255"
             class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
           <input v-model.number="subnetPrefix" type="range" min="0" max="32" class="w-full accent-[#007AFF]" @input="subnetMask = '/' + subnetPrefix" />
         </div>
@@ -30,14 +30,16 @@
         <dl v-else-if="subnet" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div v-for="row in subnetRows" :key="row[0]" class="flex items-baseline justify-between gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
             <dt class="text-[0.8125rem] text-zinc-400 shrink-0">{{ row[0] }}</dt>
-            <dd class="font-mono text-[0.875rem] text-zinc-100 text-right break-all">{{ row[1] }}</dd>
+            <dd class="font-mono text-[0.875rem] text-zinc-100 text-right break-all">{{ row[1] }}
+              <button type="button" class="ml-2 text-ios-blue text-[0.75rem]" @click="copy(row[1])">复制</button>
+            </dd>
           </div>
         </dl>
       </div>
 
       <!-- IP 转换 -->
       <div v-else-if="tab === 'convert'" class="space-y-4">
-        <input v-model="convertInput" placeholder="192.168.1.10 / 3232235786 / 0xC0A8010A / 二进制"
+        <input v-model="convertInput" inputmode="text" autocomplete="off" spellcheck="false" placeholder="192.168.1.10 / 3232235786 / 0xC0A8010A / 二进制"
           class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
         <p v-if="convertError" class="text-[0.875rem] text-ios-red">{{ convertError }}</p>
         <dl v-else-if="converted" class="space-y-2">
@@ -53,9 +55,9 @@
       <!-- 范围展开 -->
       <div v-else-if="tab === 'range'" class="space-y-4">
         <div class="flex flex-wrap items-center gap-2">
-          <input v-model="rangeStart" placeholder="起始 IP 或 CIDR，如 192.168.1.0/24" class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
+          <input v-model="rangeStart" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="起始 IP 或 CIDR，如 192.168.1.0/24" class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
           <span class="text-zinc-500">→</span>
-          <input v-model="rangeEnd" placeholder="结束 IP（填 CIDR 时可空）" class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
+          <input v-model="rangeEnd" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="结束 IP（填 CIDR 时可空）" class="flex-1 min-w-[12rem] px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
         </div>
         <p v-if="rangeError" class="text-[0.875rem] text-ios-red">{{ rangeError }}</p>
         <template v-else-if="range">
@@ -70,15 +72,15 @@
 
       <!-- MAC 查询 -->
       <div v-else-if="tab === 'mac-lookup'" class="space-y-4">
-        <input v-model="macInput" placeholder="AA:BB:CC:DD:EE:FF（任意分隔符都行）"
+        <input v-model="macInput" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="AA:BB:CC:DD:EE:FF，或只填 OUI 前缀 00:50:56 查厂商"
           class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono" />
         <p v-if="macError" class="text-[0.875rem] text-ios-red">{{ macError }}</p>
         <template v-else-if="macInfo">
           <div class="rounded-[18px] liquid-glass-inset p-4 space-y-1.5">
             <p class="text-[0.9375rem] text-zinc-100">厂商：<span class="font-semibold">{{ fullVendor || macInfo.vendor || (ouiLoading ? '全量库加载中…' : 'IEEE 库未收录（可能是随机/虚拟 MAC）') }}</span></p>
-            <p class="text-[0.8125rem] text-zinc-400">OUI 前缀 {{ macInfo.oui }} · {{ macInfo.isMulticast ? '组播地址' : '单播地址' }} · {{ macInfo.isLocal ? '本地管理（随机/虚拟生成）' : '全局唯一（厂商烧录）' }}</p>
+            <p class="text-[0.8125rem] text-zinc-400">OUI 前缀 {{ macInfo.oui }} · {{ macInfo.isMulticast ? '组播地址' : '单播地址' }} · {{ macInfo.isLocal ? '本地管理（随机/虚拟生成）' : '全局唯一（厂商烧录）' }}{{ macInfo.ouiOnly ? ' · 仅按 OUI 前缀查询' : '' }}</p>
           </div>
-          <dl class="space-y-2">
+          <dl v-if="!macInfo.ouiOnly" class="space-y-2">
             <div v-for="(v, k) in macInfo.formats" :key="k" class="flex items-baseline justify-between gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
               <dt class="text-[0.8125rem] text-zinc-400">{{ { colon: '冒号', hyphen: '连字符', cisco: 'Cisco 点分', bare: '无分隔' }[k] }}</dt>
               <dd class="font-mono text-[0.875rem] text-zinc-100">{{ v }}
@@ -95,10 +97,11 @@
           <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300 cursor-pointer select-none">
             <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="macLocal" /> 本地管理位（虚拟机/随机 MAC 推荐）
           </label>
-          <input v-model="macPrefix" placeholder="指定厂商前缀，如 00:50:56（可选）"
+          <input v-model="macPrefix" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="指定厂商前缀，如 00:50:56（可选）"
             class="flex-1 min-w-[14rem] px-4 py-2.5 rounded-[14px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.875rem]" />
           <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="genMacs">生成 10 个</button>
         </div>
+        <p v-if="macGenError" class="text-[0.875rem] text-ios-red">{{ macGenError }}</p>
         <ul v-if="generatedMacs.length" class="space-y-2">
           <li v-for="m in generatedMacs" :key="m" class="flex items-center justify-between rounded-[14px] liquid-glass-inset px-4 py-2.5 font-mono text-[0.9375rem] text-zinc-100">
             {{ m }}<button type="button" class="text-ios-blue text-[0.75rem]" @click="copy(m)">复制</button>
@@ -170,7 +173,7 @@ const subnetRows = computed(() => subnet.value ? [
   ['子网掩码', subnet.value.netmask], ['反掩码', subnet.value.wildcard],
   ['可用范围', `${subnet.value.firstHost} – ${subnet.value.lastHost}`],
   ['地址总数 / 可用', `${subnet.value.total} / ${subnet.value.usable}`],
-  ['类别', `${subnet.value.ipClass} 类${subnet.value.isPrivate ? ' · 私网' : ''}`],
+  ['类别 / 网段性质', `${subnet.value.ipClass} 类 · ${subnet.value.special}`],
   ['二进制', subnet.value.binary],
 ] : []);
 
@@ -222,8 +225,15 @@ const macError = computed(() => macParsed.value.error);
 const macLocal = ref(true);
 const macPrefix = ref('');
 const generatedMacs = ref([]);
+const macGenError = ref('');
 function genMacs() {
-  generatedMacs.value = Array.from({ length: 10 }, () => generateMac({ local: macLocal.value, prefix: macPrefix.value }));
+  try {
+    generatedMacs.value = Array.from({ length: 10 }, () => generateMac({ local: macLocal.value, prefix: macPrefix.value }));
+    macGenError.value = '';
+  } catch (e) {
+    generatedMacs.value = [];
+    macGenError.value = e.message;
+  }
 }
 
 const ula = ref(null);

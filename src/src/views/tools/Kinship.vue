@@ -15,6 +15,10 @@
         <p class="text-[0.8125rem] text-zinc-500">应该称呼为</p>
         <p class="text-3xl font-bold text-white">{{ result }}</p>
         <p v-if="note" class="text-[0.8125rem] text-zinc-500">{{ note }}</p>
+        <button v-if="chain.length" type="button" @click="copyResult"
+          class="px-4 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 hover:text-white transition">
+          {{ copied === 'ok' ? '已复制' : copied === 'fail' ? '复制失败，请手动复制' : '复制结果' }}
+        </button>
       </div>
 
       <div class="grid grid-cols-5 gap-2">
@@ -24,10 +28,11 @@
         </button>
       </div>
 
+      <p v-if="chainHint" class="text-[0.8125rem] text-ios-red text-center">{{ chainHint }}</p>
       <div class="flex gap-2">
-        <button type="button" :disabled="!chain.length" @click="chain.pop()"
+        <button type="button" :disabled="!chain.length" @click="chain.pop(); chainHint = ''"
           class="flex-1 py-3 rounded-[16px] liquid-glass-inset text-zinc-200 disabled:opacity-40 transition">退一步</button>
-        <button type="button" :disabled="!chain.length" @click="chain = []"
+        <button type="button" :disabled="!chain.length" @click="chain = []; chainHint = ''"
           class="flex-1 py-3 rounded-[16px] bg-ios-red/20 text-ios-red disabled:opacity-40 transition">清空重来</button>
       </div>
       <p class="text-[0.8125rem] text-zinc-500">例：妈妈 → 哥哥 → 女儿 = 表姐/表妹；妈妈 → 妻子 = 另一个妈妈。链可以点很长，试试爷爷的爷爷的爷爷。</p>
@@ -37,12 +42,26 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { copyText } from '../../lib/clipboard-copy';
 import { IconUsers } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 const relations = ['爸爸', '妈妈', '哥哥', '弟弟', '姐姐', '妹妹', '丈夫', '妻子', '儿子', '女儿'];
 const chain = ref([]);
-function add(r) { if (chain.value.length < 12) chain.value.push(r); }
+const chainHint = ref('');
+const copied = ref('');
+function add(r) {
+  if (chain.value.length >= 12) {
+    chainHint.value = '关系链已满 12 步，再长就超出称呼体系了，退一步或清空重来。';
+    return;
+  }
+  chainHint.value = '';
+  chain.value.push(r);
+}
+async function copyResult() {
+  copied.value = (await copyText(`${chainText.value} = ${result.value}`)) ? 'ok' : 'fail';
+  setTimeout(() => { copied.value = ''; }, 1500);
+}
 const chainText = computed(() => chain.value.length ? `我的${chain.value.join('的')}` : '');
 
 // 称呼转移表：当前称呼 + 下一层关系 -> 新称呼
@@ -178,7 +197,8 @@ function derive(cur, r) {
     if (/^堂(侄|侄女)$/.test(cur)) return male ? '堂哥/堂弟' : '堂嫂/堂弟妹';
     if (/^表(侄|侄女)$/.test(cur)) return male ? '表哥/表弟' : '表嫂/表弟妹';
     if (/^表(外甥|外甥女)$/.test(cur)) return male ? '表姐夫/表妹夫' : '表姐/表妹';
-    if (['嫂子', '弟妹', '姐夫', '妹夫', '儿媳', '女婿', '伯母', '婶婶', '姑父', '舅妈', '姨父'].includes(cur)) {
+    // 亲家只指子女配偶的父母；嫂子/姐夫/伯母等人的父母没有专称，走描述式兜底
+    if (cur === '儿媳' || cur === '女婿') {
       return male ? '亲家公' : '亲家母';
     }
     if (cur === '丈夫') return male ? '公公' : '婆婆';
@@ -240,9 +260,20 @@ const computedResult = computed(() => {
     const next = T[cur]?.[r] || derive(cur, r);
     cur = next;
   }
-  const note = cur.includes('/')
-    ? '具体叫法取决于对方年龄比你大还是小'
-    : cur.includes('双倍') ? '爱不分性别，称呼也不用分 🏳️‍🌈' : '';
+  let note = '';
+  if (cur.includes('双倍')) {
+    note = '爱不分性别，称呼也不用分 🏳️‍🌈';
+  } else if (cur.includes('/')) {
+    const parts = cur.split('/');
+    const identityTitles = ['我', '配偶', '爸爸', '妈妈', '丈夫', '妻子'];
+    if (parts.some((x) => identityTitles.includes(x))) {
+      note = '具体是哪一位取决于链中那位亲属的身份（如爸爸还是伯伯、我还是配偶），链里没给出这个信息';
+    } else if (parts.every((x) => /(哥|弟|姐|妹|嫂|夫|妻)$/.test(x.replace(/（.*）$/, '')))) {
+      note = '具体叫法取决于对方年龄比你大还是小';
+    } else {
+      note = '具体叫法取决于链中亲属的身份与年龄，链里没给出足够信息';
+    }
+  }
   return { title: cur, note };
 });
 const result = computed(() => computedResult.value.title);

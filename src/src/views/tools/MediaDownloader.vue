@@ -1,6 +1,6 @@
 <template>
   <div class="theme-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
-    <BreadcrumbNav label="无水印解析下载" />
+    <BreadcrumbNav label="社交平台无水印解析" />
 
     <!-- 输入区 -->
     <div class="liquid-glass p-5 mb-6">
@@ -9,8 +9,16 @@
         <input ref="inputRef" v-model="inputUrl" @keyup.enter="handleParse"
           placeholder="粘贴小红书/抖音/微博分享链接..."
           class="flex-1 px-4 py-3 liquid-glass-inset text-white placeholder:text-zinc-500 text-[0.9375rem] tracking-[-0.01em] focus:ring-2 focus:ring-ios-blue/30 outline-none transition-all" />
+        <button type="button" @click="pasteFromClipboard"
+          class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-[16px] liquid-glass-inset text-zinc-200 text-[0.875rem] font-medium hover:text-white active:scale-[0.97] transition-all">
+          <IconClipboardText class="w-4 h-4" /> 粘贴
+        </button>
+        <button v-if="inputUrl" type="button" @click="clearInput" aria-label="清空输入"
+          class="shrink-0 inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-3 rounded-[16px] liquid-glass-inset text-zinc-300 hover:text-white active:scale-[0.97] transition-all">
+          <IconX class="w-4 h-4" /> 清空
+        </button>
         <button @click="handleParse" :disabled="loading || !inputUrl.trim()"
-          class="shrink-0 btn-ios btn-ios-primary disabled:opacity-30 disabled:cursor-not-allowed disabled:scale-100">
+          class="shrink-0 btn-ios btn-ios-primary min-h-[40px] disabled:opacity-30 disabled:cursor-not-allowed disabled:scale-100">
           <IconLoader2 v-if="loading" class="w-4 h-4 animate-spin" />
           <IconSearch v-else class="w-4 h-4" /> {{ loading ? '解析中' : '解析' }}
         </button>
@@ -52,10 +60,11 @@
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[16px] btn-ios btn-ios-primary shadow-lg shadow-ios-blue/25 disabled:opacity-40 disabled:scale-100 transition-all">
           <IconLoader2 v-if="downloading" class="w-4 h-4 animate-spin" />
           <IconDownload v-else class="w-4 h-4" />
-          {{ downloading ? '正在下载...' : '一键下载全部 (' + allDownloads.length + ')' }}
+          {{ downloading ? '正在打包...' : '一键下载全部 (' + allDownloads.length + ')' }}
         </button>
         <!-- Toast -->
         <span v-if="toast" class="ml-3 px-3 py-1.5 rounded-full liquid-glass-inset text-[0.75rem] text-ios-green text-glass-sm self-center">{{ toast }}</span>
+        <span v-if="downloadError" class="ml-3 px-3 py-1.5 rounded-full bg-ios-red/15 border border-ios-red/30 text-[0.75rem] text-ios-red self-center">{{ downloadError }}</span>
       </div>
 
       <!-- 视频卡片 -->
@@ -65,11 +74,12 @@
             controls preload="metadata" playsinline class="w-full max-h-[420px] object-contain mx-auto bg-black" @error="videoFailed = true">
             您的浏览器不支持视频播放
           </video>
-          <img v-else-if="result.cover" :src="proxyImage(result.cover)" referrerpolicy="no-referrer"
-            class="w-full max-h-72 object-contain mx-auto" @error="onImgError($event)" />
+          <img v-else-if="result.cover && !failedImages.has(result.cover)" :src="proxyImage(result.cover)" referrerpolicy="no-referrer"
+            class="w-full max-h-72 object-contain mx-auto" @error="onImgError(result.cover)" />
+          <div v-else-if="result.cover" class="flex items-center justify-center h-40 text-zinc-500 text-sm px-4 text-center">封面加载失败，可直接点下载按钮保存视频</div>
           <div v-else class="flex items-center justify-center h-40 text-zinc-500 text-sm">封面加载中...</div>
           <button v-if="result.video" @click="downloadSingle(result.video, 'video')"
-            class="absolute bottom-3 right-3 px-4 py-2.5 rounded-[16px] bg-ios-blue text-white text-[0.875rem] font-semibold hover:bg-ios-blue/90 shadow-lg shadow-ios-blue/25 transition-all active:scale-[0.97] flex items-center gap-1.5 text-glass-sm">
+            class="absolute bottom-3 right-3 min-h-[40px] px-4 rounded-[16px] bg-ios-blue text-white text-[0.875rem] font-semibold hover:bg-ios-blue/90 shadow-lg shadow-ios-blue/25 transition-all active:scale-[0.97] flex items-center gap-1.5 text-glass-sm">
             <IconDownload class="w-4 h-4" /> 下载无水印视频
           </button>
         </div>
@@ -83,11 +93,12 @@
       <div v-if="result.images?.length" class="liquid-glass overflow-hidden">
         <div class="grid gap-0.5" :class="result.images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'">
           <div v-for="(imgUrl, idx) in result.images" :key="idx" class="relative bg-black/20">
-            <img :src="proxyImage(imgUrl)" referrerpolicy="no-referrer"
-              class="w-full max-h-56 object-contain mx-auto" loading="lazy" @error="onImgError($event)" />
+            <img v-if="!failedImages.has(imgUrl)" :src="proxyImage(imgUrl)" referrerpolicy="no-referrer"
+              class="w-full max-h-56 object-contain mx-auto" loading="lazy" @error="onImgError(imgUrl)" />
+            <div v-else class="flex items-center justify-center min-h-[160px] text-zinc-500 text-sm px-4 text-center">图片加载失败<br />可点「原图」重试下载</div>
             <button @click="downloadSingle(imgUrl, 'image')"
-              class="absolute top-2 right-2 px-2.5 py-1 rounded-[12px] bg-black/50 text-white text-[0.6875rem] font-medium hover:bg-black/70 backdrop-blur-md transition active:scale-[0.96] flex items-center gap-1 text-glass-sm">
-              <IconDownload class="w-3 h-3" /> 原图
+              class="absolute top-2 right-2 min-h-[40px] px-3.5 rounded-[12px] bg-black/50 text-white text-[0.8125rem] font-medium hover:bg-black/70 backdrop-blur-md transition active:scale-[0.96] flex items-center gap-1 text-glass-sm">
+              <IconDownload class="w-4 h-4" /> 原图
             </button>
           </div>
         </div>
@@ -103,7 +114,7 @@
               class="mt-2 break-words text-[0.875rem] text-zinc-300 leading-relaxed whitespace-pre-wrap tracking-[-0.01em] text-glass-sm">{{ cleanDisplayText(result.description) }}</p>
           </div>
           <button @click="copyText(buildCopyText())"
-            class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-[14px] liquid-glass-inset text-zinc-400 text-[0.75rem] hover:text-white active:scale-[0.96] transition-all text-glass-sm"
+            class="shrink-0 flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-[14px] liquid-glass-inset text-zinc-400 text-[0.75rem] hover:text-white active:scale-[0.96] transition-all text-glass-sm"
             :class="{ 'text-ios-green border-ios-green/30 bg-ios-green/10': copied==='ok' }">
             <IconCheck v-if="copied==='ok'" class="w-3.5 h-3.5" />
             <IconCopy v-else class="w-3.5 h-3.5" /> {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制文案' }}
@@ -111,7 +122,7 @@
         </div>
         <div v-if="allDownloads.length > 1" class="mt-4 flex flex-wrap gap-2">
           <button v-for="(d, idx) in allDownloads" :key="idx" @click="downloadSingle(d.url, d.type)"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 hover:text-white hover:border-white/30 transition-all active:scale-[0.97] text-glass-sm">
+            class="inline-flex items-center gap-1 min-h-[40px] px-3.5 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 hover:text-white hover:border-white/30 transition-all active:scale-[0.97] text-glass-sm">
             <IconPhoto v-if="d.type === 'image'" class="w-3 h-3" />
             <IconVideo v-else class="w-3 h-3" /> {{ d.label }}
           </button>
@@ -136,13 +147,15 @@
 import { copyText as copyTextShared } from '../../lib/clipboard-copy';
 import { ref, computed, nextTick } from 'vue';
 import { useHead } from '@vueuse/head';
-import { IconChevronRight, IconSearch, IconLoader2, IconDownload, IconPhoto, IconVideo, IconCopy, IconCheck, IconLink, IconShieldCheck, IconAlertTriangle } from '@tabler/icons-vue';
+import { IconChevronRight, IconSearch, IconLoader2, IconDownload, IconPhoto, IconVideo, IconCopy, IconCheck, IconLink, IconShieldCheck, IconAlertTriangle, IconClipboardText, IconX } from '@tabler/icons-vue';
+import JSZip from 'jszip';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
 
 useHead({ title: '社交平台无水印解析下载 - proHub' });
-const inputRef = ref(null), inputUrl = ref(''), loading = ref(false), error = ref(''), result = ref(null), copied = ref(''), downloading = ref(false), toast = ref('');
+const inputRef = ref(null), inputUrl = ref(''), loading = ref(false), error = ref(''), result = ref(null), copied = ref(''), downloading = ref(false), toast = ref(''), downloadError = ref('');
+const failedImages = ref(new Set());
 const platformLabel = computed(() => ({ xiaohongshu:'小红书', douyin:'抖音', weibo:'微博', unknown:'网页' }[result.value?.platform] || '网页'));
 const VERSION_NOTICE_PATTERN = /版本过低[，,]\s*升级后可展示全部信息/g;
 function cleanDisplayText(value) {
@@ -175,7 +188,24 @@ async function reportFailure() {
   reported.value = true;
 }
 async function copyText(t) { copied.value = (await copyTextShared(t)) ? 'ok' : 'fail'; setTimeout(()=>{copied.value='';},2000); }
-function onImgError(e) { e.target.style.display='none'; }
+function onImgError(url) { failedImages.value = new Set(failedImages.value).add(url); }
+async function pasteFromClipboard() {
+  downloadError.value = '';
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) { downloadError.value = '剪贴板是空的，请手动粘贴链接'; return; }
+    inputUrl.value = text.trim();
+    inputRef.value?.focus();
+  } catch {
+    downloadError.value = '浏览器不允许读取剪贴板，请长按输入框手动粘贴';
+    inputRef.value?.focus();
+  }
+}
+function clearInput() {
+  inputUrl.value = ''; result.value = null; error.value = ''; toast.value = ''; downloadError.value = '';
+  failedImages.value = new Set();
+  inputRef.value?.focus();
+}
 const videoFailed = ref(false);
 const reported = ref(false);
 
@@ -212,13 +242,14 @@ async function downloadSingle(rawUrl, type = inferMediaType(rawUrl)) {
     const ext = extensionFromResponse(resp, blob, rawUrl, type);
     triggerBlobDownload(blob, `prohub_download_${Date.now()}${ext}`);
   } catch (e) {
-    error.value = e.message || '下载失败';
-    window.open(rawUrl, '_blank', 'noopener,noreferrer');
+    // 不打开原始链接冒充成功：明确报错，用户可重试
+    downloadError.value = `下载失败：${e.message || '网络错误'}，请重试`;
+    setTimeout(() => { downloadError.value = ''; }, 5000);
   }
 }
 async function handleParse() {
   const u = inputUrl.value.trim(); if(!u) return;
-  error.value=''; result.value=null; loading.value=true; reported.value=false;
+  error.value=''; result.value=null; loading.value=true; reported.value=false; downloadError.value=''; failedImages.value = new Set();
   try {
     const r = await fetch(`${apiConfig.baseURL}${apiConfig.endpoints.parse}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:u}) });
     const d = await r.json();
@@ -232,9 +263,13 @@ async function handleParse() {
 async function downloadAll() {
   const items = allDownloads.value;
   if (!items.length) return;
+  if (items.length === 1) { await downloadSingle(items[0].url, items[0].type); return; }
   downloading.value = true;
   toast.value = '';
-  let done = 0;
+  downloadError.value = '';
+  const zip = new JSZip();
+  const usedNames = new Set();
+  let done = 0, failed = 0;
   try {
     for (const item of items) {
       const url = item.type === 'video' ? proxyVideo(item.url) : proxyImage(item.url);
@@ -242,17 +277,27 @@ async function downloadAll() {
         const resp = await fetch(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const blob = await resp.blob();
-        const dlExt = extensionFromResponse(resp, blob, item.url, item.type);
-        triggerBlobDownload(blob, `${item.label || 'download'}${dlExt}`);
+        const ext = extensionFromResponse(resp, blob, item.url, item.type);
+        let name = `${item.label || 'download'}${ext}`;
+        let n = 2;
+        while (usedNames.has(name)) name = `${item.label || 'download'}-${n++}${ext}`;
+        usedNames.add(name);
+        zip.file(name, blob);
         done++;
       } catch {
-        window.open(item.url, '_blank');
+        failed++;
       }
     }
-    toast.value = done > 0 ? `已下载 ${done} 个文件` : '下载失败，请逐个下载';
-    setTimeout(() => { toast.value = ''; }, 3000);
+    if (!done) {
+      downloadError.value = '全部下载失败，请检查网络后重试，或逐个下载';
+      return;
+    }
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    await saveBlob(zipBlob, `prohub_download_${Date.now()}.zip`);
+    toast.value = failed ? `已打包 ${done} 个文件，${failed} 个失败未包含` : `已打包 ${done} 个文件为 ZIP`;
+    setTimeout(() => { toast.value = ''; }, 4000);
   } catch (e) {
-    toast.value = '下载中断，请重试';
+    downloadError.value = '打包下载失败，请重试';
   } finally {
     downloading.value = false;
   }

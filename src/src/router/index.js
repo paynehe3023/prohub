@@ -10,8 +10,8 @@ const routes = [
     component: Home,
     meta: {
       title: 'proHub - 全能在线工具箱',
-      description: 'proHub 全能工具箱 - 社交媒体无水印解析下载、文本处理、实用计算等一站式在线工具集合',
-      keywords: 'proHub,工具箱,在线工具,无水印下载,小红书解析,微博解析,文本处理,在线计算',
+      description: 'proHub 全能工具箱 - 无水印解析、证件照、剪贴板同步、开发运维、文本处理与实用计算，免费免登录在线工具集合',
+      keywords: 'proHub,工具箱,在线工具,无水印下载,证件照换底,剪贴板同步,开发运维工具,文本处理,在线计算',
     },
   },
   {

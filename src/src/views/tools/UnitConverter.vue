@@ -11,7 +11,7 @@
               纯前端 · 即时换算
             </div>
             <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">全能单位换算</h1>
-            <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">长度、重量、温度、面积、体积、速度、时间、数据存储与汇率，一站完成常用换算。</p>
+            <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">长度、重量、温度、面积、体积、速度、时间、数据存储、数据速率与汇率，一站完成常用换算（含斤/两、亩、里等国内常用单位）。</p>
           </div>
 
           <div>
@@ -39,7 +39,7 @@
 
         <div v-if="isCurrency" class="liquid-glass p-5 space-y-3">
           <div class="flex items-center justify-between gap-3"><div><h2 class="text-base font-semibold text-white text-glass">实时汇率</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">数据来自公开汇率接口，可配置 API 地址</p></div><button type="button" @click="loadRates" :disabled="ratesLoading" class="btn-ios btn-ios-glass">{{ ratesLoading ? '更新中…' : '刷新' }}</button></div>
-          <p v-if="ratesError" class="text-[0.8125rem] text-ios-red text-glass-sm">{{ ratesError }} 已使用本地缓存或内置汇率。</p>
+          <p v-if="ratesError" class="text-[0.8125rem] text-ios-red text-glass-sm">{{ ratesError }} 当前使用{{ ratesSource }}，仅供参考。</p>
           <p v-else class="text-[0.75rem] text-zinc-500 text-glass-sm">{{ ratesUpdated ? `更新时间：${ratesUpdated}` : '正在获取最新汇率…' }}</p>
         </div>
       </section>
@@ -66,7 +66,7 @@
 
 <script setup>
 import { copyText } from '../../lib/clipboard-copy';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconArrowsExchange, IconCopy, IconCheck } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -75,34 +75,43 @@ useHead({ title: '全能单位换算 - proHub', meta: [{ name: 'description', co
 
 const categories = [
   { key: 'length', label: '长度', hint: '米 / 英尺' }, { key: 'mass', label: '重量', hint: '千克 / 磅' }, { key: 'temperature', label: '温度', hint: '摄氏 / 华氏' }, { key: 'area', label: '面积', hint: '平方米 / 公顷' },
-  { key: 'volume', label: '体积', hint: '升 / 加仑' }, { key: 'speed', label: '速度', hint: '公里 / 英里' }, { key: 'time', label: '时间', hint: '秒 / 小时' }, { key: 'data', label: '数据存储', hint: '字节 / GiB' }, { key: 'currency', label: '汇率', hint: 'USD / CNY' },
+  { key: 'volume', label: '体积', hint: '升 / 加仑' }, { key: 'speed', label: '速度', hint: '公里 / 英里' }, { key: 'time', label: '时间', hint: '秒 / 小时' }, { key: 'data', label: '数据存储', hint: '字节 / GiB' }, { key: 'rate', label: '数据速率', hint: 'Mbps / MB/s' }, { key: 'currency', label: '汇率', hint: 'USD / CNY' },
 ];
 const definitions = {
-  length: [['mm', '毫米', 0.001], ['cm', '厘米', 0.01], ['m', '米', 1], ['km', '千米', 1000], ['in', '英寸', 0.0254], ['ft', '英尺', 0.3048], ['mi', '英里', 1609.344]],
-  mass: [['mg', '毫克', 0.000001], ['g', '克', 0.001], ['kg', '千克', 1], ['t', '吨', 1000], ['oz', '盎司', 0.028349523125], ['lb', '磅', 0.45359237]],
-  area: [['cm2', '平方厘米', 0.0001], ['m2', '平方米', 1], ['km2', '平方千米', 1000000], ['ha', '公顷', 10000], ['ft2', '平方英尺', 0.09290304], ['acre', '英亩', 4046.8564224]],
+  length: [['mm', '毫米', 0.001], ['cm', '厘米', 0.01], ['m', '米', 1], ['km', '千米', 1000], ['li', '里（市里）', 500], ['in', '英寸', 0.0254], ['ft', '英尺', 0.3048], ['mi', '英里', 1609.344]],
+  mass: [['mg', '毫克', 0.000001], ['g', '克', 0.001], ['liang', '两', 0.05], ['jin', '斤', 0.5], ['kg', '千克', 1], ['t', '吨', 1000], ['oz', '盎司', 0.028349523125], ['lb', '磅', 0.45359237]],
+  area: [['cm2', '平方厘米', 0.0001], ['m2', '平方米', 1], ['fen', '分（市分）', 2000 / 30], ['mu', '亩', 2000 / 3], ['ha', '公顷', 10000], ['km2', '平方千米', 1000000], ['ft2', '平方英尺', 0.09290304], ['acre', '英亩', 4046.8564224]],
   volume: [['ml', '毫升', 0.001], ['l', '升', 1], ['m3', '立方米', 1000], ['cm3', '立方厘米', 0.001], ['gal', '美制加仑', 3.785411784], ['cup', '杯', 0.2365882365]],
   speed: [['mps', '米/秒', 1], ['kph', '千米/小时', 0.2777777778], ['mph', '英里/小时', 0.44704], ['knot', '节', 0.5144444444]],
   time: [['ms', '毫秒', 0.001], ['s', '秒', 1], ['min', '分钟', 60], ['h', '小时', 3600], ['day', '天', 86400], ['week', '周', 604800]],
-  data: [['bit', '比特', 0.125], ['byte', '字节', 1], ['kb', 'KiB', 1024], ['mb', 'MiB', 1048576], ['gb', 'GiB', 1073741824], ['tb', 'TiB', 1099511627776]],
+  data: [['bit', '比特', 0.125], ['byte', '字节', 1], ['KB', 'KB（十进制）', 1000], ['kb', 'KiB（二进制）', 1024], ['MB', 'MB（十进制）', 1000000], ['mb', 'MiB（二进制）', 1048576], ['GB', 'GB（十进制）', 1000000000], ['gb', 'GiB（二进制）', 1073741824], ['TB', 'TB（十进制）', 1000000000000], ['tb', 'TiB（二进制）', 1099511627776]],
+  rate: [['bps', 'bps', 1], ['Kbps', 'Kbps', 1000], ['Mbps', 'Mbps（兆比特/秒）', 1000000], ['Gbps', 'Gbps', 1000000000], ['KBs', 'KB/s', 8000], ['MBs', 'MB/s（兆字节/秒）', 8000000], ['GBs', 'GB/s', 8000000000]],
 };
 const temperatureUnits = [['c', '摄氏度'], ['f', '华氏度'], ['k', '开尔文']];
 const fallbackRates = { USD: 1, CNY: 7.2, EUR: 0.92, JPY: 150, GBP: 0.79, HKD: 7.8, KRW: 1350, AUD: 1.52, CAD: 1.36 };
+const CURRENCY_NAMES = { CNY: '人民币', USD: '美元', EUR: '欧元', JPY: '日元', HKD: '港币', GBP: '英镑', KRW: '韩元', TWD: '新台币', AUD: '澳元', CAD: '加元', CHF: '瑞士法郎', SGD: '新加坡元', NZD: '新西兰元', THB: '泰铢', MYR: '马来西亚林吉特', IDR: '印尼盾', PHP: '菲律宾比索', VND: '越南盾', INR: '印度卢比', RUB: '俄罗斯卢布', BRL: '巴西雷亚尔', MXN: '墨西哥比索', ZAR: '南非兰特', TRY: '土耳其里拉', AED: '阿联酋迪拉姆', SAR: '沙特里亚尔', SEK: '瑞典克朗', NOK: '挪威克朗', DKK: '丹麦克朗', PLN: '波兰兹罗提' };
+const currencyLabel = (code) => (CURRENCY_NAMES[code] ? `${code} ${CURRENCY_NAMES[code]}` : code);
 const rateCacheKey = 'prohub-unit-converter-rates-v1';
-const categoryKey = ref('length'); const amount = ref(1); const fromUnit = ref('m'); const toUnit = ref('km'); const rates = ref(fallbackRates); const ratesUpdated = ref(''); const ratesError = ref(''); const ratesLoading = ref(false); const copyHint = ref('');
+const categoryKey = ref('length'); const amount = ref(1); const fromUnit = ref('m'); const toUnit = ref('km'); const rates = ref(fallbackRates); const ratesUpdated = ref(''); const ratesError = ref(''); const ratesLoading = ref(false); const copyHint = ref(''); const ratesSource = ref('内置参考汇率（非实时）'); const ratesRequested = ref(false);
 const isCurrency = computed(() => categoryKey.value === 'currency');
 const activeCategory = computed(() => categories.find((item) => item.key === categoryKey.value) || categories[0]);
-const activeUnits = computed(() => isCurrency.value ? Object.keys(rates.value).map((key) => [key, key]) : categoryKey.value === 'temperature' ? temperatureUnits : definitions[categoryKey.value].map((item) => item.slice(0, 2)));
+const activeUnits = computed(() => isCurrency.value ? Object.keys(rates.value).sort((a, b) => (CURRENCY_NAMES[a] ? 0 : 1) - (CURRENCY_NAMES[b] ? 0 : 1) || a.localeCompare(b)).map((key) => [key, currencyLabel(key)]) : categoryKey.value === 'temperature' ? temperatureUnits : definitions[categoryKey.value].map((item) => item.slice(0, 2)));
 const unitList = computed(() => activeUnits.value.map(([key, label]) => ({ key, label })));
 const fromUnitInfo = computed(() => unitList.value.find((item) => item.key === fromUnit.value) || unitList.value[0]); const toUnitInfo = computed(() => unitList.value.find((item) => item.key === toUnit.value) || unitList.value[1] || unitList.value[0]);
-const relationText = computed(() => activeCategory.value === 'temperature'
+const relationText = computed(() => categoryKey.value === 'temperature'
   ? '°F = °C × 9/5 + 32 · K = °C + 273.15'
   : `1 ${fromUnitInfo.value.label} = ${formatNumber(conversionFactor.value)} ${toUnitInfo.value.label}`);
 const conversionFactor = computed(() => isCurrency.value ? rates.value[toUnit.value] / rates.value[fromUnit.value] : convertValue(1, fromUnit.value, toUnit.value));
 const result = computed(() => convertValue(Number(amount.value) || 0, fromUnit.value, toUnit.value));
 const formattedResult = computed(() => formatNumber(result.value));
 
-function formatNumber(value) { if (!Number.isFinite(value)) return '—'; return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 8 }).format(value); }
+function formatNumber(value) {
+  if (!Number.isFinite(value)) return '—';
+  if (value !== 0 && (Math.abs(value) < 0.0001 || Math.abs(value) >= 1e12)) {
+    return value.toExponential(4).replace(/\.?0+e/, 'e');
+  }
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 8 }).format(value);
+}
 function convertValue(value, from, to) {
   if (isCurrency.value) return value * (rates.value[to] / rates.value[from]);
   if (categoryKey.value === 'temperature') { const c = from === 'c' ? value : from === 'f' ? (value - 32) * 5 / 9 : value - 273.15; return to === 'c' ? c : to === 'f' ? c * 9 / 5 + 32 : c + 273.15; }
@@ -114,9 +123,15 @@ function swapUnits() { const old = fromUnit.value; fromUnit.value = toUnit.value
 async function loadRates() {
   ratesLoading.value = true; ratesError.value = '';
   const url = import.meta.env.VITE_EXCHANGE_RATE_API_URL || 'https://open.er-api.com/v6/latest/USD';
-  try { const response = await fetch(url); if (!response.ok) throw new Error('网络请求失败'); const data = await response.json(); if (!data.rates || typeof data.rates.USD !== 'number') throw new Error('接口返回数据无效'); rates.value = data.rates; ratesUpdated.value = data.time_last_update_utc || new Date().toLocaleString('zh-CN'); localStorage.setItem(rateCacheKey, JSON.stringify({ rates: data.rates, updated: ratesUpdated.value })); } catch (error) { ratesError.value = '汇率更新失败'; try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } } finally { ratesLoading.value = false; }
+  try { const response = await fetch(url); if (!response.ok) throw new Error('网络请求失败'); const data = await response.json(); if (!data.rates || typeof data.rates.USD !== 'number') throw new Error('接口返回数据无效'); rates.value = data.rates; ratesSource.value = '实时汇率'; ratesUpdated.value = data.time_last_update_utc || new Date().toLocaleString('zh-CN'); localStorage.setItem(rateCacheKey, JSON.stringify({ rates: data.rates, updated: ratesUpdated.value })); } catch (error) { ratesError.value = '汇率更新失败'; try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } } finally { ratesLoading.value = false; }
 }
 async function copyResult() { copyHint.value = (await copyText(`${amount.value} ${fromUnitInfo.value.label} = ${formattedResult.value} ${toUnitInfo.value.label}`)) ? '已复制' : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); }
 watch(unitList, (units) => { if (!units.some((item) => item.key === fromUnit.value)) fromUnit.value = units[0]?.key; if (!units.some((item) => item.key === toUnit.value)) toUnit.value = units[1]?.key || units[0]?.key; }, { immediate: true });
-onMounted(() => { try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } loadRates(); });
+// 汇率懒加载：只有切到汇率类才读缓存并发请求，其他换算不打扰网络
+watch(categoryKey, (key) => {
+  if (key !== 'currency' || ratesRequested.value) return;
+  ratesRequested.value = true;
+  try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ }
+  loadRates();
+});
 </script>

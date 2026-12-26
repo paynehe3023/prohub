@@ -9,11 +9,15 @@
           </div>
           <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">表情包制作</h1>
         </div>
-        <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[18px] p-6 text-center cursor-pointer transition-colors">
+        <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[18px] p-6 text-center cursor-pointer transition-colors"
+          :class="dragging ? 'border-ios-blue bg-ios-blue/10' : ''"
+          @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
           <input type="file" class="hidden" accept="image/*" @change="onFile" />
           <IconUpload class="w-7 h-7 mx-auto text-zinc-400 mb-1.5" />
-          <span class="text-[0.875rem] text-zinc-300">{{ img ? '换一张图片' : '点击选择图片' }}</span>
+          <span class="text-[0.875rem] text-zinc-300">{{ img ? '换一张图片' : '点击选择、拖拽或 Ctrl+V 粘贴图片' }}</span>
         </label>
+        <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+        <p v-if="notice" class="text-[0.8125rem] text-ios-orange">{{ notice }}</p>
         <div class="space-y-3">
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">顶部文字</label>
@@ -42,8 +46,15 @@
             底部白条字幕模式（斗图经典款）
           </label>
         </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[0.8125rem] text-zinc-400 shrink-0">导出格式</span>
+          <button v-for="fmt in [{k:'jpeg',label:'JPG（体积小）'},{k:'png',label:'PNG（清晰）'}]" :key="fmt.k" type="button"
+            class="flex-1 min-h-[40px] rounded-[14px] text-[0.8125rem] font-medium transition-all"
+            :class="exportFormat === fmt.k ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'"
+            @click="exportFormat = fmt.k">{{ fmt.label }}</button>
+        </div>
         <button type="button" :disabled="!img" @click="download"
-          class="w-full py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
+          class="w-full py-3 min-h-[44px] rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
           下载表情包
         </button>
       </section>
@@ -57,7 +68,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { IconMoodSmile, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
@@ -70,36 +81,100 @@ const fontScale = ref(10);
 const fill = ref('#ffffff');
 const stroke = ref('#000000');
 const bottomBar = ref(false);
+const exportFormat = ref('jpeg');
+const error = ref('');
+const notice = ref('');
+const dragging = ref(false);
 
-async function onFile(e) {
+async function loadFile(f) {
+  if (!f) return;
+  error.value = ''; notice.value = '';
+  if (!f.type.startsWith('image/')) {
+    error.value = '这不是图片文件，请选择 JPG/PNG/WebP/GIF 图片';
+    return;
+  }
+  const animated = /image\/(gif|webp|avif)/i.test(f.type) || /\.(gif|webp)$/i.test(f.name || '');
+  try {
+    const bmp = await createImageBitmap(f);
+    img.value = bmp;
+    if (animated) notice.value = '动图将只取第一帧制作表情包，导出为静态图';
+    await nextTick();
+    draw();
+  } catch {
+    error.value = /hei[cf]/i.test(f.type + ' ' + (f.name || ''))
+      ? '这张 HEIC 照片当前浏览器解不开，请先在相册里转成 JPG 再导入，或换 Chrome/Safari 新版试试'
+      : '图片读取失败，可能已损坏或格式不受支持，请换一张 JPG/PNG 图片';
+  }
+}
+function onFile(e) {
   const f = e.target.files[0];
   e.target.value = '';
-  if (!f) return;
-  const bmp = await createImageBitmap(f);
-  img.value = bmp;
-  await nextTick();
-  draw();
+  void loadFile(f);
+}
+function onDrop(e) {
+  dragging.value = false;
+  void loadFile(e.dataTransfer?.files?.[0]);
+}
+function onPaste(e) {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+  if (item) void loadFile(item.getAsFile());
+}
+onMounted(() => window.addEventListener('paste', onPaste));
+onBeforeUnmount(() => window.removeEventListener('paste', onPaste));
+
+// 按宽度自动换行：逐字测量分行（中文无空格也能断），单行仍超宽时再缩字号兜底。
+// 返回实际行数。anchor=top 时第一行在 y、后续向下；anchor=bottom 时最后一行在 y、前面行向上排，避免顶/底字互相重叠。
+function wrapLines(ctx, text, maxW) {
+  const lines = [];
+  for (const paragraph of String(text).split('\n')) {
+    if (!paragraph) { lines.push(''); continue; }
+    let current = '';
+    for (const ch of paragraph) {
+      if (current && ctx.measureText(current + ch).width > maxW) {
+        // 英文优先在最后一个空格处断行，避免把单词劈开；中文无空格则逐字断
+        const lastSpace = current.lastIndexOf(' ');
+        if (lastSpace > 0 && ch !== ' ') {
+          lines.push(current.slice(0, lastSpace));
+          current = current.slice(lastSpace + 1) + ch;
+        } else {
+          lines.push(current.trimEnd());
+          current = ch.trimStart() ? ch : '';
+        }
+      } else {
+        current += ch;
+      }
+    }
+    if (current.trim()) lines.push(current.trimEnd());
+  }
+  return lines.length ? lines : [''];
 }
 
-function drawText(ctx, text, x, y, fontSize) {
-  if (!text) return;
-  ctx.font = `900 ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
+function drawText(ctx, text, x, y, fontSize, anchor = 'top') {
+  if (!text) return 0;
+  const font = (size) => `900 ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+  ctx.font = font(fontSize);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(2, fontSize / 7);
   ctx.strokeStyle = stroke.value;
   ctx.fillStyle = fill.value;
-  // 按宽度自动缩小
   const maxW = ctx.canvas.width * 0.94;
-  const w = ctx.measureText(text).width;
-  if (w > maxW) {
-    const size = Math.floor(fontSize * maxW / w);
-    ctx.font = `900 ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
-    ctx.lineWidth = Math.max(2, size / 7);
+  let size = fontSize;
+  let lines = wrapLines(ctx, text, maxW);
+  // 行数过多（>4）时适当缩字号，避免文字盖满整图
+  while (lines.length > 4 && size > 12) {
+    size = Math.floor(size * 0.85);
+    ctx.font = font(size);
+    lines = wrapLines(ctx, text, maxW);
   }
-  ctx.strokeText(text, x, y);
-  ctx.fillText(text, x, y);
+  const lineHeight = size * 1.18;
+  ctx.lineWidth = Math.max(2, size / 7);
+  lines.forEach((line, i) => {
+    const ly = anchor === 'bottom' ? y - (lines.length - 1 - i) * lineHeight : y + i * lineHeight;
+    ctx.strokeText(line, x, ly);
+    ctx.fillText(line, x, ly);
+  });
+  return lines.length;
 }
 
 function draw() {
@@ -110,7 +185,14 @@ function draw() {
   const w = Math.round(img.value.width * scale);
   const h = Math.round(img.value.height * scale);
   const fontSize = Math.round(w * fontScale.value / 100);
-  const barH = bottomBar.value && bottomText.value ? Math.round(fontSize * 1.9) : 0;
+  // 白条高度按换行行数算
+  let barLines = [];
+  if (bottomBar.value && bottomText.value) {
+    const measureCtx = document.createElement('canvas').getContext('2d');
+    measureCtx.font = `700 ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    barLines = wrapLines(measureCtx, bottomText.value, w * 0.94);
+  }
+  const barH = barLines.length ? Math.round(fontSize * 1.18 * barLines.length + fontSize * 0.7) : 0;
   canvas.width = w;
   canvas.height = h + barH;
   const ctx = canvas.getContext('2d');
@@ -123,22 +205,35 @@ function draw() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#111111';
-    const maxW = w * 0.94;
-    const tw = ctx.measureText(bottomText.value).width;
-    if (tw > maxW) ctx.font = `700 ${Math.floor(fontSize * maxW / tw)}px "PingFang SC","Microsoft YaHei",sans-serif`;
-    ctx.fillText(bottomText.value, w / 2, h + barH / 2);
+    const lineHeight = fontSize * 1.18;
+    barLines.forEach((line, i) => {
+      ctx.fillText(line, w / 2, h + barH / 2 + (i - (barLines.length - 1) / 2) * lineHeight);
+    });
     fill.value = oldFill; stroke.value = oldStroke;
   } else {
-    drawText(ctx, bottomText.value, w / 2, h - fontSize * 0.85, fontSize);
+    drawText(ctx, bottomText.value, w / 2, h - fontSize * 0.85, fontSize, 'bottom');
   }
-  drawText(ctx, topText.value, w / 2, fontSize * 0.85, fontSize);
+  drawText(ctx, topText.value, w / 2, fontSize * 0.85, fontSize, 'top');
 }
 
 watch([topText, bottomText, fontScale, fill, stroke, bottomBar], draw);
 
 function download() {
-  canvasRef.value.toBlob(async (blob) => {
-    if (blob) await saveBlob(blob, 'meme.png');
-  }, 'image/png');
+  const isJpeg = exportFormat.value === 'jpeg';
+  // JPG 无透明通道：先填白底再导出，避免透明区域变黑
+  let source = canvasRef.value;
+  if (isJpeg) {
+    const flat = document.createElement('canvas');
+    flat.width = source.width; flat.height = source.height;
+    const fctx = flat.getContext('2d');
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(0, 0, flat.width, flat.height);
+    fctx.drawImage(source, 0, 0);
+    source = flat;
+  }
+  source.toBlob(async (blob) => {
+    if (blob) await saveBlob(blob, isJpeg ? 'meme.jpg' : 'meme.png');
+    else error.value = '导出失败，请重试';
+  }, isJpeg ? 'image/jpeg' : 'image/png', 0.92);
 }
 </script>

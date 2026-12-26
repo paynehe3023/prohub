@@ -115,7 +115,7 @@
           <div v-if="!files.length" class="py-8 text-center text-xs text-zinc-500">还没有图片</div>
           <div v-else class="space-y-2 max-h-72 overflow-y-auto pr-1">
             <div
-              v-for="image in files"
+              v-for="(image, imageIndex) in files"
               :key="image.id"
               class="w-full flex items-center gap-3 rounded-[16px] p-2 text-left transition-colors cursor-pointer"
               :class="selectedId === image.id ? 'bg-ios-blue/20 ring-1 ring-ios-blue/50' : 'liquid-glass-inset hover:bg-white/10'"
@@ -125,6 +125,10 @@
               <span class="min-w-0 flex-1 pointer-events-none">
                 <span class="block truncate text-xs text-white text-glass">{{ image.name }}</span>
                 <span class="block text-[0.6875rem] text-zinc-500 mt-1">{{ image.naturalWidth }} × {{ image.naturalHeight }} · {{ formatBytes(image.size) }}</span>
+              </span>
+              <span class="shrink-0 flex flex-col">
+                <button type="button" class="w-9 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="上移（拼接顺序）" aria-label="上移" :disabled="imageIndex === 0" @click.stop.prevent="moveImage(imageIndex, -1)">↑</button>
+                <button type="button" class="w-9 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="下移（拼接顺序）" aria-label="下移" :disabled="imageIndex === files.length - 1" @click.stop.prevent="moveImage(imageIndex, 1)">↓</button>
               </span>
               <button
                 type="button"
@@ -402,6 +406,7 @@
                 <input v-model="qrGenBg" type="color" class="mt-1 w-full h-9 rounded-xl liquid-glass-inset cursor-pointer" @input="renderQrGen" />
               </label>
             </div>
+            <p v-if="qrGenContrastWarning" class="rounded-xl border border-ios-orange/40 bg-ios-orange/10 px-3 py-2 text-[0.6875rem] text-ios-orange">{{ qrGenContrastWarning }}</p>
             <p v-if="qrGenError" class="rounded-xl border border-ios-red/40 bg-ios-red/10 px-3 py-2 text-[0.6875rem] text-ios-red">{{ qrGenError }}</p>
           </div>
 
@@ -437,6 +442,10 @@
           <button v-if="activeTab === 'compose'" type="button" class="w-full btn-ios btn-ios-glass justify-center" :disabled="!currentImage || isProcessing" @click="createNineGridAndScroll">
             生成九宫格
           </button>
+          <button v-if="(activeTab === 'compress' || activeTab === 'convert') && files.length > 1" type="button" class="w-full btn-ios btn-ios-glass justify-center" :disabled="isProcessing" @click="processBatch">
+            {{ isProcessing && batchProgress ? batchProgress : `批量${activeTab === 'compress' ? '压缩' : '转换'}全部 ${files.length} 张并打包 ZIP` }}
+          </button>
+          <p v-if="(activeTab === 'compress' || activeTab === 'convert') && files.length > 1" class="text-[0.6875rem] text-zinc-500">批量按当前参数处理队列全部图片（原尺寸，不含裁剪/打码），单张失败不中断。</p>
         </section>
       </aside>
 
@@ -689,6 +698,7 @@ const selectedId = ref<string | null>(null);
 const activeTab = ref<StudioTab>('compress');
 const dragging = ref(false);
 const isProcessing = ref(false);
+const batchProgress = ref('');
 const errorMessage = ref('');
 const toastMessage = ref('');
 const viewMode = ref<'original' | 'editing' | 'processed'>('original');
@@ -1072,6 +1082,13 @@ function removeImage(imageId: string): void {
   if (!files.value.length) initializeImageState();
 }
 
+function moveImage(index: number, delta: number): void {
+  const target = index + delta;
+  if (target < 0 || target >= files.value.length) return;
+  const [moved] = files.value.splice(index, 1);
+  files.value.splice(target, 0, moved);
+}
+
 function clearAll(): void {
   saveImageState(selectedId.value);
   files.value.forEach((image) => URL.revokeObjectURL(image.sourceUrl));
@@ -1125,8 +1142,14 @@ async function decodeImageFile(file: File): Promise<StudioImage> {
 
 async function addFiles(fileList: File[]): Promise<void> {
   const imageFiles = fileList.filter((file) => file.type.startsWith('image/') || isHeic(file));
-  if (!imageFiles.length) return;
-  errorMessage.value = '';
+  const rejected = fileList.length - imageFiles.length;
+  if (!imageFiles.length) {
+    if (fileList.length) errorMessage.value = '拖入的不是图片文件，已忽略。请拖入 JPG/PNG/WebP/HEIC 等图片。';
+    return;
+  }
+  errorMessage.value = rejected > 0 ? `有 ${rejected} 个非图片文件已忽略，其余图片正常导入。` : '';
+  const animatedCount = imageFiles.filter((file) => /image\/(gif|webp|avif)/i.test(file.type) || /\.(gif|webp)$/i.test(file.name)).length;
+  if (animatedCount > 0) setStatus(`检测到 ${animatedCount} 张动图（GIF/动态 WebP），将只处理第一帧，导出为静态图`);
   const addedImages: StudioImage[] = [];
   for (const file of imageFiles) {
     try {
@@ -1184,6 +1207,29 @@ const qrGenFg = ref('#000000');
 const qrGenBg = ref('#ffffff');
 const qrGenDataUrl = ref('');
 const qrGenError = ref('');
+
+function relativeLuminance(hex: string): number {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return 0;
+  const value = parseInt(match[1], 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(first: string, second: string): number {
+  const lighter = Math.max(relativeLuminance(first), relativeLuminance(second));
+  const darker = Math.min(relativeLuminance(first), relativeLuminance(second));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const qrGenContrastWarning = computed(() => {
+  const ratio = contrastRatio(qrGenFg.value, qrGenBg.value);
+  if (ratio >= 3) return '';
+  return `前景与背景对比度只有 ${ratio.toFixed(1)}:1（建议 ≥3:1），生成的二维码可能扫不出来，请加深前景或调亮背景。`;
+});
 
 async function renderQrGen(): Promise<void> {
   const text = qrGenText.value.trim();
@@ -1258,6 +1304,29 @@ function looksLikeValidQrPayload(t: string): boolean {
   // 纯 base64 / 数字串 / 短 ID（部分银行、聚合码使用 token 式二维码）：长度 6-4096
   if (/^[A-Za-z0-9\-_=+.~@#/:?&%]{6,4096}$/.test(v)) return true;
   return false;
+}
+
+// 收款码槽位特征校验：能明确判断平台时才拦截，聚合码/银行码等无法判断的放行。
+// 微信特征：wxp://、weixin://、wx.tenpay.com、pay.weixin.qq.com；
+// 支付宝特征：alipayqr://、alipays://、qr.alipay.com、render.alipay.com、alipay.com。
+function qrPlatformOf(text: string): 'wechat' | 'alipay' | 'unknown' {
+  const value = text.trim().toLowerCase();
+  if (/^(wxp|weixin|wx):\/\//.test(value) || value.includes('tenpay.com') || value.includes('pay.weixin.qq.com')) return 'wechat';
+  if (/^(alipayqr|alipays|alipay):\/\//.test(value) || value.includes('alipay.com')) return 'alipay';
+  return 'unknown';
+}
+
+function validateQrSlots(alipayText: string, wechatText: string): string {
+  const alipayPlatform = qrPlatformOf(alipayText);
+  const wechatPlatform = qrPlatformOf(wechatText);
+  if (alipayPlatform === 'wechat' && wechatPlatform === 'alipay') {
+    return '两个收款码好像放反了：支付宝位是微信码、微信位是支付宝码，请对调后重新合并。';
+  }
+  if (alipayPlatform === 'wechat') return '支付宝位上传的是微信收款码，请换成支付宝收款码（或检查是否放反）。';
+  if (wechatPlatform === 'alipay') return '微信位上传的是支付宝收款码，请换成微信收款码（或检查是否放反）。';
+  if (alipayPlatform === 'alipay' && wechatPlatform === 'alipay') return '两个都是支付宝收款码，微信位请换成微信收款码。';
+  if (alipayPlatform === 'wechat' && wechatPlatform === 'wechat') return '两个都是微信收款码，支付宝位请换成支付宝收款码。';
+  return '';
 }
 
 function triggerQrPick(which: 'alipay' | 'wechat'): void {
@@ -1413,6 +1482,8 @@ async function mergeQRCodes(): Promise<void> {
     if (!looksLikeValidQrPayload(alipayText) || !looksLikeValidQrPayload(wechatText)) {
       throw new Error('识别结果不是有效的二维码内容，请上传清晰完整的收款码或链接二维码');
     }
+    const slotError = validateQrSlots(alipayText, wechatText);
+    if (slotError) throw new Error(slotError);
 
     // 生成跳转链接：/pay-merge 页会按扫码环境（微信/支付宝 UA）自动跳转对应付款，
     // 这是"一个二维码同时支持微信+支付宝付款"的实现方式。
@@ -2615,6 +2686,58 @@ async function runPrimaryAction(): Promise<void> {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '图片处理失败';
   } finally {
+    isProcessing.value = false;
+  }
+}
+
+async function processBatch(): Promise<void> {
+  if (isProcessing.value || files.value.length < 2) return;
+  const tab = activeTab.value;
+  if (tab !== 'compress' && tab !== 'convert') return;
+  isProcessing.value = true;
+  errorMessage.value = '';
+  const zip = new JSZip();
+  const usedNames = new Set<string>();
+  const failures: string[] = [];
+  let done = 0;
+  try {
+    for (let index = 0; index < files.value.length; index += 1) {
+      const image = files.value[index];
+      batchProgress.value = `批量处理中 ${index + 1}/${files.value.length}：${image.name}`;
+      await nextFrame();
+      try {
+        const canvas = renderSourceCanvas(image, { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }, image.naturalWidth, image.naturalHeight);
+        let blob: Blob;
+        if (tab === 'compress') {
+          const targetKb = Math.max(10, Number(targetKB.value) || 200);
+          blob = (await compressToTarget(canvas, targetKb * 1024)).blob;
+        } else if (outputFormat.value === 'image/jpeg' && exifPolicy.value !== 'strip') {
+          const dataUrl = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', outputQuality.value), image.file);
+          blob = dataUrlToBlob(dataUrl);
+        } else {
+          blob = await canvasToBlob(canvas, outputFormat.value, outputQuality.value);
+        }
+        const baseName = image.name.replace(/\.[^.]+$/, '') || `image-${index + 1}`;
+        const ext = extensionForMime(blob.type || (tab === 'compress' ? 'image/jpeg' : outputFormat.value));
+        let fileName = `${baseName}-${tab === 'compress' ? 'compressed' : 'converted'}.${ext}`;
+        let suffix = 2;
+        while (usedNames.has(fileName)) fileName = `${baseName}-${tab === 'compress' ? 'compressed' : 'converted'}-${suffix++}.${ext}`;
+        usedNames.add(fileName);
+        zip.file(fileName, blob);
+        done += 1;
+      } catch {
+        failures.push(image.name);
+      }
+    }
+    if (!done) throw new Error('批量处理全部失败，请逐张处理排查');
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    downloadBlob(zipBlob, `prohub-images-${tab}-${Date.now()}.zip`);
+    setStatus(failures.length ? `已打包 ${done} 张，${failures.length} 张失败未包含` : `已批量${tab === 'compress' ? '压缩' : '转换'} ${done} 张并打包 ZIP`);
+    if (failures.length) errorMessage.value = `以下图片处理失败未打包：${failures.join('、')}`;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '批量处理失败';
+  } finally {
+    batchProgress.value = '';
     isProcessing.value = false;
   }
 }

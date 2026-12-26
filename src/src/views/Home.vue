@@ -9,7 +9,7 @@
         你的<span class="text-ios-blue">全能工具箱</span>
       </h1>
       <p class="mt-3 md:mt-5 text-[0.9375rem] md:text-lg font-medium hero-text-soft leading-relaxed tracking-[-0.01em] max-w-xl mx-auto">
-        社交媒体无水印解析 · 文本处理 · 图片工具 · 实用计算<br/>
+        社交媒体无水印解析 · 开发运维 · 图片工具 · 文本与实用计算<br/>
         一站解决，无需安装，即开即用
       </p>
 

@@ -20,11 +20,20 @@
       </div>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
 
-      <div v-if="result" class="rounded-[16px] liquid-glass-inset p-4 flex flex-wrap items-center gap-3">
-        <a :href="result" target="_blank" rel="noopener" class="flex-1 min-w-0 break-all font-mono text-ios-blue">{{ result }}</a>
-        <button type="button" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="copy(result)">
-          {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}
-        </button>
+      <div v-if="result" class="rounded-[16px] liquid-glass-inset p-4 space-y-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <a :href="result" target="_blank" rel="noopener" class="flex-1 min-w-0 break-all font-mono text-ios-blue">{{ result }}</a>
+          <button type="button" class="px-4 py-2 min-h-[40px] rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition" @click="copy(result)">
+            {{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}
+          </button>
+        </div>
+        <div v-if="qrDataUrl" class="flex flex-wrap items-center gap-4">
+          <img :src="qrDataUrl" alt="短链接二维码" class="w-36 h-36 rounded-[14px] bg-white p-2" />
+          <div class="space-y-2">
+            <p class="text-[0.8125rem] text-zinc-400">扫码打开短链接，适合印刷、海报和线下分享。</p>
+            <button type="button" class="px-4 min-h-[40px] rounded-full liquid-glass-inset text-zinc-100 text-[0.875rem] font-medium active:scale-[0.97] transition" @click="downloadQr">下载二维码 PNG</button>
+          </div>
+        </div>
       </div>
 
       <div v-if="history.length" class="space-y-2">
@@ -49,12 +58,15 @@ import { ref, onMounted } from 'vue';
 import { IconLink, IconCopy } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { apiConfig } from '../../config/api';
+import QRCode from 'qrcode';
+import { saveBlob } from '../../lib/download';
 
 const input = ref('');
 const busy = ref(false);
 const error = ref('');
 const result = ref('');
 const copied = ref('');
+const qrDataUrl = ref('');
 const KEY = 'prohub-short-history';
 const history = ref((() => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } })());
 
@@ -65,7 +77,7 @@ async function copy(t) {
 }
 
 async function create() {
-  busy.value = true; error.value = ''; result.value = '';
+  busy.value = true; error.value = ''; result.value = ''; qrDataUrl.value = '';
   try {
     const r = await fetch(`${apiConfig.baseURL}/short`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -74,6 +86,9 @@ async function create() {
     const d = await r.json();
     if (!r.ok || !d.ok) throw new Error(d.error || '生成失败');
     result.value = `${location.origin}${d.path}`;
+    try {
+      qrDataUrl.value = await QRCode.toDataURL(result.value, { width: 512, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+    } catch { qrDataUrl.value = ''; }
     history.value = [{ id: d.id, short: result.value, long: input.value.trim(), clicks: 0 }, ...history.value].slice(0, 20);
     try { localStorage.setItem(KEY, JSON.stringify(history.value)); } catch {}
   } catch (e) {
@@ -81,6 +96,11 @@ async function create() {
   } finally {
     busy.value = false;
   }
+}
+async function downloadQr() {
+  if (!qrDataUrl.value) return;
+  const blob = await (await fetch(qrDataUrl.value)).blob();
+  await saveBlob(blob, 'short-link-qrcode.png');
 }
 function saveHistory() { try { localStorage.setItem(KEY, JSON.stringify(history.value)); } catch {} }
 async function remove(h) {

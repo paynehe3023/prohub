@@ -29,6 +29,27 @@ export function parseMask(input) {
   throw new Error('掩码不连续（1 和 0 混排），不是合法子网掩码');
 }
 
+// 特殊网段标注：私网/回环/CGNAT/链路本地/组播/保留/文档示例/公网
+export function classifyIpv4(ipStr) {
+  const ip = typeof ipStr === 'number' ? ipStr >>> 0 : parseIpv4(ipStr);
+  if (ip === null) return null;
+  const inRange = (base, prefix) => {
+    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+    return ((ip & mask) >>> 0) === ((parseIpv4(base) & mask) >>> 0);
+  };
+  if (ip === 0xffffffff) return '广播地址';
+  if (inRange('0.0.0.0', 8)) return '本机/未指定（0.0.0.0/8）';
+  if (inRange('10.0.0.0', 8) || inRange('172.16.0.0', 12) || inRange('192.168.0.0', 16)) return '私网';
+  if (inRange('127.0.0.0', 8)) return '回环';
+  if (inRange('169.254.0.0', 16)) return '链路本地（APIPA）';
+  if (inRange('100.64.0.0', 10)) return 'CGNAT 运营商级 NAT';
+  if (inRange('192.0.2.0', 24) || inRange('198.51.100.0', 24) || inRange('203.0.113.0', 24)) return '文档示例网段（TEST-NET）';
+  if (inRange('198.18.0.0', 15)) return '基准测试网段';
+  if (inRange('224.0.0.0', 4)) return '组播';
+  if (inRange('240.0.0.0', 4)) return '保留';
+  return '公网';
+}
+
 export function subnetInfo(ipStr, prefix) {
   const ip = parseIpv4(ipStr);
   if (ip === null) throw new Error('IP 地址格式不对，例如 192.168.1.10');
@@ -49,7 +70,8 @@ export function subnetInfo(ipStr, prefix) {
     lastHost: ipv4ToString(p >= 31 ? broadcast : broadcast - 1),
     total, usable,
     ipClass: ip >>> 24 < 128 ? 'A' : ip >>> 24 < 192 ? 'B' : ip >>> 24 < 224 ? 'C' : ip >>> 24 < 240 ? 'D（组播）' : 'E（保留）',
-    isPrivate: /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ipv4ToString(ip)),
+    isPrivate: classifyIpv4(ip) === '私网',
+    special: classifyIpv4(ip),
     binary: [24, 16, 8, 0].map((s) => ((ip >>> s) & 255).toString(2).padStart(8, '0')).join('.'),
   };
 }
@@ -129,17 +151,21 @@ const OUI = {
 };
 export function lookupMac(input) {
   const hex = String(input).trim().toUpperCase().replace(/[^0-9A-F]/g, '');
-  if (hex.length !== 12) throw new Error('MAC 应为 12 位十六进制，如 AA:BB:CC:DD:EE:FF');
+  if (hex.length !== 12 && hex.length !== 6) {
+    throw new Error('MAC 应为 12 位十六进制（如 AA:BB:CC:DD:EE:FF），或只填 6 位 OUI 前缀查厂商（如 00:50:56）');
+  }
   const bytes = hex.match(/.{2}/g);
+  const ouiOnly = hex.length === 6;
   const mac = bytes.join(':');
   const first = parseInt(bytes[0], 16);
   return {
     mac,
+    ouiOnly,
     vendor: OUI[bytes.slice(0, 3).join(':')] || null,
     oui: bytes.slice(0, 3).join(':'),
     isMulticast: !!(first & 1),
     isLocal: !!(first & 2),
-    formats: {
+    formats: ouiOnly ? {} : {
       colon: mac,
       hyphen: bytes.join('-'),
       cisco: `${hex.slice(0, 4)}.${hex.slice(4, 8)}.${hex.slice(8)}`.toLowerCase(),
@@ -152,9 +178,14 @@ export function generateMac({ local = true, prefix = '' } = {}) {
   const rand = new Uint8Array(6);
   crypto.getRandomValues(rand);
   let bytes = [...rand];
-  const pHex = prefix.toUpperCase().replace(/[^0-9A-F]/g, '');
-  if (pHex.length >= 6) {
-    bytes = [...pHex.slice(0, 6).match(/.{2}/g).map((h) => parseInt(h, 16)), ...bytes.slice(3)];
+  const rawPrefix = String(prefix || '').trim();
+  if (rawPrefix) {
+    const pHex = rawPrefix.toUpperCase().replace(/[:\-\s.]/g, '');
+    if (/[^0-9A-F]/.test(pHex)) throw new Error(`厂商前缀含非十六进制字符：${rawPrefix}，应如 00:50:56`);
+    if (pHex.length !== 6) throw new Error(`厂商前缀需为完整 3 字节（6 位十六进制），如 00:50:56；你填的是 ${pHex.length} 位，已停止生成而不是忽略前缀`);
+    const firstByte = parseInt(pHex.slice(0, 2), 16);
+    if (firstByte & 1) throw new Error(`前缀 ${rawPrefix} 首字节最低位为 1，是组播地址段，不能用作网卡 MAC，已停止生成`);
+    bytes = [...pHex.match(/.{2}/g).map((h) => parseInt(h, 16)), ...bytes.slice(3)];
   } else {
     bytes[0] = (bytes[0] & 0xfc) | (local ? 0x02 : 0x00); // 单播 + 本地管理位
   }

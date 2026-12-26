@@ -21,6 +21,18 @@
         <label class="flex items-center gap-2 text-[0.8125rem] text-zinc-300 cursor-pointer select-none">
           <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="lineNumbers" /> 行号
         </label>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[0.8125rem] text-zinc-400">字号</span>
+          <button v-for="fs in [12, 14, 16]" :key="fs" type="button" @click="fontSizeOpt = fs"
+            class="px-2.5 min-h-[36px] rounded-full text-[0.8125rem] font-medium transition-all"
+            :class="fontSizeOpt === fs ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ fs }}</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[0.8125rem] text-zinc-400">内边距</span>
+          <button v-for="pd in padOptions" :key="pd.key" type="button" @click="padOpt = pd.key"
+            class="px-2.5 min-h-[36px] rounded-full text-[0.8125rem] font-medium transition-all"
+            :class="padOpt === pd.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ pd.label }}</button>
+        </div>
       </div>
       <div class="rounded-[18px] overflow-auto liquid-glass-inset p-3">
         <canvas ref="canvasEl" class="max-w-full h-auto rounded-[12px]"></canvas>
@@ -43,6 +55,13 @@ const code = ref('docker run -d \\\n  --name prohub \\\n  -p 3000:3000 \\\n  --r
 const title = ref('terminal');
 const theme = ref('dark');
 const lineNumbers = ref(false);
+const fontSizeOpt = ref(14);
+const padOpt = ref('normal');
+const padOptions = [
+  { key: 'compact', label: '紧凑' },
+  { key: 'normal', label: '标准' },
+  { key: 'roomy', label: '宽松' },
+];
 const canvasEl = ref(null);
 const themes = [
   { key: 'dark', label: '深色' },
@@ -51,12 +70,34 @@ const themes = [
 ];
 
 // 极简语法着色：注释/字符串/数字/关键字
+// # 注释启发规则（避免误判 CSS 颜色与 C 预处理）：
+//   1. # 后紧跟 3/4/6/8 位十六进制且其后不是字母数字/下划线（如 #ff0000、#fff）→ CSS 颜色，不算注释；
+//   2. #include / #define / #pragma / #ifdef 等预处理指令 → 不算注释（按普通/关键字着色）；
+//   3. 行首 # 后跟空格（# 注释）、或 # 后跟非十六进制字符 → 注释；
+//   4. 其余 #xxx（如 #TODO、#fffabc 后的字母续连）按注释处理，与 shell/Python 习惯一致。
+function isHashComment(line, index) {
+  const rest = line.slice(index + 1);
+  if (/^(include|define|pragma|ifdef|ifndef|endif|else|elif|error|warning|undef|if)\b/.test(rest)) return false;
+  if (/^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-zA-Z_])/.test(rest)) return false;
+  return true;
+}
 function tokenizeLine(line) {
   const tokens = [];
-  const re = /(#[^\n]*|\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|await|async|def|print|echo|sudo|docker|git|npm|cd|ls|mkdir|rm|cp|mv|cat|grep|curl|ssh|systemctl)\b/g;
+  const re = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|await|async|def|print|echo|sudo|docker|git|npm|cd|ls|mkdir|rm|cp|mv|cat|grep|curl|ssh|systemctl)\b|(#)/g;
   let last = 0, m;
   while ((m = re.exec(line))) {
     if (m.index > last) tokens.push({ text: line.slice(last, m.index), kind: 'plain' });
+    if (m[5]) {
+      // # 分支：是注释则整行剩余为注释；不是（CSS 颜色/预处理）则只输出 # 本身继续扫描
+      if (isHashComment(line, m.index)) {
+        tokens.push({ text: line.slice(m.index), kind: 'comment' });
+        last = line.length;
+        break;
+      }
+      tokens.push({ text: '#', kind: 'plain' });
+      last = m.index + 1;
+      continue;
+    }
     const kind = m[1] ? 'comment' : m[2] ? 'string' : m[3] ? 'number' : 'keyword';
     tokens.push({ text: m[0], kind });
     last = m.index + m[0].length;
@@ -80,7 +121,7 @@ function draw() {
   const canvas = canvasEl.value;
   if (!canvas) return;
   const lines = code.value.replace(/\t/g, '  ').split('\n');
-  const fontSize = 15, lineHeight = 23, pad = 22, barH = 42;
+  const fontSize = fontSizeOpt.value, lineHeight = Math.round(fontSize * 1.55), pad = { compact: 14, normal: 22, roomy: 34 }[padOpt.value] ?? 22, barH = 42;
   const font = `${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
   const measure = document.createElement('canvas').getContext('2d');
   measure.font = font;
@@ -149,7 +190,7 @@ function draw() {
     }
   });
 }
-watch([code, title, theme, lineNumbers], () => nextTick(draw));
+watch([code, title, theme, lineNumbers, fontSizeOpt, padOpt], () => nextTick(draw));
 onMounted(draw);
 async function save() {
   draw();

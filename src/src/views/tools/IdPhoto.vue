@@ -1,7 +1,7 @@
 <template>
-  <div class="theme-page min-h-dvh py-8 px-4">
-    <div class="max-w-4xl mx-auto">
-      <BackButton class="mb-5" />
+  <div class="theme-page max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+    <div>
+      <BreadcrumbNav label="证件照一键换底" />
       <!-- Header -->
       <div class="text-center mb-8">
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white mb-4 shadow-lg shadow-blue-500/20">
@@ -279,7 +279,7 @@
 import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import BackButton from '../../components/BackButton.vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import {
   IconUpload, IconPhoto, IconPhotoShield, IconCheck, IconPalette,
   IconEye, IconDownload, IconRefresh, IconAlertCircle, IconSparkles,
