@@ -208,6 +208,23 @@ async function parseDouyin(url, sharedCaption = '') {
         }
       }
 
+      // 5.6 DOM video 元素兜底：视频页的 <video> 即目标视频
+      const domVideo = await page.evaluate(() => {
+        const v = document.querySelector('video');
+        const src = v?.currentSrc || v?.src || v?.querySelector('source')?.src || '';
+        const poster = v?.poster || '';
+        return { src, poster, title: document.title || '' };
+      }).catch(() => ({}));
+      if (domVideo?.src && /^https?:\/\//.test(domVideo.src)) {
+        return applySharedCaption({
+          title: (domVideo.title || '抖音视频').replace(/\s*-\s*抖音$/, ''),
+          description: '', author: '', cover: domVideo.poster || '',
+          video: domVideo.src, images: [], type: 'video',
+          media: [{ type: 'video', url: domVideo.src }],
+          noWatermark: false, aweme_id: videoId,
+        }, sharedCaption);
+      }
+
       // 6. OG/DOM 兜底
       const ogData = await page.evaluate(() => {
         const get = (sel) => {
