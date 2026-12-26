@@ -1001,8 +1001,8 @@ router.post('/parse', async (req, res) => {
     const invalidReason = validateParseResult(platform, result, finalImages, finalVideo, finalMedia, url, finalUrl);
     if (invalidReason) {
       console.log(`[Parse] 结果校验不通过 platform=${platform} title=${JSON.stringify(result.title)} images=${finalImages.length} video=${Boolean(finalVideo)}`);
-      return res.status(502).json({
-        code: 502,
+      return res.status(422).json({
+        code: 422,
         success: false,
         platform,
         url,
@@ -1031,8 +1031,8 @@ router.post('/parse', async (req, res) => {
     });
   } catch (err) {
     console.error('[Parse Error]', err.message);
-    res.status(502).json({
-      code: 400,
+    res.status(422).json({
+      code: 422,
       success: false,
       error: '请求目标网址失败，请确认链接有效且可公开访问',
       message: err.message,
