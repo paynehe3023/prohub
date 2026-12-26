@@ -18,6 +18,18 @@ export const tools = [
     keywords: ['剪贴板', '同步', '二维码', '图片', '文件', 'Socket.io', '跨设备同步', '手机电脑传文件'],
   },
   {
+    id: 'secret-message',
+    mode: 'encrypted',
+    title: '一次性加密密信',
+    desc: '密码密钥加密成阅后即焚链接，浏览器端加密、服务器只存密文，可设口令',
+    category: '协作同步',
+    icon: 'IconLockCheck',
+    route: '/tools/secret-message',
+    status: 'online',
+    isNew: true,
+    keywords: ['加密密信', '阅后即焚', '一次性链接', '发密码', '秘密分享', '端到端加密'],
+  },
+  {
     id: 'media-downloader',
     mode: 'server',
     title: '社交平台无水印解析',

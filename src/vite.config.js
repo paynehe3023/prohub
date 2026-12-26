@@ -8,14 +8,18 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue()],
     resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
-        '@tabler/icons-vue': fileURLToPath(
-          new URL('./node_modules/@tabler/icons-vue/dist/cjs/tabler-icons-vue.cjs', import.meta.url),
-        ),
-        'socket.io-client': fileURLToPath(new URL('./src/lib/clipboard-socket.js', import.meta.url)),
-        qrcode: fileURLToPath(new URL('./src/lib/qrcode-shim.js', import.meta.url)),
-      },
+      alias: [
+        { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+        {
+          find: '@tabler/icons-vue',
+          replacement: fileURLToPath(
+            new URL('./node_modules/@tabler/icons-vue/dist/cjs/tabler-icons-vue.cjs', import.meta.url),
+          ),
+        },
+        { find: 'socket.io-client', replacement: fileURLToPath(new URL('./src/lib/clipboard-socket.js', import.meta.url)) },
+        // 只拦裸 qrcode（轻量 shim，容量约 78 字节）；长链接二维码用 qrcode/lib/browser 真包
+        { find: /^qrcode$/, replacement: fileURLToPath(new URL('./src/lib/qrcode-shim.js', import.meta.url)) },
+      ],
     },
     build: {
       rollupOptions: {

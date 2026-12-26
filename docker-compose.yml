@@ -61,6 +61,7 @@ services:
       - video-worker
     volumes:
       - video-upload-staging:/app/upload-staging
+      - prohub-data:/app/server/data
 
 volumes:
   video-worker-data:
