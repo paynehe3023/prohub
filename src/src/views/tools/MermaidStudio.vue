@@ -1,8 +1,8 @@
 <template>
-  <div class="theme-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+  <div class="theme-page max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-6 sm:pb-10">
     <BreadcrumbNav label="图表绘制" />
-    <div class="liquid-glass p-5 sm:p-6 space-y-4">
-      <div>
+    <div class="liquid-glass p-3 sm:p-6 space-y-2.5 sm:space-y-4">
+      <div class="hidden sm:block">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
           <IconSitemap class="w-4 h-4 text-ios-blue" /> 纯前端 · 本地绘制不上传
         </div>
@@ -15,14 +15,14 @@
       <!-- 双模式页签：拖拽为首选默认 -->
       <div class="flex items-center gap-2" role="tablist" aria-label="绘图模式">
         <button type="button" role="tab" data-mode="drag" :aria-selected="mode === 'drag'" @click="mode = 'drag'"
-          class="px-5 py-2.5 rounded-full text-[0.9375rem] font-semibold transition-all inline-flex items-center gap-1.5"
+          class="flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-5 py-2.5 rounded-full text-[0.875rem] sm:text-[0.9375rem] font-semibold transition-all inline-flex items-center gap-1.5"
           :class="mode === 'drag' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
           <IconDragDrop class="w-4.5 h-4.5 w-[18px] h-[18px]" /> 拖拽绘制
         </button>
         <button type="button" role="tab" data-mode="code" :aria-selected="mode === 'code'" @click="mode = 'code'"
-          class="px-5 py-2.5 rounded-full text-[0.9375rem] font-semibold transition-all inline-flex items-center gap-1.5"
+          class="flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-5 py-2.5 rounded-full text-[0.875rem] sm:text-[0.9375rem] font-semibold transition-all inline-flex items-center gap-1.5"
           :class="mode === 'code' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
-          <IconCode class="w-[18px] h-[18px]" /> 代码绘制（Mermaid）
+          <IconCode class="w-[18px] h-[18px]" /> 代码绘制<span class="hidden sm:inline">（Mermaid）</span>
         </button>
       </div>
 
