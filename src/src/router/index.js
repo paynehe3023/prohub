@@ -354,6 +354,12 @@ const routes = [
     meta: { title: '图表绘制 - 拖拽画流程图/架构图 + Mermaid 代码画图 - proHub', description: '在线流程图工具：拖拽形状连线画流程图、架构图、组织架构，中文模板、导出 PNG/SVG；也可切 Mermaid 代码模式画时序图、甘特图、思维导图，分享链接还原。纯前端本地绘制不上传。', keywords: '流程图在线,拖拽画图,架构图,组织架构图,mermaid在线编辑器,时序图,甘特图,思维导图' },
   },
   {
+    path: '/tools/secret-message',
+    name: 'SecretMessage',
+    component: () => import('../views/tools/SecretMessage.vue'),
+    meta: { title: '一次性加密密信 - 阅后即焚发密码 - proHub', description: '把密码、密钥加密成阅后即焚链接：浏览器端 AES-GCM 加密，解密钥匙只在链接 # 后不经过服务器，服务器只存密文，对方查看后即销毁，可设口令与过期时间。', keywords: '加密密信,阅后即焚,一次性链接,发密码,秘密分享,端到端加密' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

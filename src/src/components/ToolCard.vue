@@ -27,15 +27,18 @@
       <span v-if="tool.mode === 'server'" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange">
         需上传服务器 · 不保留任何数据
       </span>
+      <span v-else-if="tool.mode === 'encrypted'" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">
+        浏览器加密 · 服务器只存密文
+      </span>
     </div>
   </router-link>
 </template>
 
 <script setup>
 import { computed } from 'vue';
-import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconScanText, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff } from '@tabler/icons-vue';
+import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconScanText, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck } from '@tabler/icons-vue';
 const props = defineProps({ tool: { type: Object, required: true } });
-const iconMap = { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconScanText, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff };
+const iconMap = { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconScanText, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck };
 const iconComp = computed(() => iconMap[props.tool.icon] || IconDownload);
 const iconBgClass = computed(() => ({ '协作同步':'bg-ios-blue/20', '媒体/去水印':'bg-ios-blue/20', '开发运维':'bg-ios-orange/20', '文本处理':'bg-ios-green/20', '实用计算':'bg-ios-purple/20' }[props.tool.category] || 'bg-white/10'));
 const iconColorClass = computed(() => ({ '协作同步':'text-ios-blue', '媒体/去水印':'text-ios-blue', '开发运维':'text-ios-orange', '文本处理':'text-ios-green', '实用计算':'text-ios-purple' }[props.tool.category] || 'text-slate-500 dark:text-white/70'));

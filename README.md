@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 34 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 35 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-34-green)
+![Tools](https://img.shields.io/badge/tools-35-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
@@ -24,6 +24,7 @@
 | 工具 | 说明 |
 | --- | --- |
 | [网页极速剪贴板](https://prohub.paynehe.me/clipboard) | 免登录房间式剪贴板，支持文本、图片和文件跨端实时同步 |
+| [一次性加密密信](https://prohub.paynehe.me/tools/secret-message) | 密码密钥浏览器端加密成阅后即焚链接，服务器只存密文，可设口令/过期 |
 
 ### 媒体/去水印
 | 工具 | 说明 |
