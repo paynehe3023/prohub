@@ -1,12 +1,12 @@
 <template>
-  <div class="space-y-3">
+  <div ref="rootEl" class="drag-root space-y-2.5 md:space-y-3">
     <!-- 工具栏：形状库 -->
-    <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-[0.8125rem] text-zinc-400 mr-1">形状</span>
+    <div class="shape-bar flex flex-nowrap md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible">
+      <span class="text-[0.8125rem] text-zinc-400 mr-1 hidden md:inline">形状</span>
       <button v-for="s in SHAPE_TYPES" :key="s.type" type="button" :data-shape-type="s.type"
         draggable="true" :title="`点击添加到画布中心，或拖到画布上：${s.label}`"
-        class="px-2.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all inline-flex items-center gap-1.5 cursor-grab active:cursor-grabbing"
-        :class="activeTool === 'freehand' && s.type === 'freehand' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'"
+        class="shape-btn shrink-0 px-2 py-1.5 md:px-2.5 rounded-2xl md:rounded-full text-[0.8125rem] font-medium transition-all inline-flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-1.5 cursor-grab active:cursor-grabbing min-w-[54px] min-h-[48px] md:min-w-0 md:min-h-0"
+        :class="activeTool === 'freehand' && s.type === 'freehand' ? 'bg-ios-blue text-white' : 'liquid-glass-inset'"
         @click="onShapeButton(s.type)" @dragstart="onPaletteDragStart($event, s.type)">
         <svg width="18" height="14" viewBox="0 0 36 28" class="shrink-0" aria-hidden="true">
           <rect v-if="s.type === 'rect'" x="3" y="5" width="30" height="18" fill="none" stroke="currentColor" stroke-width="2" />
@@ -20,12 +20,15 @@
           <text v-else-if="s.type === 'text'" x="18" y="19" text-anchor="middle" font-size="15" fill="currentColor" font-weight="600">T</text>
           <path v-else d="M4,22 C10,6 16,24 22,10 S30,16 33,8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        <span class="hidden md:inline">{{ s.label }}</span>
+        <span class="text-[0.625rem] leading-none md:text-[0.8125rem]">{{ s.label }}</span>
+      </button>
+      <button type="button" data-action="more" class="md:hidden shrink-0 ml-auto px-3 min-h-[48px] rounded-2xl bg-ios-blue text-white text-[0.8125rem] font-semibold inline-flex flex-col items-center justify-center gap-0.5" @click="showMore = true">
+        <IconDots class="w-5 h-5" /><span class="text-[0.625rem] leading-none">更多</span>
       </button>
     </div>
 
-    <!-- 工具栏：操作 -->
-    <div class="flex flex-wrap items-center gap-1.5">
+    <!-- 工具栏：操作（桌面） -->
+    <div class="hidden md:flex flex-wrap items-center gap-1.5">
       <button type="button" data-action="undo" :disabled="!undoStack.length" title="撤销 (Ctrl+Z)" class="tool-btn" @click="undo"><IconArrowBackUp class="w-4 h-4" /> 撤销</button>
       <button type="button" data-action="redo" :disabled="!redoStack.length" title="重做 (Ctrl+Shift+Z)" class="tool-btn" @click="redo"><IconArrowForwardUp class="w-4 h-4" /> 重做</button>
       <button type="button" data-action="copy" :disabled="!selectedIds.length" title="复制 (Ctrl+C)" class="tool-btn" @click="copySelection"><IconCopy class="w-4 h-4" /> 复制</button>
@@ -52,8 +55,8 @@
       双击形状/连线改文字 · 从形状边缘圆点拖到另一个形状连线 · 拖空白处框选，Shift 点选加选 · 空格+拖动或滚轮平移，Ctrl+滚轮缩放，双指捏合缩放 · Ctrl+C/V 复制粘贴，Ctrl+D 快速复制 · Delete 删除 · Ctrl+Z 撤销，Ctrl+Shift+Z 重做 · 方向键微调位置 · Esc 取消选择
     </div>
 
-    <!-- 模板 + 工程文件 -->
-    <div class="flex flex-wrap items-center gap-1.5">
+    <!-- 模板 + 工程文件（桌面） -->
+    <div class="hidden md:flex flex-wrap items-center gap-1.5">
       <span class="text-[0.8125rem] text-zinc-400 inline-flex items-center gap-1 mr-1"><IconTemplate class="w-4 h-4" /> 模板</span>
       <button v-for="t in DRAG_TEMPLATES" :key="t.key" type="button" data-drag-template class="tool-btn" @click="loadTemplate(t)">{{ t.label }}</button>
       <span class="w-px h-5 bg-white/15 mx-1 hidden sm:block"></span>
@@ -64,8 +67,8 @@
     </div>
 
     <!-- 画布 -->
-    <div ref="container" class="relative rounded-[18px] border border-white/10 overflow-hidden select-none"
-      style="height: min(66vh, 720px); min-height: 420px; background: #f7f7f8;">
+    <div ref="container" data-testid="drag-canvas-wrap" class="canvas-wrap relative rounded-[18px] border border-white/10 overflow-hidden select-none"
+      style="background: #f7f7f8;">
       <svg ref="svgEl" data-testid="drag-canvas" class="w-full h-full block touch-none"
         :style="{ cursor: activeTool === 'pan' || spaceDown ? 'grab' : activeTool === 'freehand' ? 'crosshair' : 'default' }"
         @pointerdown="onCanvasPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp"
@@ -168,9 +171,11 @@
     </div>
 
     <!-- 样式面板 -->
-    <div v-if="selectedShapes.length" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
+    <Teleport to="body" :disabled="!isMobile">
+    <div v-if="selectedShapes.length" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
       @pointerdown="captureStyleBefore" @focusin="captureStyleBefore">
       <span class="text-[0.8125rem] text-zinc-300 font-medium">已选 {{ selectedShapes.length }} 个形状</span>
+      <button type="button" class="md:hidden ml-auto tool-btn" @click="selectOnly(null)">收起</button>
       <div class="flex items-center gap-1.5">
         <span class="text-[0.8125rem] text-zinc-400">填充</span>
         <button v-for="c in FILL_PRESETS" :key="c" type="button" :title="c" class="w-6 h-6 rounded-full border border-white/30"
@@ -208,9 +213,12 @@
       </div>
     </div>
 
-    <div v-else-if="selectedConnector" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
+    </Teleport>
+    <Teleport to="body" :disabled="!isMobile">
+    <div v-if="!selectedShapes.length && selectedConnector" data-testid="style-panel" class="style-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 rounded-[14px] liquid-glass-inset"
       @pointerdown="captureStyleBefore" @focusin="captureStyleBefore">
       <span class="text-[0.8125rem] text-zinc-300 font-medium">已选连线{{ selectedConnector.label ? `「${selectedConnector.label}」` : '' }}</span>
+      <button type="button" class="md:hidden ml-auto tool-btn" @click="selectedConnectorId = null">收起</button>
       <div class="flex items-center gap-1.5">
         <span class="text-[0.8125rem] text-zinc-400">箭头</span>
         <button v-for="a in ARROW_OPTIONS" :key="a.key" type="button" class="px-3 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
@@ -243,8 +251,10 @@
       <button type="button" class="tool-btn" @click="startEditConnector(selectedConnector)">改标签</button>
     </div>
 
-    <!-- 导出 -->
-    <div class="flex flex-wrap items-center gap-3">
+    </Teleport>
+
+    <!-- 导出（桌面） -->
+    <div class="hidden md:flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-1.5">
         <span class="text-[0.8125rem] text-zinc-400">PNG 倍率</span>
         <button v-for="s in [1, 2, 3]" :key="s" type="button" @click="pngScale = s"
@@ -264,6 +274,77 @@
       </button>
       <span class="text-[0.8125rem] text-zinc-500">草稿自动保存在本浏览器；导出按内容裁边。文字用系统字体，换设备打开 SVG 字体可能略有差异。</span>
     </div>
+    <Teleport to="body">
+    <!-- 移动端底部操作栏 -->
+    <div v-show="barVisible" class="mobile-bottom-bar md:hidden" data-testid="mobile-bottom-bar">
+      <button type="button" data-m-action="undo" :disabled="!undoStack.length" aria-label="撤销" @click="undo"><IconArrowBackUp class="w-5 h-5" /><span>撤销</span></button>
+      <button type="button" data-m-action="redo" :disabled="!redoStack.length" aria-label="重做" @click="redo"><IconArrowForwardUp class="w-5 h-5" /><span>重做</span></button>
+      <button type="button" data-m-action="copy" :disabled="!selectedIds.length" aria-label="复制" @click="copySelection"><IconCopy class="w-5 h-5" /><span>复制</span></button>
+      <button type="button" data-m-action="delete" :disabled="!selectedIds.length && !selectedConnectorId" aria-label="删除" @click="deleteSelection"><IconTrash class="w-5 h-5" /><span>删除</span></button>
+      <button type="button" data-m-action="zoom-out" aria-label="缩小" @click="zoomBy(0.8)"><IconZoomOut class="w-5 h-5" /><span>缩小</span></button>
+      <span class="mobile-zoom-pct">{{ Math.round(view.k * 100) }}%</span>
+      <button type="button" data-m-action="zoom-in" aria-label="放大" @click="zoomBy(1.25)"><IconZoomIn class="w-5 h-5" /><span>放大</span></button>
+      <button type="button" data-m-action="fit" aria-label="适配内容" @click="fitContent"><IconMaximize class="w-5 h-5" /><span>适配</span></button>
+      <button type="button" data-m-action="export" :disabled="!shapes.length" aria-label="导出" class="mobile-export-btn" @click="showExport = true"><IconDownload class="w-5 h-5" /><span>导出</span></button>
+    </div>
+
+    <!-- 移动端「更多」弹层 -->
+    <div v-if="showMore" class="md:hidden fixed inset-0 z-[90]" data-testid="more-sheet">
+      <div class="absolute inset-0 bg-black/40" @click="showMore = false"></div>
+      <div class="mobile-sheet">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold text-[0.9375rem]">模板与设置</span>
+          <button type="button" class="tool-btn" @click="showMore = false">关闭</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="t in DRAG_TEMPLATES" :key="t.key" type="button" data-m-template class="tool-btn sheet-btn" @click="showMore = false; loadTemplate(t)">{{ t.label }}</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button type="button" class="tool-btn sheet-btn" :disabled="!clipboard" @click="showMore = false; pasteClipboard()"><IconClipboard class="w-4 h-4" /> 粘贴</button>
+          <button type="button" class="tool-btn sheet-btn" :class="activeTool === 'pan' ? 'tool-btn-active' : ''" @click="activeTool = activeTool === 'pan' ? 'select' : 'pan'; showMore = false"><IconHandMove class="w-4 h-4" /> 平移画布</button>
+          <button type="button" class="tool-btn sheet-btn" @click="showMore = false; resetView()">100% 复位</button>
+          <button type="button" class="tool-btn sheet-btn" @click="showMore = false; exportJson()"><IconFileExport class="w-4 h-4" /> 导出工程</button>
+          <button type="button" class="tool-btn sheet-btn" @click="showMore = false; jsonInput?.click()"><IconFileImport class="w-4 h-4" /> 导入工程</button>
+          <button type="button" class="tool-btn sheet-btn text-red-500" @click="showMore = false; clearCanvas()"><IconEraser class="w-4 h-4" /> 清空画布</button>
+        </div>
+        <div class="flex items-center gap-5 mt-4">
+          <label class="flex items-center gap-2 text-[0.875rem] cursor-pointer select-none min-h-[40px]">
+            <input type="checkbox" class="w-5 h-5 accent-[#007AFF]" v-model="showGrid" /> 网格
+          </label>
+          <label class="flex items-center gap-2 text-[0.875rem] cursor-pointer select-none min-h-[40px]">
+            <input type="checkbox" class="w-5 h-5 accent-[#007AFF]" v-model="snapGrid" /> 吸附网格
+          </label>
+        </div>
+        <p class="mt-3 text-[0.8125rem] leading-relaxed opacity-80">双击形状/连线改文字；选中形状后从边缘圆点拖到另一个形状连线；双指捏合缩放，拖空白处框选。</p>
+      </div>
+    </div>
+
+    <!-- 移动端导出弹层 -->
+    <div v-if="showExport" class="md:hidden fixed inset-0 z-[90]" data-testid="export-sheet">
+      <div class="absolute inset-0 bg-black/40" @click="showExport = false"></div>
+      <div class="mobile-sheet">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold text-[0.9375rem]">导出图片</span>
+          <button type="button" class="tool-btn" @click="showExport = false">关闭</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[0.875rem] opacity-80">PNG 倍率</span>
+          <button v-for="sc in [1, 2, 3]" :key="sc" type="button" @click="pngScale = sc"
+            class="px-4 min-h-[44px] rounded-full text-[0.875rem] font-semibold transition-all"
+            :class="pngScale === sc ? 'bg-ios-blue text-white' : 'liquid-glass-inset'">{{ sc }}x</button>
+          <label class="flex items-center gap-2 text-[0.875rem] cursor-pointer select-none min-h-[44px] ml-1">
+            <input type="checkbox" class="w-5 h-5 accent-[#007AFF]" v-model="transparentBg" /> 透明底
+          </label>
+        </div>
+        <div class="flex gap-2 mt-4">
+          <button type="button" data-m-action="export-png" class="flex-1 min-h-[48px] rounded-full bg-ios-green text-white font-semibold inline-flex items-center justify-center gap-1.5" @click="showExport = false; exportPng()"><IconPhoto class="w-5 h-5" /> 导出 PNG</button>
+          <button type="button" data-m-action="export-svg" class="flex-1 min-h-[48px] rounded-full liquid-glass-inset font-semibold inline-flex items-center justify-center gap-1.5" @click="showExport = false; exportSvg()"><IconDownload class="w-5 h-5" /> 导出 SVG</button>
+        </div>
+      </div>
+    </div>
+
+    </Teleport>
+
     <p v-if="status" class="text-[0.8125rem]" :class="statusError ? 'text-red-300' : 'text-zinc-400'">{{ status }}</p>
   </div>
 </template>
@@ -273,7 +354,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   IconArrowBackUp, IconArrowForwardUp, IconCopy, IconClipboard, IconTrash, IconHandMove,
   IconZoomIn, IconZoomOut, IconKeyboard, IconTemplate, IconFileExport, IconFileImport,
-  IconEraser, IconPhoto, IconDownload,
+  IconEraser, IconPhoto, IconDownload, IconDots, IconMaximize,
 } from '@tabler/icons-vue';
 import { saveBlob } from '../../lib/download';
 import {
@@ -298,6 +379,14 @@ const activeTool = ref('select');
 const showGrid = ref(true);
 const snapGrid = ref(false);
 const showShortcuts = ref(false);
+const showMore = ref(false);
+const showExport = ref(false);
+const rootEl = ref(null);
+const barVisible = ref(true);
+let barObserver = null;
+const isMobile = ref(false);
+let mobileMq = null;
+function onMobileMq(e) { isMobile.value = e.matches; }
 const guides = ref([]);
 const marquee = ref(null);
 const tempConnector = ref(null);
@@ -1111,6 +1200,16 @@ function onKeyUp(event) {
 }
 
 onMounted(() => {
+  mobileMq = window.matchMedia('(max-width: 767px)');
+  isMobile.value = mobileMq.matches;
+  mobileMq.addEventListener?.('change', onMobileMq);
+  if (rootEl.value && 'IntersectionObserver' in window) {
+    barObserver = new IntersectionObserver(
+      (entries) => { barVisible.value = entries.some((e) => e.isIntersecting); },
+      { rootMargin: '-80px 0px -40px 0px' },
+    );
+    barObserver.observe(rootEl.value);
+  }
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   let restored = false;
@@ -1131,9 +1230,11 @@ onMounted(() => {
     connectors.value = model.connectors;
     setStatus('已载入「故障处理流程」模板示范，拖动形状、双击改字，或点上方形状自己画');
   }
-  nextTick(fitContent);
+  nextTick(() => requestAnimationFrame(fitContent));
 });
 onBeforeUnmount(() => {
+  barObserver?.disconnect();
+  mobileMq?.removeEventListener?.('change', onMobileMq);
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   clearTimeout(statusTimer);
@@ -1156,10 +1257,85 @@ onBeforeUnmount(() => {
 .tool-btn {
   background: var(--prohub-surface-inset);
   border: 1px solid var(--prohub-border);
-  color: #d4d4d8;
+  color: var(--prohub-page-text);
 }
-.tool-btn:hover { color: #ffffff; }
-.tool-btn:disabled { opacity: 0.4; pointer-events: none; }
+.tool-btn:hover { border-color: var(--prohub-border-strong); }
+.tool-btn:disabled { opacity: 0.35; pointer-events: none; }
+.shape-btn { color: var(--prohub-page-text); }
+.canvas-wrap { height: min(66vh, 720px); min-height: 420px; }
+.sheet-btn { min-height: 44px; padding: 0.5rem 1rem; font-size: 0.875rem; }
+.mobile-sheet {
+  position: absolute; left: 0.75rem; right: 0.75rem;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  max-height: 70dvh; overflow-y: auto;
+  padding: 1rem; border-radius: 20px;
+  background: var(--prohub-surface-strong);
+  border: 1px solid var(--prohub-border);
+  color: var(--prohub-page-text);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.mobile-bottom-bar {
+  position: fixed;
+  left: 0.75rem; right: 0.75rem;
+  bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  z-index: 85;
+  display: flex; align-items: stretch; justify-content: space-between; gap: 2px;
+  padding: 6px 8px; border-radius: 20px;
+  background: var(--prohub-surface-strong);
+  border: 1px solid var(--prohub-border);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.mobile-bottom-bar > button {
+  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 1px;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 14px; color: var(--prohub-page-text);
+  font-size: 0.625rem; font-weight: 600; line-height: 1.1;
+}
+.mobile-bottom-bar > button:active { background: var(--prohub-surface-inset); }
+.mobile-bottom-bar > button:disabled { opacity: 0.32; }
+.mobile-bottom-bar > button.mobile-export-btn { background: #0a84ff; color: #fff; }
+.mobile-bottom-bar > button.mobile-export-btn:disabled { opacity: 0.4; }
+.mobile-zoom-pct {
+  align-self: center; min-width: 34px; text-align: center;
+  font-size: 0.75rem; font-weight: 600; color: var(--prohub-page-muted);
+}
+@media (min-width: 768px) {
+  .mobile-bottom-bar { display: none !important; }
+}
+@media (max-width: 767px) {
+  .shape-bar {
+    position: sticky; top: 4.5rem; z-index: 40;
+    padding: 6px; margin: 0 -4px;
+    border-radius: 18px;
+    background: var(--prohub-surface-strong);
+    border: 1px solid var(--prohub-border);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    scrollbar-width: none;
+  }
+  .shape-bar::-webkit-scrollbar { display: none; }
+  .canvas-wrap { height: clamp(400px, calc(100dvh - 318px), 600px); min-height: 400px; }
+  .style-panel {
+    position: fixed; left: 0.75rem; right: 0.75rem;
+    bottom: calc(4.9rem + env(safe-area-inset-bottom));
+    z-index: 86; max-height: 42dvh; overflow-y: auto;
+    background: var(--prohub-surface-strong);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+    color: var(--prohub-page-text);
+  }
+  .style-panel { padding: 0.625rem 0.875rem; row-gap: 0.375rem; column-gap: 0.75rem; }
+  .style-panel .tool-btn { min-height: 36px; padding: 0.25rem 0.625rem; }
+  .style-panel button[title] { width: 22px; height: 22px; }
+  .style-panel input[type="range"] { width: 72px; }
+  .style-panel input[type="color"] { width: 24px; height: 24px; }
+  .style-panel span { white-space: nowrap; }
+  .shape-bar > button[data-action="more"] {
+    position: sticky; right: 0; z-index: 2;
+    box-shadow: -8px 0 14px rgba(15, 23, 42, 0.18);
+  }
+}
 .tool-btn-active {
   background: #0a84ff;
   border: 1px solid transparent;
