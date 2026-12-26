@@ -60,7 +60,7 @@
 | 工具 | 说明 |
 | --- | --- |
 | [文本格式化工具](https://prohub.paynehe.me/tools/text-formatter) | JSON 格式化、Base64 与 URL 编解码、大小写和空白处理等文本工具 |
-| [PDF 工具](https://prohub.paynehe.me/tools/pdf-studio) | 合并 PDF、拆分提取页、图片转 PDF，文件不上传本地处理 |
+| [PDF 工具](https://prohub.paynehe.me/tools/pdf-studio) | 合并、拆分、旋转、水印、页码、删页、图片转 PDF、隐私打码（真打码）、签名盖章、压缩瘦身，文件不上传本地处理 |
 | [Markdown 编辑器](https://prohub.paynehe.me/tools/markdown-studio) | 实时预览、自动保存草稿、复制 HTML 与下载 .md |
 | [JSON / CSV / YAML / TOML 数据工坊](https://prohub.paynehe.me/tools/data-studio) | JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换 |
 | [文本 Diff 对比](https://prohub.paynehe.me/tools/diff-tools) | 两段文本逐行对比，高亮新增与删除 |
