@@ -30,7 +30,7 @@
         <textarea v-model="text" :class="{ 'hidden lg:block': mobileTab !== 'edit' }"
           class="w-full h-[60vh] px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-none font-mono text-[0.875rem] leading-relaxed"
           placeholder="# 在这里写 Markdown…"></textarea>
-        <div :class="{ 'hidden lg:block': mobileTab !== 'preview' }"
+        <div ref="previewEl" :class="{ 'hidden lg:block': mobileTab !== 'preview' }"
           class="h-[60vh] overflow-y-auto px-5 py-4 rounded-[18px] liquid-glass-inset md-preview" v-html="html"></div>
       </div>
       <p class="text-[0.8125rem] text-zinc-500">{{ stats }}</p>
@@ -40,7 +40,7 @@
 
 <script setup>
 import { copyText } from '../../lib/clipboard-copy';
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { IconMarkdown } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
@@ -64,11 +64,58 @@ console.log('代码块');
 | 列 A | 列 B |
 | --- | --- |
 | 1 | 2 |
+
+\`\`\`mermaid
+flowchart LR
+    A[写 Markdown] --> B[自动渲染成图]
+\`\`\`
 `;
 const text = ref(localStorage.getItem(KEY) ?? SAMPLE);
 const mobileTab = ref('edit');
 const copied = ref('');
+const previewEl = ref(null);
 watch(text, (v) => { try { localStorage.setItem(KEY, v); } catch {} });
+
+// mermaid 代码块渲染：只在文档含 mermaid 块时才懒加载渲染库
+let mermaidTimer = null;
+let mermaidSeq = 0;
+async function renderMermaidBlocks() {
+  const seq = ++mermaidSeq;
+  await nextTick();
+  const root = previewEl.value;
+  if (!root || seq !== mermaidSeq) return;
+  const blocks = root.querySelectorAll('.md-mermaid[data-code]');
+  if (!blocks.length) return;
+  let renderMermaid;
+  try {
+    ({ renderMermaid } = await import('../../lib/mermaid-render'));
+  } catch {
+    return; // 渲染库加载失败时保留代码块
+  }
+  for (const el of blocks) {
+    if (seq !== mermaidSeq || !el.isConnected) return;
+    const codeText = decodeURIComponent(el.dataset.code || '');
+    try {
+      const svg = await renderMermaid(codeText, 'default');
+      if (seq !== mermaidSeq || !el.isConnected) return;
+      el.innerHTML = svg;
+      el.classList.add('md-mermaid-done');
+    } catch {
+      if (!el.isConnected) return;
+      const note = document.createElement('div');
+      note.className = 'md-mermaid-error';
+      note.textContent = 'Mermaid 语法有误，未能渲染成图，已保留代码块。';
+      el.appendChild(note);
+    }
+  }
+}
+function scheduleMermaid() {
+  clearTimeout(mermaidTimer);
+  mermaidTimer = setTimeout(renderMermaidBlocks, 400);
+}
+watch(text, scheduleMermaid);
+onMounted(scheduleMermaid);
+onBeforeUnmount(() => clearTimeout(mermaidTimer));
 
 const stats = computed(() => {
   const chars = text.value.length;
@@ -107,11 +154,17 @@ const html = computed(() => {
   while (i < lines.length) {
     const line = lines[i];
     if (/^```/.test(line)) {
+      const lang = line.replace(/^```/, '').trim().toLowerCase();
       const buf = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
       i++;
-      out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`);
+      const codeText = buf.join('\n');
+      if (lang === 'mermaid') {
+        out.push(`<div class="md-mermaid" data-code="${encodeURIComponent(codeText)}"><pre><code>${esc(codeText)}</code></pre></div>`);
+      } else {
+        out.push(`<pre><code>${esc(codeText)}</code></pre>`);
+      }
     } else if (/^#{1,6}\s/.test(line)) {
       const level = line.match(/^#+/)[0].length;
       out.push(`<h${level}>${inline(line.replace(/^#+\s/, ''))}</h${level}>`);
@@ -150,7 +203,8 @@ const html = computed(() => {
 });
 
 async function copyHtml() {
-  copied.value = (await copyText(html.value)) ? 'html' : 'fail';
+  const rendered = previewEl.value?.querySelector('.md-mermaid-done') ? previewEl.value.innerHTML : html.value;
+  copied.value = (await copyText(rendered)) ? 'html' : 'fail';
   
   setTimeout(() => { copied.value = ''; }, 1500);
 }
@@ -183,4 +237,8 @@ function clearAll() {
 .md-preview :deep(table) { border-collapse: collapse; width: 100%; min-width: max-content; }
 .md-preview :deep(th), .md-preview :deep(td) { border: 1px solid rgba(127,127,127,0.3); padding: 6px 10px; text-align: left; }
 .md-preview :deep(th) { background: rgba(127,127,127,0.12); }
+.md-preview :deep(.md-mermaid) { margin: 0.7em 0; overflow-x: auto; }
+.md-preview :deep(.md-mermaid-done) { background: #ffffff; border-radius: 14px; padding: 14px; }
+.md-preview :deep(.md-mermaid-done svg) { max-width: 100%; height: auto; }
+.md-preview :deep(.md-mermaid-error) { color: #fca5a5; font-size: 0.8125rem; margin-top: 6px; }
 </style>
