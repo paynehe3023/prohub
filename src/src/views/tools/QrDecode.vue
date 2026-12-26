@@ -7,29 +7,32 @@
           <IconQrcode class="w-4 h-4 text-ios-blue" /> 纯前端 · 图片不上传
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">二维码识别</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">上传或粘贴二维码图片，解出里面的链接/文字。微信里长按识别不了的图，丢这里。</p>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">上传、拖拽或粘贴二维码图片，解出里面的链接/文字。微信里长按识别不了的图，丢这里。</p>
       </div>
-      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
+      <label class="block border-2 border-dashed rounded-[20px] p-8 text-center cursor-pointer transition-colors"
+        :class="dragging ? 'border-ios-blue bg-ios-blue/10' : 'border-white/15 hover:border-ios-blue/50'"
+        @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
         <input type="file" class="hidden" accept="image/*" @change="onFile" />
         <img v-if="preview" :src="preview" class="max-h-64 mx-auto rounded-[14px]" alt="二维码图片" />
         <template v-else>
           <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
-          <span class="text-[0.875rem] text-zinc-300 text-glass-sm">点击选择图片，或 Ctrl+V 粘贴</span>
+          <span class="text-[0.875rem] text-zinc-300 text-glass-sm">点击选择图片、拖拽到此处，或 Ctrl+V 粘贴</span>
         </template>
       </label>
+      <p v-if="busy" class="text-[0.875rem] text-zinc-400">识别中…</p>
       <div class="flex flex-wrap gap-2.5">
         <button type="button" @click="openScanner" class="inline-flex items-center gap-1.5 min-h-[44px] px-5 rounded-[14px] bg-emerald-600 text-white font-semibold active:scale-[0.97] transition-all">
           <IconScan class="w-5 h-5" /> 相机扫码
         </button>
-        <span class="text-[0.8125rem] text-zinc-500 self-center">或上传 / 粘贴二维码图片识别</span>
+        <span class="text-[0.8125rem] text-zinc-500 self-center">或上传 / 拖拽 / 粘贴二维码图片识别</span>
       </div>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
       <p v-if="note" class="text-[0.8125rem] text-ios-orange">{{ note }}</p>
       <div v-if="result" class="space-y-3">
         <div class="rounded-[18px] liquid-glass-inset p-4 break-all text-[0.9375rem] text-zinc-100">{{ result }}</div>
         <div class="flex flex-wrap gap-2.5">
-          <button type="button" @click="copy" class="px-5 py-2.5 rounded-[14px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制内容' }}</button>
-          <a v-if="isUrl" :href="result" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-[14px] btn-ios btn-ios-primary font-semibold">打开链接</a>
+          <button type="button" @click="copy" class="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-[14px] bg-ios-green text-white font-semibold active:scale-[0.97] transition-all">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制内容' }}</button>
+          <a v-if="isUrl" :href="result.trim()" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-[14px] btn-ios btn-ios-primary font-semibold">打开链接</a>
         </div>
         <p v-if="isUrl" class="text-[0.8125rem] text-zinc-500">打开前先看清域名，陌生二维码的链接别乱点。</p>
       </div>
@@ -69,6 +72,10 @@ const result = ref('');
 const error = ref('');
 const copied = ref('');
 const note = ref('');
+const busy = ref(false);
+const dragging = ref(false);
+let decodeSeq = 0;
+let copyTimer = 0;
 const scannerOpen = ref(false);
 const scannerReady = ref(false);
 const scannerError = ref('');
@@ -77,7 +84,8 @@ let scannerStream = null;
 let scannerTimer = 0;
 let scannerDetector = null;
 let scannerJsQr = null;
-const isUrl = computed(() => /^https?:\/\//i.test(result.value));
+let scannerSeq = 0;
+const isUrl = computed(() => /^https?:\/\/\S+$/i.test(result.value.trim()));
 
 function tryDecodeRegion(jsQR, bmp, sx, sy, sw, sh, maxSide) {
   const scale = Math.min(1, maxSide / Math.max(sw, sh));
@@ -119,16 +127,30 @@ function hasSecondCode(jsQR, img, code) {
 }
 
 async function decode(file) {
-  error.value = ''; result.value = ''; note.value = '';
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    error.value = '这不是图片文件，请选择二维码图片（PNG / JPG / WebP 等）';
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    error.value = `图片 ${(file.size / 1024 / 1024).toFixed(1)}MB，超过 20MB 上限，请压缩或裁剪后再试`;
+    return;
+  }
+  const seq = ++decodeSeq;
+  busy.value = true;
+  error.value = ''; result.value = ''; note.value = ''; copied.value = '';
   if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = URL.createObjectURL(file);
+  let bmp = null;
   try {
-    const bmp = await createImageBitmap(file);
+    bmp = await createImageBitmap(file);
     const jsQR = (await import('jsqr')).default;
-    // 三级重试：缩到 1600（快）→ 原尺寸（高密度码不糊）→ 中心裁剪放大（码在画面中央时）
+    if (seq !== decodeSeq) return; // 已换了新图，旧结果不许覆盖
+    // 三级重试：缩到 1600（快）→ 大图（高密度码不糊，封顶 4096 防超大图卡死/爆内存）
+    // → 中心裁剪放大（码在画面中央时）
     const attempts = [
       () => tryDecodeRegion(jsQR, bmp, 0, 0, bmp.width, bmp.height, 1600),
-      () => tryDecodeRegion(jsQR, bmp, 0, 0, bmp.width, bmp.height, Math.max(bmp.width, bmp.height)),
+      () => tryDecodeRegion(jsQR, bmp, 0, 0, bmp.width, bmp.height, Math.min(4096, Math.max(bmp.width, bmp.height))),
       () => {
         const side = Math.floor(Math.min(bmp.width, bmp.height) * 0.7);
         return tryDecodeRegion(jsQR, bmp, Math.floor((bmp.width - side) / 2), Math.floor((bmp.height - side) / 2), side, side, 1600);
@@ -139,13 +161,17 @@ async function decode(file) {
       const { code, img } = attempt();
       if (code && code.data) { found = { code, img }; break; }
     }
-    if (!found) { error.value = '没识别到二维码（已用原图和中心裁剪重试），换张更清晰、正对的图试试'; return; }
+    if (seq !== decodeSeq) return;
+    if (!found) { error.value = '没识别到二维码（已用大图和中心裁剪重试），换张更清晰、正对的图试试'; return; }
     result.value = found.code.data;
     if (hasSecondCode(jsQR, found.img, found.code)) {
       note.value = '这张图里不止一个二维码，只识别了第一个；如需识别其他码，请裁剪后单独上传。';
     }
   } catch {
-    error.value = '图片读取失败，可能已损坏或格式不受支持（HEIC 请先转 JPG）';
+    if (seq === decodeSeq) error.value = '图片读取失败，可能已损坏或格式不受支持（HEIC 请先转 JPG）';
+  } finally {
+    bmp?.close?.();
+    if (seq === decodeSeq) busy.value = false;
   }
 }
 
@@ -159,44 +185,64 @@ function stopScannerStream() {
   scannerReady.value = false;
 }
 function closeScanner() {
+  scannerSeq += 1; // 作废在途的 getUserMedia / detect，关了就不许再写结果或留轨道
   scannerOpen.value = false;
   stopScannerStream();
+  if (scannerVideo.value) scannerVideo.value.srcObject = null;
 }
 async function openScanner() {
+  if (scannerOpen.value) return;
+  const seq = ++scannerSeq;
   scannerOpen.value = true;
   scannerReady.value = false;
   scannerError.value = '';
   await nextTick();
+  if (seq !== scannerSeq) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     scannerError.value = '当前浏览器不支持调用相机，请改用上传图片识别。';
     return;
   }
+  let stream;
   try {
-    scannerStream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
       audio: false,
     });
   } catch (e) {
+    if (seq !== scannerSeq) return;
     scannerError.value = e?.name === 'NotAllowedError'
       ? '相机权限被拒绝，请在浏览器设置里允许相机后重试，或改用上传图片。'
       : '打不开相机（可能被占用或无摄像头），请改用上传图片识别。';
     return;
   }
+  // 等待期间用户已关闭/重开：这条流没人接管，必须当场停掉轨道，不能赋给 scannerStream 覆盖新流
+  if (seq !== scannerSeq || !scannerOpen.value) {
+    stream.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  scannerStream = stream;
   const video = scannerVideo.value;
-  if (!video || !scannerOpen.value) { stopScannerStream(); return; }
+  if (!video) { stopScannerStream(); return; }
   video.srcObject = scannerStream;
   try { await video.play(); } catch {}
+  if (seq !== scannerSeq) return;
   scannerReady.value = true;
   if ('BarcodeDetector' in window && !scannerDetector) {
     try { scannerDetector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch { scannerDetector = null; }
   }
   if (!scannerDetector && !scannerJsQr) {
     try { scannerJsQr = (await import('jsqr')).default; } catch { scannerJsQr = null; }
+    if (seq !== scannerSeq) return; // 关闭时 stopScannerStream 已停轨道，这里不再启动 tick
+  }
+  if (!scannerDetector && !scannerJsQr) {
+    scannerError.value = '当前浏览器不支持扫码识别，请改用上传图片识别。';
+    stopScannerStream();
+    return;
   }
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const tick = async () => {
-    if (!scannerOpen.value) return;
+    if (!scannerOpen.value || seq !== scannerSeq) return;
     try {
       let text = '';
       if (scannerDetector) {
@@ -210,19 +256,31 @@ async function openScanner() {
         const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
         text = scannerJsQr(img.data, img.width, img.height)?.data || '';
       }
-      if (text) {
+      if (text && seq === scannerSeq && scannerOpen.value) {
+        decodeSeq += 1; busy.value = false; // 扫码结果优先，作废在途的图片识别
         result.value = text;
+        copied.value = '';
         error.value = '';
         note.value = '';
         closeScanner();
         return;
       }
     } catch {}
-    scannerTimer = window.setTimeout(tick, 160);
+    if (scannerOpen.value && seq === scannerSeq) scannerTimer = window.setTimeout(tick, 160);
   };
   void tick();
 }
 function onFile(e) { if (e.target.files[0]) decode(e.target.files[0]); e.target.value = ''; }
+async function onDrop(e) {
+  dragging.value = false;
+  const files = [...(e.dataTransfer?.files || [])];
+  const f = files.find((x) => x.type.startsWith('image/'));
+  if (!f) { error.value = '拖入的不是图片文件，请拖入二维码图片'; return; }
+  await decode(f);
+  if (files.length > 1 && !error.value) {
+    note.value = `${note.value ? `${note.value} ` : ''}一次只识别一张，已识别第一张图片。`;
+  }
+}
 function onPaste(e) {
   const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
   if (item) decode(item.getAsFile());
@@ -235,6 +293,7 @@ onBeforeUnmount(() => {
 });
 async function copy() {
   copied.value = (await copyText(result.value)) ? 'ok' : 'fail';
-   setTimeout(() => { copied.value = ''; }, 1500);
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { copied.value = ''; }, 1500);
 }
 </script>

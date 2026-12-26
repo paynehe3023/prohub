@@ -10,17 +10,17 @@
         <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">裁剪变速、倒放、画面调整加水印、视频转 GIF、抽帧拼图、压缩与音频格式互转。文件上传服务器转码，完成后自动清理。</p>
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        <button v-for="t in tasks" :key="t.key" type="button" @click="selectTask(t.key)"
-          class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+      <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 sm:flex-wrap sm:overflow-visible">
+        <button v-for="t in tasks" :disabled="busy" :key="t.key" type="button" @click="selectTask(t.key)"
+          class="shrink-0 min-h-[40px] px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all disabled:opacity-50"
           :class="task === t.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
           {{ t.label }}
         </button>
       </div>
       <p class="text-[0.8125rem] text-zinc-500">{{ currentTask.hint }}</p>
 
-      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
-        <input type="file" class="hidden" :accept="currentTask.accept" @change="onFile" />
+      <label :class="busy ? 'opacity-50 pointer-events-none' : ''" class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
+        <input type="file" class="hidden" :accept="currentTask.accept" :disabled="busy" @change="onFile" />
         <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
         <span class="text-[0.875rem] text-zinc-300">{{ file ? `${file.name}（${fmtSize(file.size)}）` : '点击选择文件' }}</span>
         <span v-if="duration" class="block mt-1 text-[0.75rem] text-zinc-500">
@@ -36,38 +36,40 @@
       <div v-if="file && duration && (task === 'edit' || task === 'gif')" class="space-y-3 rounded-[16px] liquid-glass-inset p-4">
         <div class="flex items-center justify-between text-[0.8125rem] text-zinc-300">
           <span>片段 {{ fmtTime(segStart) }} → {{ fmtTime(segEnd) }}（{{ (segEnd - segStart).toFixed(1) }} 秒）</span>
-          <button type="button" class="underline text-ios-blue" @click="playSegment">▶ 预览片段</button>
+          <button type="button" class="underline text-ios-blue min-h-[40px] px-2" @click="playSegment">▶ 预览片段</button>
         </div>
         <label class="flex items-center gap-3 text-[0.8125rem] text-zinc-400 whitespace-nowrap">开始
           <input v-model.number="segStart" type="range" min="0" :max="duration" step="0.1" class="flex-1 accent-[#0a84ff]" />
           <input v-model.number="segStart" type="number" min="0" :max="duration" step="0.1"
-            class="w-20 liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" />
-          <button type="button" class="underline shrink-0" @click="segStart = round1(currentTime)">设为当前</button>
+            class="w-20 min-h-[40px] liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" />
+          <button type="button" class="underline shrink-0 min-h-[40px] px-1" @click="segStart = round1(currentTime)">设为当前</button>
         </label>
         <label class="flex items-center gap-3 text-[0.8125rem] text-zinc-400 whitespace-nowrap">结束
           <input v-model.number="segEnd" type="range" min="0" :max="duration" step="0.1" class="flex-1 accent-[#0a84ff]" />
           <input v-model.number="segEnd" type="number" min="0" :max="duration" step="0.1"
-            class="w-20 liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" />
-          <button type="button" class="underline shrink-0" @click="segEnd = round1(currentTime)">设为当前</button>
+            class="w-20 min-h-[40px] liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" />
+          <button type="button" class="underline shrink-0 min-h-[40px] px-1" @click="segEnd = round1(currentTime)">设为当前</button>
         </label>
+        <p v-if="(Number(segEnd) || 0) <= (Number(segStart) || 0)" class="text-[0.75rem] text-ios-red">结束时间必须大于开始时间（结束框清空也会这样），请改好再处理。</p>
+        <p v-else-if="task === 'gif' && segEnd - (Number(segStart) || 0) > 30" class="text-[0.75rem] text-amber-400">GIF 片段限 30 秒，当前 {{ (segEnd - segStart).toFixed(1) }} 秒，提交后只取开始后的前 30 秒。</p>
       </div>
 
       <!-- 裁剪/变速参数 -->
       <div v-if="task === 'edit'" class="flex flex-wrap items-center gap-x-5 gap-y-3 text-[0.8125rem] text-zinc-300">
         <label class="flex items-center gap-2">倍率
-          <select v-model.number="speed" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model.number="speed" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option :value="0.25">0.25x 慢放</option><option :value="0.5">0.5x</option>
             <option :value="1">1x 不变速</option><option :value="1.5">1.5x</option>
             <option :value="2">2x</option><option :value="4">4x</option>
           </select>
         </label>
         <label class="flex items-center gap-2">方式
-          <select v-model="cutMode" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model="cutMode" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option value="precise">精确裁剪（重编码）</option>
             <option value="fast">快速裁剪（不重编码）</option>
           </select>
         </label>
-        <label class="flex items-center gap-2">
+        <label class="flex items-center gap-2 min-h-[40px]">
           <input v-model="keepAudio" type="checkbox" class="accent-[#0a84ff]" /> 保留音频（保音调）
         </label>
         <p v-if="cutMode === 'fast'" class="w-full text-[0.75rem] text-amber-400">快速裁剪按关键帧对齐，起止可能偏差几秒，且不能变速；要准就用精确裁剪。</p>
@@ -75,7 +77,7 @@
 
       <!-- 倒放参数 -->
       <div v-if="task === 'reverse'" class="space-y-2 text-[0.8125rem] text-zinc-300">
-        <label class="flex items-center gap-2">
+        <label class="flex items-center gap-2 min-h-[40px]">
           <input v-model="reverseAudio" type="checkbox" class="accent-[#0a84ff]" /> 音频一起倒放（关掉则去除音频）
         </label>
         <p class="text-[0.75rem] text-zinc-500">倒放要把整段画面载入内存，限 3 分钟以内；高分辨率长视频请先裁剪或压缩。处理比普通转码慢。</p>
@@ -86,36 +88,36 @@
       <div v-if="task === 'transform'" class="space-y-3 text-[0.8125rem] text-zinc-300">
         <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
           <label class="flex items-center gap-2">比例裁切
-            <select v-model="aspect" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+            <select v-model="aspect" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
               <option value="">不裁切</option><option value="9:16">9:16 竖屏</option>
               <option value="1:1">1:1 方形</option><option value="16:9">16:9 横屏</option>
               <option value="4:3">4:3</option>
             </select>
           </label>
           <label class="flex items-center gap-2">旋转
-            <select v-model.number="rotate" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+            <select v-model.number="rotate" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
               <option :value="0">不旋转</option><option :value="90">90°</option>
               <option :value="180">180°</option><option :value="270">270°</option>
             </select>
           </label>
-          <label class="flex items-center gap-2">
+          <label class="flex items-center gap-2 min-h-[40px]">
             <input v-model="flip" type="checkbox" class="accent-[#0a84ff]" /> 水平翻转（镜像）
           </label>
         </div>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
           <label class="flex items-center gap-2">文字水印
             <input v-model="watermarkText" type="text" maxlength="30" placeholder="留空不加，如 @我的账号"
-              class="w-44 liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent text-zinc-200" />
+              class="w-44 liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent text-zinc-200" />
           </label>
           <template v-if="watermarkText.trim()">
             <label class="flex items-center gap-2">位置
-              <select v-model="watermarkPos" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+              <select v-model="watermarkPos" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
                 <option value="br">右下</option><option value="bl">左下</option>
                 <option value="tr">右上</option><option value="tl">左上</option>
               </select>
             </label>
             <label class="flex items-center gap-2">字号
-              <select v-model="watermarkSize" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+              <select v-model="watermarkSize" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
                 <option value="s">小</option><option value="m">中</option><option value="l">大</option>
               </select>
             </label>
@@ -130,18 +132,18 @@
       <!-- GIF 参数 -->
       <div v-if="task === 'gif'" class="flex flex-wrap items-center gap-x-5 gap-y-3 text-[0.8125rem] text-zinc-300">
         <label class="flex items-center gap-2">宽度
-          <select v-model.number="gifWidth" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model.number="gifWidth" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option :value="320">320px（小）</option><option :value="480">480px（默认）</option><option :value="640">640px（大）</option>
           </select>
         </label>
         <label class="flex items-center gap-2">帧率
-          <select v-model.number="gifFps" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model.number="gifFps" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option :value="8">8fps</option><option :value="12">12fps（默认）</option>
             <option :value="15">15fps</option><option :value="24">24fps（流畅）</option>
           </select>
         </label>
         <label class="flex items-center gap-2">质量
-          <select v-model="gifQuality" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model="gifQuality" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option value="high">高（色彩好、体积大）</option>
             <option value="medium">中（默认）</option>
             <option value="low">低（体积小）</option>
@@ -153,13 +155,13 @@
       <!-- 抽帧拼图参数 -->
       <div v-if="task === 'contact'" class="flex flex-wrap items-center gap-x-5 gap-y-3 text-[0.8125rem] text-zinc-300">
         <label class="flex items-center gap-2">方式
-          <select v-model="contactMode" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model="contactMode" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option value="count">按张数均匀抽</option>
             <option value="interval">按间隔抽</option>
           </select>
         </label>
         <label v-if="contactMode === 'count'" class="flex items-center gap-2">张数
-          <select v-model.number="contactCount" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model.number="contactCount" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option :value="6">6 张</option><option :value="9">9 张</option>
             <option :value="12">12 张</option><option :value="16">16 张</option>
             <option :value="24">24 张</option><option :value="36">36 张</option>
@@ -167,19 +169,19 @@
         </label>
         <label v-else class="flex items-center gap-2">每隔
           <input v-model.number="contactInterval" type="number" min="0.5" step="0.5"
-            class="w-20 liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" /> 秒一帧（最多 36 帧）
+            class="w-20 min-h-[40px] liquid-glass-inset rounded-lg px-2 py-1 bg-transparent text-zinc-200" /> 秒一帧（最多 36 帧）
         </label>
         <label class="flex items-center gap-2">列数
-          <select v-model.number="contactColumns" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model.number="contactColumns" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option :value="2">2 列</option><option :value="3">3 列</option>
             <option :value="4">4 列</option><option :value="6">6 列</option>
           </select>
         </label>
-        <label class="flex items-center gap-2">
+        <label class="flex items-center gap-2 min-h-[40px]">
           <input v-model="contactTimestamp" type="checkbox" class="accent-[#0a84ff]" /> 时间戳角标
         </label>
         <label class="flex items-center gap-2">格式
-          <select v-model="contactFormat" class="liquid-glass-inset rounded-lg px-2 py-1.5 bg-transparent">
+          <select v-model="contactFormat" class="liquid-glass-inset rounded-lg px-2 py-1.5 min-h-[40px] bg-transparent">
             <option value="jpg">JPG</option><option value="png">PNG</option>
           </select>
         </label>
@@ -192,7 +194,7 @@
         <p class="text-[0.8125rem] text-zinc-400">{{ stageText }} {{ progress }}%</p>
       </div>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}
-        <button v-if="file && !busy" type="button" class="ml-2 underline" @click="run">重试</button>
+        <button v-if="file && !busy" type="button" class="ml-2 underline min-h-[40px] px-2" @click="run">重试</button>
       </p>
 
       <div v-if="result" class="rounded-[16px] liquid-glass-inset p-4 space-y-3">
@@ -302,8 +304,10 @@ const gifEstimate = computed(() => {
 });
 
 function selectTask(key) {
-  if (task.value === key) return;
+  if (busy.value || task.value === key) return;
   task.value = key;
+  // 切到 GIF 时把超 30 秒的片段收回上限内，避免界面显示 60 秒实际只做 30 秒
+  if (key === 'gif' && segEnd.value - segStart.value > 30) segEnd.value = round1(segStart.value + 30);
   result.value = null;
   error.value = '';
 }
@@ -313,7 +317,7 @@ function cancelRun() {
   if (activeJobId) fetch(`/video-worker/jobs/${encodeURIComponent(activeJobId)}`, { method: 'DELETE' }).catch(() => {});
   busy.value = false;
   stageText.value = '';
-  error.value = '已取消，服务端转码已停止。';
+  error.value = '已取消，已请求服务端停止转码。';
 }
 async function saveResult() {
   if (!result.value || saving.value) return;
@@ -322,6 +326,7 @@ async function saveResult() {
     const resp = await fetch(result.value.url);
     if (!resp.ok) throw new Error(`文件已过期或不存在（${resp.status}），请重新处理`);
     const blob = await resp.blob();
+    if (!blob.size) throw new Error('保存到的文件是空的，请重新处理后再保存');
     await saveBlob(blob, result.value.filename);
   } catch (e) {
     error.value = e.message || '保存失败，请重试';
@@ -329,16 +334,22 @@ async function saveResult() {
     saving.value = false;
   }
 }
-const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+const fmtSize = (n) => !Number.isFinite(n) || n <= 0 ? '0 B' : n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
 
 function onFile(e) {
   const f = e.target.files[0] || null;
   e.target.value = '';
+  if (busy.value) return; // 处理中换文件会让上传分片混入两个文件
   result.value = null;
   error.value = '';
   duration.value = 0; videoWidth.value = 0; videoHeight.value = 0; metaFailed.value = false;
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
   previewUrl.value = '';
+  if (f && f.size === 0) {
+    file.value = null;
+    error.value = '这个文件是空的（0 字节），请确认选对了文件';
+    return;
+  }
   if (f && f.size > MAX_FILE_BYTES) {
     file.value = null;
     error.value = `文件 ${fmtSize(f.size)} 超过 2GB 上限，请先压缩或截取片段再处理`;
@@ -352,7 +363,7 @@ function probeAudio(f) {
   const url = URL.createObjectURL(f);
   const el = document.createElement('audio');
   el.preload = 'metadata';
-  el.onloadedmetadata = () => { duration.value = el.duration || 0; URL.revokeObjectURL(url); };
+  el.onloadedmetadata = () => { duration.value = Number.isFinite(el.duration) ? el.duration : 0; URL.revokeObjectURL(url); };
   el.onerror = () => URL.revokeObjectURL(url);
   el.src = url;
 }
@@ -360,6 +371,7 @@ function onMeta() {
   const el = previewEl.value;
   if (!el) return;
   duration.value = Number.isFinite(el.duration) ? el.duration : 0;
+  if (!duration.value) metaFailed.value = true; // 时长读不到（如部分 MKV/WebM）按预览失败处理
   videoWidth.value = el.videoWidth || 0;
   videoHeight.value = el.videoHeight || 0;
   segStart.value = 0;
@@ -377,6 +389,8 @@ function onTimeUpdate() {
 function playSegment() {
   const el = previewEl.value;
   if (!el) return;
+  if (segEnd.value <= segStart.value) { error.value = '结束时间必须大于开始时间，改好片段再预览'; return; }
+  error.value = '';
   el.currentTime = segStart.value;
   playUntil = segEnd.value;
   el.play().catch(() => {});
@@ -393,6 +407,7 @@ function renderWatermarkPng() {
   const font = `600 ${fontSize}px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif`;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('浏览器无法生成水印图，请换个浏览器或去掉水印再试');
   ctx.font = font;
   const pad = Math.round(fontSize * 0.35);
   canvas.width = Math.ceil(ctx.measureText(text).width) + pad * 2;
@@ -406,7 +421,9 @@ function renderWatermarkPng() {
   c2.fillStyle = '#ffffff';
   c2.strokeText(text, pad, canvas.height / 2);
   c2.fillText(text, pad, canvas.height / 2);
-  return canvas.toDataURL('image/png').split(',')[1] || '';
+  const png = canvas.toDataURL('image/png').split(',')[1] || '';
+  if (!png) throw new Error('水印图生成失败，请去掉水印或换个浏览器再试');
+  return png;
 }
 
 function buildOptions() {
@@ -434,7 +451,21 @@ function buildOptions() {
 }
 
 function validate() {
-  if (metaFailed.value) return '这个文件无法读取或不是有效的视频，请确认文件未损坏、格式受支持后重试';
+  if (!file.value) return '请先选择文件';
+  const ext = (file.value.name.split('.').pop() || '').trim().toLowerCase();
+  const isAudioFile = file.value.type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'flac'].includes(ext);
+  const isVideoLike = file.value.type.startsWith('video/') || ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi'].includes(ext);
+  if (task.value.startsWith('audio_')) {
+    if (!isAudioFile && !isVideoLike) return '这个文件不是受支持的音频/视频格式，请换 MP3/WAV/M4A/OGG/FLAC 或视频文件';
+  } else if (isAudioFile && !isVideoLike) {
+    return '当前任务需要视频文件，你选的是音频，请切换到「转 MP3」等音频任务或换视频文件';
+  } else if (!isVideoLike) {
+    return '这个文件不是受支持的视频格式，请换 MP4/MOV/WEBM/MKV/AVI 文件';
+  }
+  // 浏览器预览不了（如 MKV 编码）不等于服务器处理不了：只有需要选片段的任务才拦
+  if (metaFailed.value && (task.value === 'edit' || task.value === 'gif')) {
+    return '浏览器读不到这个视频的时长，没法选片段裁剪/GIF。可以先用「视频压缩」转成 MP4，再回来裁剪';
+  }
   if (task.value === 'edit' || task.value === 'gif') {
     const seg = clampSegment(segStart.value, segEnd.value, duration.value);
     const err = validateSegment(seg.start, seg.end, duration.value, task.value === 'gif' ? 30 : 0);
@@ -449,7 +480,7 @@ function validate() {
   if (task.value === 'transform' && !aspect.value && !rotate.value && !flip.value && !watermarkText.value.trim()) {
     return '还没选任何调整：比例、旋转、翻转、水印至少选一项';
   }
-  if (task.value === 'contact' && contactMode.value === 'interval' && contactInterval.value < 0.5) {
+  if (task.value === 'contact' && contactMode.value === 'interval' && (!Number.isFinite(contactInterval.value) || contactInterval.value < 0.5)) {
     return '抽帧间隔至少 0.5 秒';
   }
   return '';
@@ -461,6 +492,7 @@ const STAGE_TEXT = {
 };
 
 async function run() {
+  if (busy.value) return;
   const invalid = validate();
   if (invalid) { error.value = invalid; return; }
   busy.value = true; error.value = ''; result.value = null; progress.value = 0;
@@ -473,9 +505,10 @@ async function run() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filename: file.value.name, size: file.value.size, type: file.value.type }), signal,
     });
-    const session = await sessionRes.json();
+    const session = await sessionRes.json().catch(() => ({}));
     if (!sessionRes.ok) throw new Error(session.error || '创建上传会话失败');
     const chunkSize = session.chunk_size;
+    if (!session.upload_id || !Number.isFinite(chunkSize) || chunkSize <= 0) throw new Error('创建上传会话失败，服务端返回异常，请重试');
     const count = Math.ceil(file.value.size / chunkSize);
     for (let i = 0; i < count; i++) {
       const start = i * chunkSize;
@@ -493,7 +526,7 @@ async function run() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tasks: [task.value], options: buildOptions() }), signal,
     });
-    const job = await completeRes.json();
+    const job = await completeRes.json().catch(() => ({}));
     if (!completeRes.ok) throw new Error(job.error || '任务提交失败');
     activeJobId = job.id;
     const deadline = Date.now() + 10 * 60 * 1000;
@@ -519,7 +552,7 @@ async function run() {
       if (j.status === 'completed') {
         const out = j.result?.[task.value]?.audio;
         if (!out?.url) throw new Error('处理完成但没有输出文件');
-        result.value = { ...out, url: `/video-worker${out.url}` };
+        result.value = { ...out, filename: out.filename || 'prohub-output', size: out.size || 0, url: `/video-worker${out.url}` };
         progress.value = 100;
         stageText.value = '完成';
         break;

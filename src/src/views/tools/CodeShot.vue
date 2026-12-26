@@ -37,6 +37,7 @@
       <div class="rounded-[18px] overflow-auto liquid-glass-inset p-3">
         <canvas ref="canvasEl" class="max-w-full h-auto rounded-[12px]"></canvas>
       </div>
+      <p v-if="saveHint" class="text-[0.875rem] text-ios-orange">{{ saveHint }}</p>
       <button type="button" :disabled="!code.trim()" @click="save"
         class="px-6 py-3 rounded-[16px] bg-ios-green text-white font-semibold disabled:opacity-40 active:scale-[0.97] transition-all">
         保存图片 PNG
@@ -63,6 +64,7 @@ const padOptions = [
   { key: 'roomy', label: '宽松' },
 ];
 const canvasEl = ref(null);
+const saveHint = ref('');
 const themes = [
   { key: 'dark', label: '深色' },
   { key: 'light', label: '浅色' },
@@ -83,7 +85,7 @@ function isHashComment(line, index) {
 }
 function tokenizeLine(line) {
   const tokens = [];
-  const re = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|await|async|def|print|echo|sudo|docker|git|npm|cd|ls|mkdir|rm|cp|mv|cat|grep|curl|ssh|systemctl)\b|(#)/g;
+  const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|await|async|def|print|echo|sudo|docker|git|npm|cd|ls|mkdir|rm|cp|mv|cat|grep|curl|ssh|systemctl)\b|(#)/g;
   let last = 0, m;
   while ((m = re.exec(line))) {
     if (m.index > last) tokens.push({ text: line.slice(last, m.index), kind: 'plain' });
@@ -131,7 +133,9 @@ function draw() {
   const winW = Math.ceil(pad * 2 + lineNoW + maxLineW);
   const winH = barH + pad + lines.length * lineHeight + pad - 6;
   const outer = theme.value === 'gradient' ? 56 : 0;
-  const scale = 2;
+  // 浏览器 canvas 单边上限约 16384px：超长代码自动降倍率，避免导出空白图
+  const scale = Math.max(0.5, Math.min(2, 16000 / Math.max(winW + outer * 2, winH + outer * 2)));
+  saveHint.value = scale < 2 ? `代码较长（${lines.length} 行），图片已按 ${scale.toFixed(2)} 倍导出以免超出浏览器画布上限，清晰度会略降` : '';
   canvas.width = (winW + outer * 2) * scale;
   canvas.height = (winH + outer * 2) * scale;
   const ctx = canvas.getContext('2d');
@@ -195,6 +199,7 @@ onMounted(draw);
 async function save() {
   draw();
   const blob = await new Promise((r) => canvasEl.value.toBlob(r, 'image/png'));
+  if (!blob) { saveHint.value = '图片生成失败（代码可能太长），请分段截图或减少行数后重试'; return; }
   await saveBlob(blob, 'code.png');
 }
 </script>

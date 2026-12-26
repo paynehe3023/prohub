@@ -30,8 +30,9 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="rounded-[18px] liquid-glass-inset p-4">
           <p class="text-[0.75rem] text-zinc-500">八进制（可输入）</p>
-          <input :value="octal" inputmode="numeric" maxlength="4" @input="onOctal"
+          <input :value="octalDraft ?? octal" inputmode="numeric" maxlength="4" @input="onOctal" @blur="octalDraft = null; octalError = ''"
             class="mt-1 w-full bg-transparent text-2xl font-bold font-mono text-white outline-none" />
+          <p v-if="octalError" class="text-[0.75rem] text-ios-red">{{ octalError }}</p>
         </div>
         <div class="rounded-[18px] liquid-glass-inset p-4">
           <p class="text-[0.75rem] text-zinc-500">符号表示（可输入）</p>
@@ -42,7 +43,7 @@
         <div class="rounded-[18px] liquid-glass-inset p-4">
           <p class="text-[0.75rem] text-zinc-500">命令</p>
           <p class="mt-1 text-[0.9375rem] font-mono text-zinc-100 break-all">chmod {{ octal }} 文件名
-            <button type="button" class="ml-1 text-ios-blue text-[0.8125rem]" @click="copy(`chmod ${octal} <文件名>`)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}</button>
+            <button type="button" class="ml-1 text-ios-blue text-[0.8125rem] px-2 py-1.5" @click="copy(`chmod ${octal} <文件名>`)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制' }}</button>
           </p>
         </div>
       </div>
@@ -83,6 +84,8 @@ const bits = reactive([
 const special = reactive({ setuid: false, setgid: false, sticky: false });
 const copied = ref('');
 const symbolicDraft = ref(null);
+const octalDraft = ref(null);
+const octalError = ref('');
 const symbolicError = ref('');
 
 const digits = computed(() => bits.map((b) => (b.r ? 4 : 0) + (b.w ? 2 : 0) + (b.x ? 1 : 0)));
@@ -107,9 +110,12 @@ function setOctal(str) {
   }
 }
 function onOctal(e) {
-  const v = e.target.value.replace(/[^0-7]/g, '').slice(0, 4);
-  e.target.value = v;
-  if (v.length >= 3) setOctal(v);
+  const raw = e.target.value.slice(0, 4);
+  octalDraft.value = raw;
+  if (/[89]/.test(raw)) { octalError.value = '八进制每位只能是 0-7，没有 8 和 9'; return; }
+  if (raw && !/^\d+$/.test(raw)) { octalError.value = '只能输入数字，如 755 或 4755'; return; }
+  octalError.value = raw.length && raw.length < 3 ? '继续输入满 3 位（或 4 位含特殊位）才会生效' : '';
+  if (raw.length >= 3) setOctal(raw);
 }
 function parseSymbolic(str) {
   let s = String(str || '').trim();

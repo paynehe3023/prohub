@@ -24,7 +24,9 @@ function parseScalar(s) {
     const obj = {};
     if (inner) for (const part of splitTop(inner)) {
       const j = part.indexOf(':');
-      obj[unquoteKey(part.slice(0, j))] = parseScalar(part.slice(j + 1));
+      const fk = unquoteKey(part.slice(0, j));
+      if (fk in obj) throw new Error(`YAML 键「${fk}」重复定义，请删掉其中一个`);
+      obj[fk] = parseScalar(part.slice(j + 1));
     }
     return obj;
   }
@@ -42,6 +44,19 @@ function splitTop(s) {
   }
   if (cur.trim()) parts.push(cur);
   return parts;
+}
+function stripYamlComment(s) {
+  if (s.startsWith('"') || s.startsWith("'")) return s;
+  let quote = null, depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) { if (ch === quote) quote = null; }
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if ('[{'.includes(ch)) depth++;
+    else if (']}'.includes(ch)) depth--;
+    else if (ch === '#' && depth === 0 && i > 0 && /\s/.test(s[i - 1])) return s.slice(0, i).trimEnd();
+  }
+  return s;
 }
 function unquoteKey(k) {
   k = k.trim();
@@ -64,7 +79,7 @@ export function parseYaml(text) {
     if (lines[pos].content.startsWith('- ') || lines[pos].content === '-') {
       const arr = [];
       while (pos < lines.length && lines[pos].indent === indent && (lines[pos].content.startsWith('- ') || lines[pos].content === '-')) {
-        const rest = lines[pos].content.slice(1).trim();
+        const rest = stripYamlComment(lines[pos].content.slice(1).trim());
         if (!rest) { pos++; arr.push(parseBlock(lines[pos]?.indent ?? indent + 2)); }
         else if (/^[^:\[\]{},]+:\s/.test(rest) || /^[^:\[\]{},]+:$/.test(rest)) {
           // 列表项是对象：把 "- key: v" 改写成同级键行后按对象解析
@@ -80,10 +95,11 @@ export function parseYaml(text) {
       const m = content.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^:]+):(\s+(.*))?$/);
       if (!m) throw new Error(`无法解析这一行：${content}`);
       const key = unquoteKey(m[1]);
-      const val = (m[3] ?? '').trim();
+      const val = stripYamlComment((m[3] ?? '').trim());
       pos++;
       if (val === '|' || val === '>') throw new Error('暂不支持 YAML 多行块标量（| / >）');
       if (/^&[\w-]+(\s|$)/.test(val) || /^\*[\w-]+$/.test(val)) throw new Error('暂不支持 YAML 锚点/别名（& / *），请先展开后再转换');
+      if (key in obj) throw new Error(`YAML 键「${key}」重复定义，请删掉其中一个`);
       if (val) obj[key] = parseScalar(val);
       else if (pos < lines.length && lines[pos].indent > indent) obj[key] = parseBlock(lines[pos].indent);
       else if (pos < lines.length && lines[pos].indent === indent && lines[pos].content.startsWith('- ')) obj[key] = parseBlock(indent);
@@ -114,6 +130,7 @@ export function toYaml(value, indent = 0) {
   if (Array.isArray(value)) {
     if (!value.length) return '[]';
     return value.map((item) => {
+      if (Array.isArray(item)) return `${pad}- [${item.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : yamlScalar(x))).join(', ')}]`;
       if (item && typeof item === 'object') {
         const body = toYaml(item, indent + 1);
         return `${pad}- ${body.trimStart()}`;
@@ -195,7 +212,7 @@ function tomlValue(s) {
     return inner ? splitTop(inner).map(tomlValue) : [];
   }
   if (/^-?0b[01_]+$/.test(s)) return parseInt(s.replace(/_/g, '').replace('0b', ''), 2) * (s.startsWith('-') ? -1 : 1);
-  if (/^-?(inf|nan)$/i.test(s)) return s.toLowerCase().includes('nan') ? NaN : (s.startsWith('-') ? -Infinity : Infinity);
+  if (/^-?(inf|nan)$/i.test(s)) throw new Error(`TOML 值 ${s} 无法用 JSON 表示（JSON 没有无穷/NaN），请先改成字符串或数字`);
   return parseScalar(s);
 }
 function splitDotted(path) {
@@ -210,6 +227,16 @@ function splitDotted(path) {
   return parts.map((x) => unquoteKey(x.trim()));
 }
 
+function stripTomlComment(s) {
+  let quote = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) { if (ch === quote && s[i - 1] !== '\\') quote = null; }
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '#' && i > 0 && /\s/.test(s[i - 1])) return s.slice(0, i).trimEnd();
+  }
+  return s;
+}
 export function parseToml(text) {
   const root = {};
   let current = root;
@@ -223,7 +250,9 @@ export function parseToml(text) {
     }
     const last = parts[parts.length - 1];
     if (isArray) { (node[last] ||= []).push({}); return node[last][node[last].length - 1]; }
+    if (node[last] && node[last].__defined) throw new Error(`TOML 表 [${path}] 重复定义，请合并成一个`);
     node[last] = node[last] || {};
+    Object.defineProperty(node[last], '__defined', { value: true, enumerable: false });
     return node[last];
   };
   for (const raw of text.split(/\r?\n/)) {
@@ -238,10 +267,13 @@ export function parseToml(text) {
     const keyParts = splitDotted(line.slice(0, eq));
     let val = line.slice(eq + 1).trim();
     if (!val) throw new Error(`「${keyParts.join('.')}」的值为空，请检查等号后是否缺少值`);
-    if (!val.startsWith('"') && !val.startsWith("'") && val.includes(' #')) val = val.slice(0, val.indexOf(' #')).trim();
+    if (val.startsWith('\"\"\"') || val.startsWith("'''")) throw new Error('暂不支持 TOML 多行字符串（\"\"\" / \'\'\'），请先改成单行字符串');
+    val = stripTomlComment(val);
     let target = current;
     for (let i = 0; i < keyParts.length - 1; i++) target = target[keyParts[i]] ||= {};
-    target[keyParts[keyParts.length - 1]] = tomlValue(val);
+    const lastKey = keyParts[keyParts.length - 1];
+    if (lastKey in target) throw new Error(`TOML 键「${keyParts.join('.')}」重复定义，请删掉其中一个`);
+    target[lastKey] = tomlValue(val);
   }
   return root;
 }

@@ -28,6 +28,7 @@
             <div>
               <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm mb-2">数值</label>
               <input v-model="amount" type="number" inputmode="decimal" step="any" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none" placeholder="输入数值" />
+              <p v-if="belowAbsoluteZero" class="mt-1.5 text-[0.75rem] text-ios-red text-glass-sm">已低于绝对零度（-273.15°C / -459.67°F / 0 K），现实中不存在此温度，结果仅为公式换算。</p>
             </div>
             <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
               <div><label class="block text-[0.75rem] text-zinc-500 text-glass-sm mb-2">从</label><select v-model="fromUnit" class="w-full px-3 py-3 rounded-[16px] liquid-glass-inset text-white outline-none"><option v-for="unit in unitList" :key="unit.key" :value="unit.key">{{ unit.label }}</option></select></div>
@@ -47,13 +48,13 @@
       <section class="space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">类型</p><p class="mt-1 text-lg font-bold text-white text-glass">{{ activeCategory.label }}</p></div>
-          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">输入</p><p class="mt-1 text-2xl font-bold text-white text-glass">{{ amount || '0' }}</p></div>
-          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">结果</p><p class="mt-1 text-2xl font-bold text-ios-blue text-glass">{{ formattedResult }}</p></div>
+          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">输入</p><p class="mt-1 text-2xl font-bold text-white text-glass break-all">{{ amount || '0' }}</p></div>
+          <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">结果</p><p class="mt-1 text-2xl font-bold text-ios-blue text-glass break-all">{{ formattedResult }}</p></div>
           <div class="liquid-glass p-4"><p class="text-[0.75rem] text-zinc-500 text-glass-sm">换算关系</p><p class="mt-1 text-sm font-semibold text-white text-glass">{{ relationText }}</p></div>
         </div>
 
         <div class="liquid-glass p-5 space-y-5">
-          <div class="flex items-center justify-between gap-3"><div><h2 class="text-base font-semibold text-white text-glass">换算结果</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">结果会随输入即时更新</p></div><button type="button" @click="copyResult" class="btn-ios btn-ios-glass inline-flex items-center gap-2"><IconCheck v-if="copyHint" class="w-4 h-4 text-ios-green" /><IconCopy v-else class="w-4 h-4" />{{ copyHint || '复制结果' }}</button></div>
+          <div class="flex items-center justify-between gap-3"><div><h2 class="text-base font-semibold text-white text-glass">换算结果</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">结果会随输入即时更新</p></div><button type="button" @click="copyResult" class="btn-ios btn-ios-glass inline-flex items-center gap-2"><IconCheck v-if="copyHint === '已复制'" class="w-4 h-4 text-ios-green" /><IconCopy v-else class="w-4 h-4" />{{ copyHint || '复制结果' }}</button></div>
           <div class="rounded-[24px] liquid-glass-inset p-6 sm:p-8 text-center"><p class="text-[0.8125rem] text-zinc-500 text-glass-sm">{{ amount || '0' }} {{ fromUnitInfo.label }}</p><p class="my-3 text-4xl sm:text-5xl font-bold text-white tracking-[-0.04em] text-glass">{{ formattedResult }}</p><p class="text-[0.9375rem] text-zinc-300 text-glass-sm">{{ toUnitInfo.label }}</p></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div v-for="unit in unitList" :key="unit.key" class="flex items-center justify-between gap-3 px-4 py-3 rounded-[16px] liquid-glass-inset"><span class="text-[0.8125rem] text-zinc-300 text-glass-sm">{{ unit.label }}</span><span class="text-[0.875rem] font-semibold text-white text-glass">{{ formatNumber(convertTo(unit.key)) }}</span></div></div>
         </div>
@@ -71,7 +72,7 @@ import { useHead } from '@vueuse/head';
 import { IconArrowsExchange, IconCopy, IconCheck } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
-useHead({ title: '全能单位换算 - proHub', meta: [{ name: 'description', content: '支持长度、重量、温度、面积、体积、速度、时间、数据存储和实时汇率的在线单位换算工具。' }, { name: 'keywords', content: '单位换算,汇率,长度,重量,温度,面积,体积,速度,时间,数据存储' }] });
+useHead({ title: '全能单位换算 - proHub', meta: [{ name: 'description', content: '支持长度、重量、温度、面积、体积、速度、时间、数据存储、数据速率和实时汇率的在线单位换算工具。' }, { name: 'keywords', content: '单位换算,汇率,长度,重量,温度,面积,体积,速度,时间,数据存储,数据速率' }] });
 
 const categories = [
   { key: 'length', label: '长度', hint: '米 / 英尺' }, { key: 'mass', label: '重量', hint: '千克 / 磅' }, { key: 'temperature', label: '温度', hint: '摄氏 / 华氏' }, { key: 'area', label: '面积', hint: '平方米 / 公顷' },
@@ -104,7 +105,9 @@ const relationText = computed(() => categoryKey.value === 'temperature'
 const conversionFactor = computed(() => isCurrency.value ? rates.value[toUnit.value] / rates.value[fromUnit.value] : convertValue(1, fromUnit.value, toUnit.value));
 const result = computed(() => convertValue(Number(amount.value) || 0, fromUnit.value, toUnit.value));
 const formattedResult = computed(() => formatNumber(result.value));
+const belowAbsoluteZero = computed(() => categoryKey.value === 'temperature' && Number.isFinite(Number(amount.value)) && convertValue(Number(amount.value) || 0, fromUnit.value, 'k') < -1e-9);
 
+function formatRateTime(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? value : d.toLocaleString('zh-CN'); }
 function formatNumber(value) {
   if (!Number.isFinite(value)) return '—';
   if (value !== 0 && (Math.abs(value) < 0.0001 || Math.abs(value) >= 1e12)) {
@@ -115,7 +118,7 @@ function formatNumber(value) {
 function convertValue(value, from, to) {
   if (isCurrency.value) return value * (rates.value[to] / rates.value[from]);
   if (categoryKey.value === 'temperature') { const c = from === 'c' ? value : from === 'f' ? (value - 32) * 5 / 9 : value - 273.15; return to === 'c' ? c : to === 'f' ? c * 9 / 5 + 32 : c + 273.15; }
-  const list = definitions[categoryKey.value]; return value * list.find((item) => item[0] === from)[2] / list.find((item) => item[0] === to)[2];
+  const list = definitions[categoryKey.value]; const fromFactor = list?.find((item) => item[0] === from)?.[2]; const toFactor = list?.find((item) => item[0] === to)?.[2]; return fromFactor && toFactor ? value * fromFactor / toFactor : NaN;
 }
 function convertTo(unit) { return convertValue(Number(amount.value) || 0, fromUnit.value, unit); }
 function selectCategory(key) { categoryKey.value = key; }
@@ -123,15 +126,16 @@ function swapUnits() { const old = fromUnit.value; fromUnit.value = toUnit.value
 async function loadRates() {
   ratesLoading.value = true; ratesError.value = '';
   const url = import.meta.env.VITE_EXCHANGE_RATE_API_URL || 'https://open.er-api.com/v6/latest/USD';
-  try { const response = await fetch(url); if (!response.ok) throw new Error('网络请求失败'); const data = await response.json(); if (!data.rates || typeof data.rates.USD !== 'number') throw new Error('接口返回数据无效'); rates.value = data.rates; ratesSource.value = '实时汇率'; ratesUpdated.value = data.time_last_update_utc || new Date().toLocaleString('zh-CN'); localStorage.setItem(rateCacheKey, JSON.stringify({ rates: data.rates, updated: ratesUpdated.value })); } catch (error) { ratesError.value = '汇率更新失败'; try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ } } finally { ratesLoading.value = false; }
+  try { const response = await fetch(url); if (!response.ok) throw new Error('网络请求失败'); const data = await response.json(); if (!data.rates || typeof data.rates.USD !== 'number') throw new Error('接口返回数据无效'); rates.value = data.rates; ratesSource.value = '实时汇率'; ratesUpdated.value = data.time_last_update_utc ? formatRateTime(data.time_last_update_utc) : new Date().toLocaleString('zh-CN'); localStorage.setItem(rateCacheKey, JSON.stringify({ rates: data.rates, updated: ratesUpdated.value })); } catch (error) { ratesError.value = '汇率更新失败'; try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated ? formatRateTime(cached.updated) : '本地缓存'; } } catch { /* ignore invalid cache */ } } finally { ratesLoading.value = false; }
 }
-async function copyResult() { copyHint.value = (await copyText(`${amount.value} ${fromUnitInfo.value.label} = ${formattedResult.value} ${toUnitInfo.value.label}`)) ? '已复制' : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); }
+let copyTimer;
+async function copyResult() { if (amount.value !== '' && !Number.isFinite(Number(amount.value))) { copyHint.value = '数值无效，无法复制'; } else { copyHint.value = (await copyText(`${amount.value || 0} ${fromUnitInfo.value.label} = ${formattedResult.value} ${toUnitInfo.value.label}`)) ? '已复制' : '复制失败，请手动选中复制'; } window.clearTimeout(copyTimer); copyTimer = window.setTimeout(() => { copyHint.value = ''; }, 1800); }
 watch(unitList, (units) => { if (!units.some((item) => item.key === fromUnit.value)) fromUnit.value = units[0]?.key; if (!units.some((item) => item.key === toUnit.value)) toUnit.value = units[1]?.key || units[0]?.key; }, { immediate: true });
 // 汇率懒加载：只有切到汇率类才读缓存并发请求，其他换算不打扰网络
 watch(categoryKey, (key) => {
   if (key !== 'currency' || ratesRequested.value) return;
   ratesRequested.value = true;
-  try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated || '本地缓存'; } } catch { /* ignore invalid cache */ }
+  try { const cached = JSON.parse(localStorage.getItem(rateCacheKey)); if (cached?.rates) { rates.value = cached.rates; ratesSource.value = '本地缓存汇率'; ratesUpdated.value = cached.updated ? formatRateTime(cached.updated) : '本地缓存'; } } catch { /* ignore invalid cache */ }
   loadRates();
 });
 </script>

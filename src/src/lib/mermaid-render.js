@@ -20,14 +20,22 @@ export function sanitizeSvg(svg) {
     for (const attr of [...el.attributes]) {
       const name = attr.name.toLowerCase();
       const value = attr.value.trim().toLowerCase();
+      // href/src 只保留页内锚点（#...），外部链接与脚本协议一律去掉：
+      // 文案承诺「点击跳转被禁用」，https 链接也不能留
       if (
         name.startsWith('on') ||
-        ((name === 'href' || name === 'xlink:href' || name === 'src') &&
-          (value.startsWith('javascript:') || value.startsWith('data:text/html') || value.startsWith('vbscript:')))
+        ((name === 'href' || name === 'xlink:href' || name === 'src') && !value.startsWith('#')) ||
+        (name === 'style' && /url\s*\(|expression\s*\(/i.test(attr.value))
       ) {
         el.removeAttribute(attr.name);
       }
     }
+  });
+  // <style> 是 mermaid 渲染必需的，但其中的 @import / url() 能加载外部资源，剥掉
+  root.querySelectorAll('style').forEach((el) => {
+    el.textContent = (el.textContent || '')
+      .replace(/@import[^;]+;/gi, '')
+      .replace(/url\s*\([^)]*\)/gi, 'none');
   });
   return new XMLSerializer().serializeToString(root);
 }
@@ -101,16 +109,16 @@ export function decodeShareCode(encoded) {
   const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
   const bin = atob(padded);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes); // 损坏的分享链接明确抛错，不静默出乱码图
 }
 
 /** 从 Markdown 文本里提取所有 ```mermaid 代码块 */
 export function extractMermaidBlocks(markdown) {
   const blocks = [];
-  const re = /```mermaid[^\S\n]*\n([\s\S]*?)```/g;
+  const re = /(?:```|~~~)mermaid[^\S\n]*\r?\n([\s\S]*?)(?:```|~~~)/gi;
   let m;
   while ((m = re.exec(markdown)) !== null) {
-    blocks.push(m[1].replace(/\n$/, ''));
+    blocks.push(m[1].replace(/\r?\n$/, '').replace(/\r\n/g, '\n'));
   }
   return blocks;
 }

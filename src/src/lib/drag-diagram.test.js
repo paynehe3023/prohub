@@ -160,3 +160,20 @@ describe('模板', () => {
     }
   });
 });
+
+describe('遍历修复回归', () => {
+  it('未知形状类型归一为矩形，不生成隐形形状', () => {
+    expect(createShape('evil', 0, 0).type).toBe('rect');
+  });
+  it('导入工程钳制尺寸/坐标并拒绝任意 fill', () => {
+    const m = parseDiagram(JSON.stringify({ version: 1, connectors: [], shapes: [
+      { type: 'rect', x: 1e9, y: -1e9, w: 1e9, h: 50, fill: 'url(http://evil)' }] }));
+    expect(m.shapes[0].x).toBe(20000);
+    expect(m.shapes[0].w).toBe(4000);
+    expect(m.shapes[0].fill).toBe('#ffffff');
+  });
+  it('自由画笔点超出包围盒时 bbox 包含点', () => {
+    const bb = shapesBBox([{ x: 0, y: 0, w: 8, h: 8, points: [{ x: 0, y: 0 }, { x: 500, y: 300 }] }]);
+    expect(bb.w).toBe(500); expect(bb.h).toBe(300);
+  });
+});

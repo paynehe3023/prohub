@@ -13,7 +13,8 @@
         <div class="rounded-[16px] liquid-glass-inset p-4 flex items-center gap-3">
           <span class="flex-1 min-w-0 break-all font-mono text-[1rem] text-white">{{ password }}</span>
           <button type="button" class="shrink-0 text-ios-blue" @click="copy(password)" aria-label="复制密码">
-            <IconCheck v-if="copiedKey === 'pwd'" class="w-5 h-5 text-ios-green" />
+            <span v-if="copiedKey === '__fail__:pwd'" class="text-[0.75rem] text-ios-red">复制失败</span>
+            <IconCheck v-else-if="copiedKey === 'pwd'" class="w-5 h-5 text-ios-green" />
             <IconCopy v-else class="w-5 h-5" />
           </button>
           <button type="button" class="shrink-0 text-zinc-300 hover:text-white" @click="generate" aria-label="重新生成">
@@ -66,12 +67,13 @@
         </div>
         <textarea v-model="hashInput" rows="4" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none resize-y"
           placeholder="输入要计算哈希的文本（留空显示空字符串的哈希）"></textarea>
+        <p v-if="hashError" class="text-[0.875rem] text-ios-red">{{ hashError }}</p>
         <ul class="space-y-2">
           <li v-for="h in hashes" :key="h.name" class="px-4 py-3 rounded-[14px] liquid-glass-inset">
             <div class="flex items-center justify-between mb-1">
               <span class="text-[0.75rem] font-semibold tracking-wider text-zinc-400">{{ h.name }}<span v-if="h.name === 'MD5' || h.name === 'SHA-1'" class="ml-2 font-normal text-zinc-500">已不安全，不适合存密码</span></span>
               <button type="button" class="text-ios-blue text-[0.75rem]" @click="copy(h.value, h.name)">
-                {{ copiedKey === h.name ? '已复制' : copiedKey === '__fail__' ? '复制失败' : '复制' }}
+                {{ copiedKey === h.name ? '已复制' : copiedKey === '__fail__:' + h.name ? '复制失败' : '复制' }}
               </button>
             </div>
             <p class="font-mono text-[0.8125rem] text-zinc-200 break-all">{{ h.value || '—' }}</p>
@@ -89,9 +91,12 @@ import { IconKey, IconHash, IconCopy, IconCheck, IconRefresh } from '@tabler/ico
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 
 const copiedKey = ref('');
+let copyTimer = null;
 async function copy(t, key = 'pwd') {
-  copiedKey.value = (await copyText(t)) ? key : '__fail__';
-  setTimeout(() => { copiedKey.value = ''; }, 1500);
+  // 失败状态带上 key：只在被点的那个按钮上提示，不误报到其他按钮
+  copiedKey.value = (await copyText(t)) ? key : '__fail__:' + key;
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { copiedKey.value = ''; }, 1500);
 }
 
 // ---- 密码生成 ----
@@ -115,19 +120,19 @@ const password = ref('');
 function generate() {
   if (!pool.value) { password.value = ''; return; }
   const sets = options.value.filter((o) => o.on);
-  const pick = (chars) => {
+  // 拒绝采样取 [0, n) 均匀随机，避免取模偏差（选字符和洗牌共用）
+  const randBelow = (n) => {
     const buf = new Uint32Array(1);
-    const limit = Math.floor(0xffffffff / chars.length) * chars.length;
+    const limit = Math.floor(0xffffffff / n) * n;
     do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
-    return chars[buf[0] % chars.length];
+    return buf[0] % n;
   };
+  const pick = (chars) => chars[randBelow(chars.length)];
   // 保证每种已选字符至少出现一次
   const chars = sets.map((o) => pick(charsOf(o)));
   while (chars.length < length.value) chars.push(pick(pool.value));
   for (let i = chars.length - 1; i > 0; i--) {
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    const j = buf[0] % (i + 1);
+    const j = randBelow(i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   password.value = chars.slice(0, length.value).join('');
@@ -148,14 +153,25 @@ const hashes = ref([
   { name: 'MD5', value: '' }, { name: 'SHA-1', value: '' },
   { name: 'SHA-256', value: '' }, { name: 'SHA-512', value: '' },
 ]);
+const hashError = ref('');
 watch(hashInput, async (text) => {
   const data = new TextEncoder().encode(text);
   hashes.value[0].value = md5(text);
   const algos = ['SHA-1', 'SHA-256', 'SHA-512'];
-  for (let i = 0; i < algos.length; i++) {
-    const digest = await crypto.subtle.digest(algos[i], data);
+  try {
+    // crypto.subtle 只在 HTTPS 等安全上下文可用；不可用时明说并清掉旧值，
+    // 不能把上一次输入的 SHA 留在页面上冒充当前结果
+    if (!crypto.subtle) throw new Error('unavailable');
+    for (let i = 0; i < algos.length; i++) {
+      const digest = await crypto.subtle.digest(algos[i], data);
+      if (hashInput.value !== text) return;
+      hashes.value[i + 1].value = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    if (hashInput.value === text) hashError.value = '';
+  } catch {
     if (hashInput.value !== text) return;
-    hashes.value[i + 1].value = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    for (let i = 0; i < algos.length; i++) hashes.value[i + 1].value = '';
+    hashError.value = 'SHA 计算需要 HTTPS 安全上下文，当前环境不可用（MD5 仍可计算）';
   }
 }, { immediate: true });
 

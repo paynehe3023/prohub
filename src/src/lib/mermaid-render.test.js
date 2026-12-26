@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import {
   encodeShareCode,
@@ -75,5 +76,15 @@ describe('模板库', () => {
 
   it('四种主题齐全', () => {
     expect(MERMAID_THEMES.map((t) => t.key)).toEqual(['default', 'dark', 'forest', 'neutral']);
+  });
+});
+
+describe('遍历修复回归', () => {
+  it('提取代码块兼容大小写与波浪围栏', () => {
+    expect(extractMermaidBlocks('```Mermaid\nflowchart TD\n```')).toHaveLength(1);
+    expect(extractMermaidBlocks('~~~mermaid\nflowchart TD\n~~~')).toHaveLength(1);
+  });
+  it('损坏的分享编码明确抛错', () => {
+    expect(() => decodeShareCode('_w')).toThrow();
   });
 });

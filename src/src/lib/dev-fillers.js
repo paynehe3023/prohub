@@ -2,6 +2,7 @@
 
 // ---------- HMAC（WebCrypto，本地计算） ----------
 export async function hmacDigest(algorithm, keyText, messageText) {
+  if (!keyText) throw new Error('请先填写密钥（Secret Key），空密钥无法签名');
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw', enc.encode(keyText), { name: 'HMAC', hash: algorithm }, false, ['sign'],
@@ -52,14 +53,23 @@ export function xmlToJson(xmlText) {
   return { [doc.documentElement.tagName]: elementToJson(doc.documentElement) };
 }
 
-const escXml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escXml = (s) => {
+  const str = String(s);
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/.test(str)) throw new Error('值里含 XML 不允许的控制字符，无法转换');
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+};
 const escXmlAttr = (s) => escXml(s).replace(/"/g, '&quot;');
-const XML_NAME_RE = /^[A-Za-z_\u4e00-\u9fff][\w.\-\u4e00-\u9fff]*$/;
+const XML_NAME_RE = /^[A-Za-z_\u4e00-\u9fff][\w.\-\u4e00-\u9fff]*(:[A-Za-z_\u4e00-\u9fff][\w.\-\u4e00-\u9fff]*)?$/;
 
 function jsonValueToXml(name, value, indent) {
   const pad = '  '.repeat(indent);
   if (!XML_NAME_RE.test(name)) throw new Error(`「${name}」不是合法的 XML 标签名`);
-  if (Array.isArray(value)) return value.map((v) => jsonValueToXml(name, v, indent)).join('\n');
+  if (Array.isArray(value)) {
+    if (!value.length) return `${pad}<${name} />`;
+    if (value.some((v) => Array.isArray(v))) throw new Error(`「${name}」是嵌套数组，XML 无法表示数组套数组，请先拍平`);
+    return value.map((v) => jsonValueToXml(name, v, indent)).join('\n');
+  }
   if (value === null || value === undefined) return `${pad}<${name} />`;
   if (typeof value !== 'object') return `${pad}<${name}>${escXml(value)}</${name}>`;
   const attrs = [];
@@ -69,9 +79,11 @@ function jsonValueToXml(name, value, indent) {
     if (k.startsWith('@')) {
       const attrName = k.slice(1);
       if (!XML_NAME_RE.test(attrName)) throw new Error(`「${attrName}」不是合法的 XML 属性名`);
-      attrs.push(`${attrName}="${escXmlAttr(v)}"`);
+      if (v !== null && typeof v === 'object') throw new Error(`属性「${attrName}」的值是对象/数组，XML 属性只能是标量`);
+      attrs.push(`${attrName}="${escXmlAttr(v ?? '')}"`);
     } else if (k === '#text') {
-      text = String(v);
+      if (v !== null && typeof v === 'object') throw new Error('「#text」的值是对象/数组，文本内容只能是标量');
+      text = v === null ? '' : String(v);
     } else {
       childLines.push(jsonValueToXml(k, v, indent + 1));
     }
@@ -115,7 +127,8 @@ function mergeTypes(types) {
       : t.kind;
     if (!seen.has(key)) seen.set(key, t);
   }
-  const members = [...seen.values()];
+  let members = [...seen.values()];
+  if (members.length > 1) members = members.filter((t) => !(t.kind === 'array' && t.elem.kind === 'unknown'));
   if (members.length === 1) return members[0];
   return { kind: 'union', members };
 }
@@ -168,7 +181,10 @@ export function jsonToTypescript(jsonText, rootName = 'Root') {
       const allKeys = [...new Set(objects.flatMap((o) => Object.keys(o)))];
       for (const k of allKeys) {
         const present = objects.filter((o) => k in o);
-        const fieldType = mergeTypes(present.map((o) => infer(o[k], k)));
+        const vals = present.map((o) => o[k]);
+        const fieldType = vals.every((v) => v && typeof v === 'object' && !Array.isArray(v))
+          ? inferMerged(vals, k)
+          : mergeTypes(vals.map((v) => infer(v, k)));
         fields.set(k, { type: fieldType, optional: present.length < objects.length });
       }
       parts.push({ kind: 'object', name });
@@ -180,7 +196,9 @@ export function jsonToTypescript(jsonText, rootName = 'Root') {
   // 顶层数组走合并推断，元素对象共用一个 interface
   let rootType;
   if (Array.isArray(data) && data.length && data.some((v) => v && typeof v === 'object')) {
-    rootType = { kind: 'array', elem: inferMerged(data, rootName.replace(/s$/, '') || 'Item') };
+    let elemHint = rootName.replace(/s$/, '') || 'Item';
+    if (tsTypeName(elemHint) === tsTypeName(rootName)) elemHint += 'Item';
+    rootType = { kind: 'array', elem: inferMerged(data, elemHint) };
   } else {
     rootType = infer(data, rootName);
   }
@@ -215,6 +233,7 @@ export function parseUrl(raw) {
   if (!text) throw new Error('请先粘贴 URL');
   let url;
   try { url = new URL(text); } catch { throw new Error('URL 格式不对（记得带 https:// 等协议头）'); }
+  if (!url.hostname) throw new Error('只支持带域名的 URL（如 https://example.com/path），mailto: 这类无域名链接无法拆解参数');
   const params = [...url.searchParams.entries()].map(([key, value]) => ({ key, value }));
   return {
     protocol: url.protocol.replace(/:$/, ''),
@@ -223,6 +242,7 @@ export function parseUrl(raw) {
     pathname: url.pathname,
     hash: url.hash.replace(/^#/, ''),
     username: url.username,
+    password: url.password,
     params,
   };
 }
@@ -230,6 +250,7 @@ export function parseUrl(raw) {
 export function rebuildUrl(parts) {
   const url = new URL(`${parts.protocol}://${parts.hostname}${parts.port ? ':' + parts.port : ''}${parts.pathname || '/'}`);
   if (parts.username) url.username = parts.username;
+  if (parts.password) url.password = parts.password;
   for (const p of parts.params) {
     if (p.key) url.searchParams.append(p.key, p.value);
   }
@@ -250,21 +271,28 @@ const EXTRACTORS = {
   url: {
     label: 'URL',
     re: /https?:\/\/[^\s<>"'）】，。；、]+/g,
-    clean: (s) => s.replace(/[.,;:!?)\]]+$/, ''),
+    clean: (s) => {
+      let out = s.replace(/[.,;:!?\]]+$/, '');
+      // 尾部 ) 只在括号不配平时才算标点（维基百科式 URL 里的 (b) 要保留）
+      while (out.endsWith(')') && (out.split(')').length - 1) > (out.split('(').length - 1)) out = out.slice(0, -1);
+      return out.replace(/[.,;:!?]+$/, '');
+    },
   },
   mobile: {
     label: '手机号',
-    re: /(?<!\d)1[3-9]\d{9}(?!\d)/g,
+    re: /(?<!\d)(?:\+?86[- ]?)?(1[3-9]\d{9})(?!\d)/g,
+    group: 1,
   },
 };
 
 export function extractInfo(text) {
   const src = String(text || '');
   const result = {};
-  for (const [key, { label, re, clean }] of Object.entries(EXTRACTORS)) {
+  for (const [key, { label, re, clean, group }] of Object.entries(EXTRACTORS)) {
     const counts = new Map();
     for (const m of src.matchAll(re)) {
-      const value = clean ? clean(m[0]) : m[0];
+      const raw = group ? m[group] : m[0];
+      const value = clean ? clean(raw) : raw;
       if (value) counts.set(value, (counts.get(value) || 0) + 1);
     }
     result[key] = {

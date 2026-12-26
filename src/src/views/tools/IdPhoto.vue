@@ -109,6 +109,7 @@
             >
               <img :src="compositedPreview" alt="成品预览" class="absolute inset-0 w-full h-full object-fill" />
             </div>
+            <p v-else-if="previewError" class="text-sm text-red-600 dark:text-red-400 px-4 text-center">{{ previewError }}</p>
             <div v-else class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
           </div>
         </div>
@@ -198,34 +199,36 @@
           <div v-if="selectedSize?.label === '自定义'" class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">自定义尺寸</span>
             <label class="flex items-center gap-1.5">宽
-              <input v-model.number="customW" type="number" min="1" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+              <input v-model.number="customW" type="number" min="1" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
             </label>
             <label class="flex items-center gap-1.5">高
-              <input v-model.number="customH" type="number" min="1" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+              <input v-model.number="customH" type="number" min="1" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
             </label>
             <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button type="button" class="px-3 py-1.5" :class="customUnit === 'px' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('px')">px</button>
-              <button type="button" class="px-3 py-1.5" :class="customUnit === 'mm' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('mm')">mm</button>
+              <button type="button" class="px-3 min-h-[40px]" :class="customUnit === 'px' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('px')">px</button>
+              <button type="button" class="px-3 min-h-[40px]" :class="customUnit === 'mm' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('mm')">mm</button>
             </div>
             <span class="text-xs text-slate-500">报名常用 295×413px；mm 按 300dpi 换算</span>
+            <span v-if="customSizeWarning" class="w-full text-xs text-orange-600 dark:text-orange-300">{{ customSizeWarning }}</span>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">人像缩放</span>
-            <input v-model.number="zoom" type="range" min="0.5" max="2" step="0.01" class="w-48 accent-blue-500" />
+            <input v-model.number="zoom" type="range" min="0.5" max="2" step="0.01" class="w-48 min-h-[40px] accent-blue-500" />
             <span class="tabular-nums text-slate-500">{{ Math.round(zoom * 100) }}%</span>
-            <button type="button" class="text-blue-600 dark:text-blue-400 underline text-xs" @click="resetTransform">重置位置/缩放</button>
+            <button type="button" class="text-blue-600 dark:text-blue-400 underline text-xs min-h-[40px] px-2" @click="resetTransform">重置位置/缩放</button>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">输出格式</span>
             <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button type="button" class="px-3 py-1.5" :class="outFormat === 'jpg' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'jpg'">JPG（报名常用）</button>
-              <button type="button" class="px-3 py-1.5" :class="outFormat === 'png' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'png'">PNG</button>
+              <button type="button" class="px-3 min-h-[40px]" :class="outFormat === 'jpg' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'jpg'">JPG（报名常用）</button>
+              <button type="button" class="px-3 min-h-[40px]" :class="outFormat === 'png' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'png'">PNG</button>
             </div>
             <label v-if="outFormat === 'jpg'" class="flex items-center gap-1.5">目标大小 ≤
-              <input v-model.number="targetKb" type="number" min="0" placeholder="不限" class="w-24 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" /> KB
+              <input v-model.number="targetKb" type="number" min="0" placeholder="不限" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" /> KB
               <span class="text-xs text-slate-500">填 0 或留空为不限</span>
             </label>
           </div>
+          <p v-if="targetKbWarning" class="text-sm text-orange-600 dark:text-orange-300">{{ targetKbWarning }}</p>
           <p v-if="downloadNotice" class="text-sm" :class="downloadNoticeOk ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-300'">{{ downloadNotice }}</p>
         </div>
 
@@ -328,11 +331,30 @@ const outFormat = ref('jpg');
 const targetKb = ref(200);
 const downloadNotice = ref('');
 const downloadNoticeOk = ref(true);
+const previewError = ref('');
+// 自定义尺寸超出可处理范围时 effectiveSize 会钳制/回退，必须明说，不能静默改数
+const customSizeWarning = computed(() => {
+  if (selectedSize.value?.label !== '自定义') return '';
+  const [lo, hi, unit] = customUnit.value === 'px' ? [10, 5000, 'px'] : [5, 300, 'mm'];
+  const bad = (v) => !Number.isFinite(v) || v < lo || v > hi;
+  if (!bad(customW.value) && !bad(customH.value)) return '';
+  const es = effectiveSize.value;
+  const eff = es.pxW ? `${es.pxW}×${es.pxH}px` : `${Math.round(es.width * 10) / 10}×${Math.round(es.height * 10) / 10}mm`;
+  return `宽高需在 ${lo}–${hi}${unit} 之间，当前输入超出范围，实际按 ${eff} 生成。`;
+});
+const targetKbWarning = computed(() => {
+  const v = targetKb.value;
+  if (v === '' || v === null || v === undefined || v === 0) return '';
+  if (!Number.isFinite(v) || v < 0) return '目标大小不能为负数，已按「不限」处理，请改成正数或留空。';
+  if (v < 5) return '目标大小很小，最低质量也可能压不到，导出后会提示实际大小。';
+  return '';
+});
 function setCustomUnit(unit) {
   if (customUnit.value === unit) return;
   const factor = unit === 'mm' ? 25.4 / 300 : 300 / 25.4;
-  customW.value = Math.max(1, Math.round((customW.value || 0) * factor));
-  customH.value = Math.max(1, Math.round((customH.value || 0) * factor));
+  const conv = (v, dft) => (Number.isFinite(v) && v > 0 ? Math.max(1, Math.round(v * factor)) : dft);
+  customW.value = conv(customW.value, unit === 'mm' ? 25 : 295);
+  customH.value = conv(customH.value, unit === 'mm' ? 35 : 413);
   customUnit.value = unit;
 }
 function resetTransform() { zoom.value = 1; offsetX.value = 0; offsetY.value = 0; }
@@ -509,8 +531,10 @@ watch([selectedColor, effectiveSize, transparentBlob, zoom, offsetX, offsetY], a
       }
       if (compositedPreview.value.startsWith('blob:')) URL.revokeObjectURL(compositedPreview.value);
       compositedPreview.value = URL.createObjectURL(await canvasToBlob(out));
+      previewError.value = '';
     } catch (e) {
       console.error('[ID Photo] preview:', e);
+      previewError.value = '预览生成失败：图片可能过大或已损坏，可减小自定义尺寸后重试，或重新上传。';
     }
   }, 120);
 }, { immediate: true });
@@ -578,8 +602,14 @@ async function compressBeforeUpload(file) {
 }
 
 async function processFile(file) {
-  if (!file.type.startsWith('image/') && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name)) {
-    error.value = '请上传 JPG、PNG、WebP 或 HEIC 图片文件';
+  const typeOk = /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)
+    || (!file.type && /\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name));
+  if (!typeOk) {
+    error.value = '请上传 JPG、PNG、WebP 或 HEIC 图片文件（GIF/BMP/SVG 不支持）';
+    return;
+  }
+  if (!file.size) {
+    error.value = '这个文件是空的（0 字节），请换一张照片';
     return;
   }
   if (file.size > 20 * 1024 * 1024) {
@@ -588,8 +618,14 @@ async function processFile(file) {
   }
 
   error.value = '';
+  previewError.value = '';
   releaseFgImage();
+  if (compositedPreview.value.startsWith('blob:')) URL.revokeObjectURL(compositedPreview.value);
   compositedPreview.value = '';
+  if (originalImage.value?.startsWith('blob:')) URL.revokeObjectURL(originalImage.value);
+  if (transparentImage.value?.startsWith('blob:')) URL.revokeObjectURL(transparentImage.value);
+  transparentImage.value = null;
+  transparentBlob.value = null;
   originalImage.value = URL.createObjectURL(file);
   processing.value = true;
   uploadProgress.value = 0;
@@ -629,7 +665,8 @@ async function processFile(file) {
   xhr.onload = () => {
     stopProgressSim();
     processing.value = false;
-    if (xhr.status >= 200 && xhr.status < 300) {
+    if (xhr.status >= 200 && xhr.status < 300 && xhr.response?.size > 0
+      && /^image\//.test(xhr.response.type || 'image/png')) {
       uploadProgress.value = 100;
       transparentBlob.value = xhr.response;
       transparentImage.value = URL.createObjectURL(xhr.response);
@@ -706,8 +743,11 @@ async function downloadResult() {
 }
 
 function resetAll() {
+  if (originalImage.value?.startsWith('blob:')) URL.revokeObjectURL(originalImage.value);
+  if (transparentImage.value?.startsWith('blob:')) URL.revokeObjectURL(transparentImage.value);
   originalImage.value = null;
   transparentImage.value = null;
+  previewError.value = '';
   transparentBlob.value = null;
   releaseFgImage();
   if (compositedPreview.value.startsWith('blob:')) URL.revokeObjectURL(compositedPreview.value);

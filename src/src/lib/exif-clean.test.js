@@ -140,4 +140,48 @@ describe('exif-clean', () => {
     expect(stripAllMetadata(buildPng()).format).toBe('png');
     expect(() => stripAllMetadata(new Uint8Array([0, 1, 2, 3]))).toThrow('不支持');
   });
+
+  it('JPEG 白名单：APP12/MPF/JFXX 缩略图、扫描间 APP1、EOI 后附加数据全删', () => {
+    const seg = (marker, payload) => {
+      const len = payload.length + 2;
+      return [0xff, marker, (len >> 8) & 0xff, len & 0xff, ...payload];
+    };
+    const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
+    const bytes = new Uint8Array([
+      0xff, 0xd8,
+      ...seg(0xe0, [...ascii('JFIF\0'), 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+      ...seg(0xec, ascii('Ducky\0SECRET12')),
+      ...seg(0xe2, ascii('MPF\0SECRETMPF')),
+      ...seg(0xe0, ascii('JFXX\0SECRETTHUMB')),
+      ...seg(0xe2, ascii('ICC_PROFILE\0\x01\x01keepicc')),
+      0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0x11, 0xff, 0x00, 0x22, // 扫描1
+      ...seg(0xc4, [0, 1, 2, 3]), // 渐进式：扫描间 DHT 保留
+      ...seg(0xe1, ascii('http://ns.adobe.com/xap/1.0/\0SECRETMID')),
+      0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0x33, 0xff, 0xd0, 0x44, // 扫描2
+      0xff, 0xd9, ...ascii('APPENDEDSECRET'),
+    ]);
+    const { bytes: out, removed } = stripJpegMetadata(bytes);
+    const text = asText(out);
+    for (const s of ['SECRET12', 'SECRETMPF', 'SECRETTHUMB', 'SECRETMID', 'APPENDEDSECRET']) {
+      expect(text).not.toContain(s);
+    }
+    expect(text).toContain('keepicc');
+    expect(removed).toEqual(expect.arrayContaining(['APP12', 'APP2', 'APP0', 'XMP']));
+    expect(out[out.length - 2]).toBe(0xff);
+    expect(out[out.length - 1]).toBe(0xd9);
+  });
+
+  it('假 PNG/WebP（无图像数据）报错不假成功，AVIF 与 HEIC 区分', () => {
+    const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0, 0, 0, 0, ...[...'IEND'].map((c) => c.charCodeAt(0)), 0, 0, 0, 0]);
+    expect(() => stripPngMetadata(fakePng)).toThrow('PNG 结构损坏');
+    const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
+    const fakeWebp = new Uint8Array([...ascii('RIFF'), 16, 0, 0, 0, ...ascii('WEBP'),
+      ...ascii('EXIF'), 4, 0, 0, 0, 1, 2, 3, 4]);
+    expect(() => stripWebpMetadata(fakeWebp)).toThrow('WebP 结构损坏');
+    expect(detectImageFormat(new Uint8Array([0, 0, 0, 24, ...ascii('ftyp'), ...ascii('avif'), 0, 0, 0, 0]))).toBe('avif');
+    // major brand isom、compatible brands 含 heic 也要识别
+    expect(detectImageFormat(new Uint8Array([0, 0, 0, 24, ...ascii('ftyp'), ...ascii('isom'), 0, 0, 0, 0, ...ascii('heic')]))).toBe('heic');
+    expect(() => stripAllMetadata(new Uint8Array([0, 0, 0, 24, ...ascii('ftyp'), ...ascii('avif'), 0, 0, 0, 0]))).toThrow('AVIF');
+  });
 });

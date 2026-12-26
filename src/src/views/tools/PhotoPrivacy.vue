@@ -40,7 +40,7 @@
         <IconPhotoUp class="w-8 h-8 mx-auto text-zinc-400" />
         <p class="mt-2 text-[0.9375rem] text-zinc-200">点击选择、拖拽或粘贴照片（可多选）</p>
         <p class="mt-1 text-[0.8125rem] text-zinc-500">支持 JPG / PNG / WebP / HEIC，全部在本机处理，不上传服务器</p>
-        <input ref="fileInput" type="file" accept="image/*,.heic,.heif" multiple class="hidden" @change="onPick" />
+        <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple class="hidden" @change="onPick" />
       </div>
 
       <p v-if="globalError" class="text-[0.875rem] text-ios-red">{{ globalError }}</p>
@@ -49,11 +49,11 @@
       <div v-if="items.length" class="flex flex-wrap items-center gap-2">
         <span class="text-[0.875rem] text-zinc-300">共 {{ items.length }} 张<span v-if="gpsCount" class="text-ios-red font-medium">，其中 {{ gpsCount }} 张带 GPS 定位</span></span>
         <span class="flex-1"></span>
-        <button type="button" :disabled="busy" class="px-4 py-2 rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition disabled:opacity-50" @click="exportZip">
+        <button type="button" :disabled="busy" class="px-4 min-h-[40px] rounded-full bg-ios-blue text-white text-[0.875rem] font-medium active:scale-[0.97] transition disabled:opacity-50" @click="exportZip">
           {{ busy ? '处理中…' : '清除并打包 ZIP' }}
         </button>
-        <button type="button" :disabled="busy" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition disabled:opacity-50" @click="exportEach">逐张下载</button>
-        <button type="button" :disabled="busy" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-400 hover:text-white transition disabled:opacity-50" @click="clearAll">清空</button>
+        <button type="button" :disabled="busy" class="px-4 min-h-[40px] rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition disabled:opacity-50" @click="exportEach">逐张下载</button>
+        <button type="button" :disabled="busy" class="px-4 min-h-[40px] rounded-full liquid-glass-inset text-[0.875rem] text-zinc-400 hover:text-white transition disabled:opacity-50" @click="clearAll">清空</button>
       </div>
       <p v-if="batchNote" class="text-[0.875rem]" :class="batchNoteOk ? 'text-ios-green' : 'text-ios-orange'">{{ batchNote }}</p>
 
@@ -72,7 +72,7 @@
 
               <div v-if="item.gps" class="mt-2 rounded-[14px] bg-ios-red/15 border border-ios-red/30 px-3 py-2">
                 <p class="text-[0.875rem] font-semibold text-ios-red">⚠ 带 GPS 定位：{{ item.gps.lat.toFixed(6) }}, {{ item.gps.lng.toFixed(6) }}</p>
-                <button type="button" class="text-[0.75rem] text-ios-blue mt-0.5" @click="copy(`${item.gps.lat},${item.gps.lng}`)">
+                <button type="button" class="text-[0.8125rem] text-ios-blue mt-0.5 min-h-[36px]" @click="copy(item)">
                   {{ copied === item.id ? '已复制坐标' : '复制坐标（不会自动打开地图）' }}
                 </button>
               </div>
@@ -88,10 +88,10 @@
               <p v-if="item.error" class="mt-1.5 text-[0.8125rem] text-ios-red">{{ item.error }}</p>
 
               <div class="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" :disabled="busy" class="px-4 py-1.5 rounded-full bg-ios-blue text-white text-[0.8125rem] font-medium active:scale-[0.97] transition disabled:opacity-50" @click="exportOne(item)">
+                <button type="button" :disabled="busy" class="px-4 min-h-[40px] rounded-full bg-ios-blue text-white text-[0.8125rem] font-medium active:scale-[0.97] transition disabled:opacity-50" @click="exportOne(item)">
                   {{ mode === 'all' ? '清除元数据并下载' : '仅清定位并下载' }}
                 </button>
-                <button v-if="item.needFullClean" type="button" :disabled="busy" class="px-4 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 hover:text-white transition disabled:opacity-50" @click="exportOne(item, 'all')">
+                <button v-if="item.needFullClean" type="button" :disabled="busy" class="px-4 min-h-[40px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 hover:text-white transition disabled:opacity-50" @click="exportOne(item, 'all')">
                   改为全部清除下载
                 </button>
                 <span v-if="item.verify" class="text-[0.8125rem]" :class="item.verify.ok ? 'text-ios-green' : 'text-ios-red'">{{ item.verify.text }}</span>
@@ -136,9 +136,10 @@ function formatSize(n) {
   return (n / 1024 / 1024).toFixed(2) + ' MB';
 }
 
-async function copy(t) {
-  const ok = await copyText(t);
-  copied.value = ok ? items.value.find((i) => i.gps && t.startsWith(String(i.gps.lat)))?.id || '' : '';
+async function copy(item) {
+  const ok = await copyText(`${item.gps.lat},${item.gps.lng}`);
+  copied.value = ok ? item.id : '';
+  if (!ok) globalError.value = '复制失败，请手动选中坐标复制';
   setTimeout(() => { copied.value = ''; }, 1500);
 }
 
@@ -155,7 +156,7 @@ function fmtExposure(v) {
 async function parseMetadata(file) {
   const exifr = (await import('exifr')).default;
   const opts = {
-    tiff: true, exif: true, gps: true, ifd1: true, interop: true,
+    tiff: true, exif: true, gps: true, ifd1: true, interop: true, xmp: true,
     translateKeys: true, translateValues: true, reviveValues: true,
   };
   try {
@@ -197,12 +198,16 @@ async function addFiles(fileList) {
   const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
   if (!files.length) { globalError.value = '没有可处理的图片文件（支持 JPG / PNG / WebP / HEIC）'; return; }
   for (const file of files) {
+    if (file.size > 100 * 1024 * 1024) {
+      globalError.value = `「${file.name}」超过 100MB，浏览器本地处理容易内存不足，已跳过`;
+      continue;
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const format = detectImageFormat(bytes);
     const item = {
       id: nextId++, file, bytes, format,
       name: file.name, size: file.size,
-      formatLabel: { jpeg: 'JPG', png: 'PNG', webp: 'WebP', heic: 'HEIC' }[format] || '未知格式',
+      formatLabel: { jpeg: 'JPG', png: 'PNG', webp: 'WebP', heic: 'HEIC', avif: 'AVIF' }[format] || '未知格式',
       thumb: '', dims: '', rows: [], gps: null, note: '', error: '', verify: null, needFullClean: false,
     };
     if (format === 'unknown') {
@@ -211,6 +216,7 @@ async function addFiles(fileList) {
       continue;
     }
     if (format !== 'heic') item.thumb = URL.createObjectURL(file);
+    if (format === 'avif') item.note = 'AVIF 导出将转成 JPG 再清理（重新编码）';
     // 尺寸（HEIC 浏览器多半解不了，跳过）
     if (format !== 'heic') {
       item.dims = await new Promise((resolve) => {
@@ -293,6 +299,17 @@ async function cleanItem(item, useMode) {
   let bytes = item.bytes;
   let format = item.format;
   let transcoded = false;
+  if (format === 'avif') {
+    const bmp = await createImageBitmap(item.file);
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width; canvas.height = bmp.height;
+    canvas.getContext('2d').drawImage(bmp, 0, 0);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('AVIF 转 JPG 失败，浏览器可能不支持解码');
+    bytes = new Uint8Array(await blob.arrayBuffer());
+    format = 'jpeg';
+    transcoded = true;
+  }
   if (format === 'heic') {
     const heic2any = (await import('heic2any')).default;
     const converted = await heic2any({ blob: item.file, toType: 'image/jpeg', quality: 0.92 });
@@ -320,14 +337,15 @@ async function cleanItem(item, useMode) {
   const blob = new Blob([outBytes], { type: mime });
   // 导出后自检：重新解析，残留什么说什么
   const meta = await parseMetadata(blob);
+  if (meta === null) {
+    return { blob, outName, verify: { ok: false, text: '⚠ 复检解析失败，无法确认是否清干净，未导出' } };
+  }
   const residues = [];
-  if (meta) {
-    if (typeof meta.latitude === 'number' || typeof meta.longitude === 'number') residues.push('GPS 定位');
-    if (useMode === 'all') {
-      if (meta.Make || meta.Model) residues.push('设备信息');
-      if (meta.DateTimeOriginal || meta.CreateDate) residues.push('拍摄时间');
-      if (meta.Software || meta.Artist) residues.push('软件/作者');
-    }
+  if (typeof meta.latitude === 'number' || typeof meta.longitude === 'number') residues.push('GPS 定位');
+  if (useMode === 'all') {
+    if (meta.Make || meta.Model || meta.LensModel) residues.push('设备信息');
+    if (meta.DateTimeOriginal || meta.CreateDate || meta.ModifyDate) residues.push('拍摄时间');
+    if (meta.Software || meta.Artist || meta.Copyright || meta.ImageDescription) residues.push('软件/作者/说明');
   }
   const verify = residues.length
     ? { ok: false, text: `⚠ 复检发现残留：${residues.join('、')}，请勿直接分享` }

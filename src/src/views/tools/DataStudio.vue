@@ -27,6 +27,7 @@
         :placeholder="placeholderText"></textarea>
 
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+      <p v-if="notice" class="text-[0.875rem] text-ios-orange">{{ notice }}</p>
 
       <template v-if="configOutput">
         <div class="flex items-center gap-2">
@@ -95,11 +96,22 @@ const placeholderText = computed(() => ({
   toml2json: 'name = "myapp"\nport = 8080\n\n[db]\nhost = "localhost"',
 }[tab.value]));
 
+const fileError = ref('');
 async function onFile(e) {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  input.value = await f.text();
+  fileError.value = '';
+  if (f.size > 10 * 1024 * 1024) { fileError.value = `文件 ${(f.size / 1048576).toFixed(1)}MB 超过 10MB 上限，浏览器处理会卡死，请拆分后再导入`; return; }
+  try {
+    const buf = await f.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    // Excel 导出的 CSV 常是 GBK：UTF-8 解出大量替换符时按 GBK 重解
+    if ((text.match(/\uFFFD/g) || []).length > 3) {
+      try { text = new TextDecoder('gbk').decode(buf); } catch { /* 保持 UTF-8 结果 */ }
+    }
+    input.value = text.replace(/^\uFEFF/, '');
+  } catch { fileError.value = '文件读取失败，请确认文件未损坏'; return; }
   if (/\.csv$/i.test(f.name)) tab.value = 'csv2json';
   else if (/\.ya?ml$/i.test(f.name)) tab.value = 'yaml2json';
   else if (/\.toml$/i.test(f.name)) tab.value = 'toml2json';
@@ -109,8 +121,16 @@ async function onFile(e) {
 function flatten(obj, prefix = '', out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out);
-    else out[key] = Array.isArray(v) ? JSON.stringify(v) : v;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      if (!Object.keys(v).length) out[key] = '';
+      else flatten(v, key, out);
+    } else if (key in out) {
+      // {"a.b":1,"a":{"b":2}} 拍平后同名，后者加后缀避免静默覆盖
+      let alt = key + ' (2)';
+      let n = 3;
+      while (alt in out) alt = `${key} (${n++})`;
+      out[alt] = Array.isArray(v) ? JSON.stringify(v) : v;
+    } else out[key] = Array.isArray(v) ? JSON.stringify(v) : v;
   }
   return out;
 }
@@ -125,7 +145,7 @@ function parseCsv(text) {
         if (text[i + 1] === '"') { cell += '"'; i++; }
         else inQuotes = false;
       } else cell += ch;
-    } else if (ch === '"') inQuotes = true;
+    } else if (ch === '"' && cell === '') inQuotes = true;
     else if (ch === ',') { row.push(cell); cell = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
@@ -134,6 +154,7 @@ function parseCsv(text) {
       row = [];
     } else cell += ch;
   }
+  if (inQuotes) throw new Error('CSV 有未闭合的引号，检查带引号的单元格是否完整');
   row.push(cell);
   if (row.length > 1 || row[0] !== '') rows.push(row);
   return rows;
@@ -156,15 +177,25 @@ const parsed = computed(() => {
     }
     const raw = parseCsv(text);
     if (raw.length < 2) throw new Error('CSV 至少需要表头和一行数据');
-    const cols = raw[0].map((c) => c.trim() || '列');
+    const notes = [];
+    const seen = new Map();
+    const cols = raw[0].map((c) => {
+      let name = c.trim() || '列';
+      if (seen.has(name)) { const n = seen.get(name) + 1; seen.set(name, n); notes.push(`表头「${name}」重复，已改名为「${name} (${n})」避免数据被覆盖`); name = `${name} (${n})`; }
+      else seen.set(name, 1);
+      return name;
+    });
+    const maxCols = Math.max(...raw.map((r) => r.length));
+    while (cols.length < maxCols) { cols.push(`列${cols.length + 1}`); notes.push('有数据行比表头多出单元格，已自动补列，未丢数据'); }
     const rows = raw.slice(1).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ''])));
-    return { table: { cols, rows }, error: '' };
+    return { table: { cols, rows }, error: '', notice: [...new Set(notes)].join('；') };
   } catch (e) {
     return { table: null, error: e.message };
   }
 });
 const table = computed(() => parsed.value.table);
-const error = computed(() => parsed.value.error || configParsed.value.error);
+const error = computed(() => fileError.value || parsed.value.error || configParsed.value.error);
+const notice = computed(() => parsed.value.notice || '');
 
 const output = computed(() => {
   if (!table.value) return '';
@@ -174,7 +205,7 @@ const output = computed(() => {
     const s = v == null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return [cols.join(','), ...rows.map((r) => cols.map((c) => escCell(r[c])).join(','))].join('\n');
+  return [cols.map(escCell).join(','), ...rows.map((r) => cols.map((c) => escCell(r[c])).join(','))].join('\n');
 });
 
 const configParsed = computed(() => {

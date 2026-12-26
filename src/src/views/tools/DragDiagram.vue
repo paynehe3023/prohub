@@ -1124,7 +1124,11 @@ async function exportSvg() {
 async function exportPng() {
   const out = buildExportSvg();
   if (!out) return;
-  const scale = pngScale.value;
+  let scale = pngScale.value;
+  const MAX_EDGE = 12000;
+  if (Math.max(out.box.w, out.box.h) * scale > MAX_EDGE) {
+    scale = Math.max(0.5, MAX_EDGE / Math.max(out.box.w, out.box.h));
+  }
   const url = URL.createObjectURL(new Blob([out.text], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const img = new Image();
@@ -1145,7 +1149,7 @@ async function exportPng() {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('png encode failed');
     await saveBlob(blob, 'prohub-flowchart.png');
-    setStatus(`PNG 已导出（${canvas.width}×${canvas.height}，${scale}x${transparentBg.value ? '，透明底' : ''}）`);
+    setStatus(`PNG 已导出（${canvas.width}×${canvas.height}${scale !== pngScale.value ? '，图太大已自动降低倍率' : `，${scale}x`}${transparentBg.value ? '，透明底' : ''}）`);
   } catch {
     setStatus('PNG 导出失败，可改用导出 SVG', true);
   } finally {
@@ -1159,6 +1163,8 @@ function isTypingTarget(event) {
   return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 }
 function onKeyDown(event) {
+  // 代码模式时本组件被 v-show 隐藏，快捷键不能劫持那边的 Delete/空格/撤销
+  if (rootEl.value && rootEl.value.offsetParent === null) return;
   if (event.code === 'Space' && !isTypingTarget(event)) {
     spaceDown.value = true;
     event.preventDefault();
@@ -1169,7 +1175,7 @@ function onKeyDown(event) {
   const key = event.key.toLowerCase();
   if (mod && key === 'z' && !event.shiftKey) { event.preventDefault(); undo(); }
   else if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) { event.preventDefault(); redo(); }
-  else if (mod && key === 'c') { copySelection(); }
+  else if (mod && key === 'c') { if (!window.getSelection()?.toString()) copySelection(); }
   else if (mod && key === 'v') { pasteClipboard(); }
   else if (mod && key === 'd') { event.preventDefault(); copySelection(); pasteClipboard(); }
   else if (mod && key === 'a') {
@@ -1217,11 +1223,10 @@ onMounted(() => {
     const draft = localStorage.getItem(DRAFT_KEY);
     if (draft) {
       const model = parseDiagram(draft);
-      if (model.shapes.length) {
-        shapes.value = model.shapes;
-        connectors.value = model.connectors;
-        restored = true;
-      }
+      // 草稿存在即恢复（哪怕是清空后的空画布），否则用户清空后刷新模板又回来
+      shapes.value = model.shapes;
+      connectors.value = model.connectors;
+      restored = true;
     }
   } catch {}
   if (!restored) {
@@ -1327,7 +1332,7 @@ onBeforeUnmount(() => {
   }
   .style-panel { padding: 0.625rem 0.875rem; row-gap: 0.375rem; column-gap: 0.75rem; }
   .style-panel .tool-btn { min-height: 36px; padding: 0.25rem 0.625rem; }
-  .style-panel button[title] { width: 22px; height: 22px; }
+  .style-panel button[title] { width: 30px; height: 30px; }
   .style-panel input[type="range"] { width: 72px; }
   .style-panel input[type="color"] { width: 24px; height: 24px; }
   .style-panel span { white-space: nowrap; }

@@ -66,7 +66,7 @@ export function applyMask(ctx, sourceCanvas, maskPx, style) {
   region.getContext('2d').drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
   if (style === 'mosaic') {
     // 块越大越安全：短边约分 4~6 块，且不小于 10px
-    const block = Math.max(10, Math.round(Math.min(w, h) / 5));
+    const block = Math.max(18, Math.round(Math.min(w, h) / 3)); // 块要足够大，细长遮罩也不能留下可辨笔画
     const tw = Math.max(1, Math.ceil(w / block)), th = Math.max(1, Math.ceil(h / block));
     const tiny = document.createElement('canvas');
     tiny.width = tw; tiny.height = th;
@@ -79,7 +79,7 @@ export function applyMask(ctx, sourceCanvas, maskPx, style) {
   // blur：降到约 1/14 再平滑放大，两遍，细节不可恢复
   let cur = region;
   for (let i = 0; i < 2; i++) {
-    const tw = Math.max(1, Math.round(w / 14)), th = Math.max(1, Math.round(h / 14));
+    const tw = Math.max(1, Math.round(w / 20)), th = Math.max(1, Math.round(h / 20));
     const tiny = document.createElement('canvas');
     tiny.width = tw; tiny.height = th;
     const tctx = tiny.getContext('2d');
@@ -139,6 +139,15 @@ export async function clearPdfMetadata(doc) {
   doc.setKeywords([]);
   doc.setCreator('');
   doc.setProducer('');
+  // 日期也清掉；注意调用方 load/create 时要传 updateMetadata:false，
+  // 否则 pdf-lib 会在打开时把 Producer/修改日期写回去
+  try { doc.setCreationDate(new Date(0)); } catch { /* ignore */ }
+  try { doc.setModificationDate(new Date(0)); } catch { /* ignore */ }
+  // Info 字典里的自定义键一并删
+  try {
+    const info = doc.context.lookup(doc.context.trailerInfo.Info);
+    if (info?.keys) for (const k of [...info.keys()]) info.delete(k);
+  } catch { /* ignore */ }
   try { doc.catalog.delete(PDFName.of('Metadata')); } catch { /* 无 XMP 时忽略 */ }
 }
 
@@ -161,8 +170,8 @@ export function readPdfMetadata(doc) {
  */
 export async function buildRedactedPdf({ bytes, pdfjsDoc, masksByPage, onProgress, shouldCancel }) {
   const { PDFDocument } = await import('pdf-lib');
-  const src = await PDFDocument.load(bytes);
-  const out = await PDFDocument.create();
+  const src = await PDFDocument.load(bytes, { updateMetadata: false });
+  const out = await PDFDocument.create({ updateMetadata: false });
   const total = src.getPageCount();
   let redactedPages = 0;
   for (let i = 0; i < total; i++) {
@@ -193,25 +202,36 @@ export async function buildRedactedPdf({ bytes, pdfjsDoc, masksByPage, onProgres
   return { bytes: await out.save(), redactedPages, totalPages: total };
 }
 
+/** 签名落点换算：placement 是预览（已按页面旋转显示）里的相对坐标，
+ * 换算成 pdf-lib drawImage 的未旋转页坐标 + 旋转角。rotation 为页面 /Rotate 值。 */
+export function signedDrawParams(pageW, pageH, rotation, placement) {
+  const rot = ((rotation % 360) + 360) % 360;
+  const dispW = rot === 90 || rot === 270 ? pageH : pageW;
+  const dispH = rot === 90 || rot === 270 ? pageW : pageH;
+  const L = placement.x * dispW;
+  const T = placement.y * dispH;
+  const w = placement.w * dispW;
+  const h = w * placement.aspect;
+  if (rot === 90) return { x: T + h, y: L, width: w, height: h, rotate: 90 };
+  if (rot === 180) return { x: pageW - L, y: T + h, width: w, height: h, rotate: 180 };
+  if (rot === 270) return { x: pageW - T - h, y: pageH - L, width: w, height: h, rotate: 270 };
+  return { x: L, y: pageH - T - h, width: w, height: h, rotate: 0 };
+}
+
 /** 签名导出：在原 PDF 上叠加透明底签名 PNG，保留文字层。 */
 export async function buildSignedPdf({ bytes, signaturePngBytes, placement, scope, signPageIndex }) {
-  const { PDFDocument } = await import('pdf-lib');
-  const doc = await PDFDocument.load(bytes);
+  const { PDFDocument, degrees } = await import('pdf-lib');
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   const img = await doc.embedPng(signaturePngBytes);
   const pages = doc.getPages();
   const targets = scope === 'all' ? pages.map((_, i) => i) : [signPageIndex];
   for (const i of targets) {
     const page = pages[i];
     const { width, height } = page.getSize();
-    const w = placement.w * width;
-    // 高度按签名图片宽高比（aspect = 高/宽）逐页计算，页面尺寸不同也不变形
-    const h = w * placement.aspect;
-    page.drawImage(img, {
-      x: placement.x * width,
-      y: height - placement.y * height - h,
-      width: w,
-      height: h,
-    });
+    // 高度按签名图片宽高比逐页计算；旋转过的页面按 /Rotate 换算落点，
+    // 否则签名会落到错误位置且方向不对
+    const params = signedDrawParams(width, height, page.getRotation().angle, placement);
+    page.drawImage(img, { ...params, rotate: degrees(params.rotate) });
   }
   return { bytes: await doc.save(), signedPages: targets.length, totalPages: pages.length };
 }
@@ -219,7 +239,7 @@ export async function buildSignedPdf({ bytes, signaturePngBytes, placement, scop
 /** 压缩导出：逐页渲染成 JPEG 重建 PDF（文字变图片，链接/书签丢失）。 */
 export async function buildCompressedPdf({ pdfjsDoc, preset, onProgress, shouldCancel }) {
   const { PDFDocument } = await import('pdf-lib');
-  const out = await PDFDocument.create();
+  const out = await PDFDocument.create({ updateMetadata: false });
   const total = pdfjsDoc.numPages;
   const scale = preset.dpi / 72;
   for (let i = 0; i < total; i++) {
@@ -246,7 +266,7 @@ export async function estimateCompressedSize(pdfjsDoc, preset) {
 /** 仅清除元数据导出（不渲染，文字层/链接保留）。 */
 export async function buildMetadataClearedPdf({ bytes }) {
   const { PDFDocument } = await import('pdf-lib');
-  const doc = await PDFDocument.load(bytes);
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   await clearPdfMetadata(doc);
   return { bytes: await doc.save(), totalPages: doc.getPageCount() };
 }

@@ -13,6 +13,10 @@
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copyHtml">
             {{ copied === 'html' ? '已复制 HTML' : copied === 'fail' ? '复制失败，请手动复制' : '复制 HTML' }}
           </button>
+          <label class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition cursor-pointer">
+            导入 .md
+            <input type="file" class="hidden" accept=".md,.markdown,.txt" @change="onImport" />
+          </label>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="downloadMd">下载 .md</button>
           <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="clearAll">清空</button>
         </div>
@@ -131,20 +135,22 @@ const SAFE_URL = /^(https?:\/\/|mailto:|tel:|#|\/|\.\/|\.\.\/)/i;
 function inline(s) {
   // 先保护行内代码，内部不再解析链接/加粗等格式
   const codeSpans = [];
-  const protectedText = s.replace(/`([^`]+)`/g, (m, code) => {
+  const protectedText = s.replace(/[\uE000\uE001]/g, '').replace(/`([^`]+)`/g, (m, code) => {
     codeSpans.push(`<code>${esc(code)}</code>`);
     return `\uE000${codeSpans.length - 1}\uE001`;
   });
   const rendered = esc(protectedText)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => (SAFE_URL.test(url) ? `<img alt="${alt}" src="${url}" style="max-width:100%;border-radius:12px" />` : m))
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, alt, url) => (SAFE_URL.test(url) ? `<img alt="${alt}" src="${url}" style="max-width:100%;border-radius:12px" />` : m))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, text, url) => {
       if (!SAFE_URL.test(url)) return m;
       const external = /^https?:\/\//i.test(url);
       return `<a href="${url}"${external ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
     })
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*\*([^*]+(?:\*[^*]+)*)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/(?<![\w])_([^_]+)_(?![\w])/g, '<em>$1</em>');
   return rendered.replace(/\uE000(\d+)\uE001/g, (m, i) => codeSpans[Number(i)] || m);
 }
 const html = computed(() => {
@@ -207,6 +213,15 @@ async function copyHtml() {
   copied.value = (await copyText(rendered)) ? 'html' : 'fail';
   
   setTimeout(() => { copied.value = ''; }, 1500);
+}
+async function onImport(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { window.alert('文件超过 5MB，编辑器处理会卡，请拆分后再导入'); return; }
+  const content = await f.text();
+  if (text.value.trim() && text.value !== SAMPLE && !window.confirm('导入会覆盖当前草稿，确定继续？')) return;
+  text.value = content;
 }
 async function downloadMd() {
   await saveBlob(new Blob([text.value], { type: 'text/markdown' }), 'document.md');

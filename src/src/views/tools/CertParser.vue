@@ -17,8 +17,8 @@
       </label>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
       <template v-if="cert">
-        <div class="rounded-[18px] p-4" :class="cert.expired ? 'bg-ios-red/15 border border-ios-red/30' : cert.daysLeft <= 30 ? 'bg-ios-orange/15 border border-ios-orange/30' : 'bg-ios-green/15 border border-ios-green/30'">
-          <p class="text-[0.9375rem] font-semibold" :class="cert.expired ? 'text-ios-red' : cert.daysLeft <= 30 ? 'text-ios-orange' : 'text-ios-green'">
+        <div class="rounded-[18px] p-4" :class="cert.expired ? 'bg-ios-red/15 border border-ios-red/30' : (cert.notYetValid || cert.daysLeft <= 30) ? 'bg-ios-orange/15 border border-ios-orange/30' : 'bg-ios-green/15 border border-ios-green/30'">
+          <p class="text-[0.9375rem] font-semibold" :class="cert.expired ? 'text-ios-red' : (cert.notYetValid || cert.daysLeft <= 30) ? 'text-ios-orange' : 'text-ios-green'">
             {{ cert.expired ? '证书已过期' : cert.notYetValid ? '证书尚未生效' : cert.daysLeft <= 1 ? '证书有效，今天内到期' : `证书有效，还剩 ${cert.daysLeft} 天` }}
           </p>
           <p class="mt-1 text-[0.8125rem] text-zinc-300">{{ fmt(cert.notBefore) }} 至 {{ fmt(cert.notAfter) }}</p>
@@ -47,7 +47,19 @@ const fingerprint = ref('');
 async function onFile(e) {
   const f = e.target.files[0];
   e.target.value = '';
-  if (f) input.value = await f.text();
+  if (!f) return;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  const text = new TextDecoder().decode(buf);
+  if (text.includes('-----BEGIN CERTIFICATE-----')) { input.value = text; return; }
+  // DER 二进制证书（.cer/.der 常见）：转成 PEM 再解析
+  if (buf[0] === 0x30) {
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    const b64 = btoa(bin).replace(/(.{64})/g, '$1\n');
+    input.value = `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----`;
+    return;
+  }
+  input.value = text;
 }
 const parsed = computed(() => {
   if (!input.value.trim()) return { cert: null, error: '' };
@@ -56,7 +68,12 @@ const parsed = computed(() => {
 });
 const cert = computed(() => parsed.value.cert);
 const error = computed(() => parsed.value.error);
-watch(cert, async (c) => { fingerprint.value = c ? await sha256Fingerprint(c.der) : ''; });
+let fpSeq = 0;
+watch(cert, async (c) => {
+  const seq = ++fpSeq;
+  const fp = c ? await sha256Fingerprint(c.der) : '';
+  if (seq === fpSeq) fingerprint.value = fp;
+});
 const nameStr = (items) => items.map((i) => `${i.label.split(' ')[0]}=${i.value}`).join(', ');
 const fmt = (d) => d.toLocaleString('zh-CN', { hour12: false });
 const rows = computed(() => cert.value ? [

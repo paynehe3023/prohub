@@ -23,6 +23,7 @@
           <IconSearch v-else class="w-4 h-4" /> {{ loading ? '解析中' : '解析' }}
         </button>
       </div>
+      <p v-if="downloadError && !result" class="mt-3 text-[0.8125rem] text-ios-red">{{ downloadError }}</p>
       <div class="flex items-center gap-2 mt-3">
         <span class="text-[0.6875rem] text-zinc-500 text-glass-sm">支持：</span>
         <span class="text-[0.6875rem] px-2 py-0.5 rounded-full bg-ios-red/20 text-ios-red font-medium">小红书</span>
@@ -34,10 +35,11 @@
     <div v-if="error" class="mb-6 p-4 rounded-[20px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red text-glass-sm">
       <p>{{ error }}</p>
       <p class="mt-1 text-[0.8125rem] opacity-80">平台规则可能已变更。把这条链接反馈给站长，有助于尽快修复。</p>
-      <button @click="reportFailure" :disabled="reported"
-        class="mt-2.5 px-3.5 py-1.5 rounded-full bg-ios-red/25 hover:bg-ios-red/35 text-[0.8125rem] font-medium transition disabled:opacity-60">
-        {{ reported ? '已反馈，感谢' : '反馈这条链接' }}
+      <button @click="reportFailure" :disabled="reported || reporting"
+        class="mt-2.5 min-h-[40px] px-3.5 py-1.5 rounded-full bg-ios-red/25 hover:bg-ios-red/35 text-[0.8125rem] font-medium transition disabled:opacity-60">
+        {{ reported ? '已反馈，感谢' : reporting ? '反馈中…' : '反馈这条链接' }}
       </button>
+      <p v-if="reportError" class="mt-2 text-[0.8125rem]">{{ reportError }}</p>
     </div>
 
     <div v-if="result" class="space-y-4">
@@ -60,7 +62,7 @@
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[16px] btn-ios btn-ios-primary shadow-lg shadow-ios-blue/25 disabled:opacity-40 disabled:scale-100 transition-all">
           <IconLoader2 v-if="downloading" class="w-4 h-4 animate-spin" />
           <IconDownload v-else class="w-4 h-4" />
-          {{ downloading ? '正在打包...' : '一键下载全部 (' + allDownloads.length + ')' }}
+          {{ downloading ? '下载中...' : '一键下载全部 (' + allDownloads.length + ')' }}
         </button>
         <!-- Toast -->
         <span v-if="toast" class="ml-3 px-3 py-1.5 rounded-full liquid-glass-inset text-[0.75rem] text-ios-green text-glass-sm self-center">{{ toast }}</span>
@@ -109,7 +111,7 @@
         <div class="flex items-start justify-between gap-3">
           <div class="flex-1 min-w-0">
             <p v-if="result.author" class="text-[0.8125rem] text-ios-blue font-medium mb-1 text-glass-sm">@{{ result.author }}</p>
-            <h3 v-if="!(result.platform === 'douyin' && result.hasSharedCaption)" class="text-lg font-bold text-white leading-snug tracking-[-0.022em] text-glass">{{ cleanDisplayText(result.title) }}</h3>
+            <h3 v-if="cleanDisplayText(result.title) && !(result.platform === 'douyin' && result.hasSharedCaption)" class="text-lg font-bold text-white leading-snug tracking-[-0.022em] text-glass">{{ cleanDisplayText(result.title) }}</h3>
             <p v-if="cleanDisplayText(result.description) && cleanDisplayText(result.description) !== cleanDisplayText(result.title)"
               class="mt-2 break-words text-[0.875rem] text-zinc-300 leading-relaxed whitespace-pre-wrap tracking-[-0.01em] text-glass-sm">{{ cleanDisplayText(result.description) }}</p>
           </div>
@@ -166,7 +168,7 @@ const allDownloads = computed(() => {
   const l = [];
   if (r.video) l.push({ type:'video', url:r.video, label:'无水印视频' });
   (r.images||[]).forEach((u,i) => l.push({ type:'image', url:u, label:`图片${i+1}` }));
-  (r.media||[]).forEach((m,i) => { if(!l.find(x=>x.url===m.url)) l.push({ type:m.type, url:m.url, label:`${m.type==='image'?'图片':'视频'}${i+1}` }); });
+  (r.media||[]).forEach((m,i) => { if(!l.find(x=>x.url===m.url)) l.push({ type:m.type, url:m.url, label:`${m.type==='image'?'图片':m.type==='audio'?'音频':'视频'}${i+1}` }); });
   return l;
 });
 const PROXY_DOMAINS = ['sinaimg.cn','weibocdn.com','weibo.com','xhscdn.com','pstatp.com','douyinpic.com','douyincdn.com','douyinvod.com','ixigua.com','bytedance.com','zjcdn.com','bytecdn.com','douyinstatic.com'];
@@ -179,15 +181,23 @@ function proxyVideo(url) {
 }
 function buildCopyText() { if(!result.value) return ''; const title=cleanDisplayText(result.value.title), description=cleanDisplayText(result.value.description); const p=[]; if(title) p.push(title); if(description&&description!==title) p.push(description); return p.join('\n\n'); }
 async function reportFailure() {
+  if (reported.value || reporting.value) return;
+  reporting.value = true;
+  reportError.value = '';
   try {
-    await fetch(`${apiConfig.baseURL}/feedback`, {
+    const resp = await fetch(`${apiConfig.baseURL}/feedback`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'Bug 提交', content: `去水印解析失败：${inputUrl.value.trim()}（错误：${error.value}）`.slice(0, 500) }),
     });
-  } catch {}
-  reported.value = true;
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    reported.value = true;
+  } catch {
+    reportError.value = '反馈没发出去，请检查网络后重试';
+  } finally {
+    reporting.value = false;
+  }
 }
-async function copyText(t) { copied.value = (await copyTextShared(t)) ? 'ok' : 'fail'; setTimeout(()=>{copied.value='';},2000); }
+async function copyText(t) { copied.value = (await copyTextShared(t)) ? 'ok' : 'fail'; clearTimeout(copyTimer); copyTimer = setTimeout(()=>{copied.value='';},2000); }
 function onImgError(url) { failedImages.value = new Set(failedImages.value).add(url); }
 async function pasteFromClipboard() {
   downloadError.value = '';
@@ -202,12 +212,19 @@ async function pasteFromClipboard() {
   }
 }
 function clearInput() {
+  parseCtrl?.abort(); // 清空时取消在途解析，避免结果在清空后又冒出来
   inputUrl.value = ''; result.value = null; error.value = ''; toast.value = ''; downloadError.value = '';
+  copied.value = ''; reported.value = false; reportError.value = ''; videoFailed.value = false;
   failedImages.value = new Set();
   inputRef.value?.focus();
 }
 const videoFailed = ref(false);
 const reported = ref(false);
+const reporting = ref(false);
+const reportError = ref('');
+let parseCtrl = null;
+let parseTimedOut = false;
+let copyTimer = null;
 
 function inferMediaType(rawUrl) {
   return /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(rawUrl || '') ? 'video' : 'image';
@@ -215,6 +232,10 @@ function inferMediaType(rawUrl) {
 
 function extensionFromResponse(response, blob, rawUrl, type) {
   const contentType = (response.headers.get('content-type') || blob.type || '').toLowerCase();
+  if (contentType.includes('audio/mpeg')) return '.mp3';
+  if (contentType.includes('audio/mp4') || contentType.includes('m4a')) return '.m4a';
+  if (contentType.includes('audio/ogg')) return '.ogg';
+  if (contentType.includes('audio/wav') || contentType.includes('audio/x-wav')) return '.wav';
   if (contentType.includes('webm')) return '.webm';
   if (contentType.includes('quicktime') || contentType.includes('x-m4v')) return '.mov';
   if (contentType.includes('video') || contentType.includes('mp4')) return '.mp4';
@@ -232,35 +253,55 @@ function triggerBlobDownload(blob, filename) {
   void saveBlob(blob, filename);
 }
 
+function assertMediaBlob(resp, blob) {
+  const ct = (resp.headers.get('content-type') || blob.type || '').toLowerCase();
+  if (!blob.size) throw new Error('下载到的文件是空的');
+  if (ct.includes('text/html') || ct.includes('application/json')) throw new Error('服务器返回的不是媒体文件（链接可能已过期）');
+}
 // 统一下载逻辑：按媒体类型选择代理 → fetch blob → 触发浏览器下载
 async function downloadSingle(rawUrl, type = inferMediaType(rawUrl)) {
+  if (downloading.value) return;
+  downloading.value = true;
   const url = type === 'video' ? proxyVideo(rawUrl) : proxyImage(rawUrl);
   try {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`下载失败（HTTP ${resp.status}）`);
     const blob = await resp.blob();
+    assertMediaBlob(resp, blob);
     const ext = extensionFromResponse(resp, blob, rawUrl, type);
     triggerBlobDownload(blob, `prohub_download_${Date.now()}${ext}`);
   } catch (e) {
     // 不打开原始链接冒充成功：明确报错，用户可重试
     downloadError.value = `下载失败：${e.message || '网络错误'}，请重试`;
     setTimeout(() => { downloadError.value = ''; }, 5000);
+  } finally {
+    downloading.value = false;
   }
 }
 async function handleParse() {
-  const u = inputUrl.value.trim(); if(!u) return;
-  error.value=''; result.value=null; loading.value=true; reported.value=false; downloadError.value=''; failedImages.value = new Set();
+  const u = inputUrl.value.trim(); if(!u || loading.value) return;
+  error.value=''; result.value=null; loading.value=true; reported.value=false; reportError.value=''; downloadError.value=''; failedImages.value = new Set();
+  parseCtrl = new AbortController();
+  parseTimedOut = false;
+  const timer = setTimeout(() => { parseTimedOut = true; parseCtrl.abort(); }, 60000);
   try {
-    const r = await fetch(`${apiConfig.baseURL}${apiConfig.endpoints.parse}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:u}) });
-    const d = await r.json();
-    if(!d.success) throw new Error(d.error||'解析失败');
+    const r = await fetch(`${apiConfig.baseURL}${apiConfig.endpoints.parse}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:u}), signal: parseCtrl.signal });
+    const d = await r.json().catch(() => null);
+    if(!d) throw new Error(`解析服务返回异常（HTTP ${r.status}），请稍后重试`);
+    if(!r.ok || !d.success) throw new Error(d.error||`解析失败（HTTP ${r.status}）`);
+    const hasMedia = Boolean(d.video) || (d.images||[]).some(Boolean) || (d.media||[]).some((m) => m && m.url);
+    if(!hasMedia) throw new Error('解析到了页面但没拿到图片/视频，平台可能改了规则，请反馈这条链接');
     videoFailed.value = false;
     result.value = d;
     await nextTick(); window.scrollTo({ top:300, behavior:'smooth' });
-  } catch(e) { error.value = e.message||'网络请求失败'; }
-  finally { loading.value=false; }
+  } catch(e) {
+    if (e.name === 'AbortError') { if (parseTimedOut) error.value = '解析超过 60 秒没返回，平台可能限流，请稍后重试'; }
+    else error.value = e.message||'网络请求失败';
+  }
+  finally { clearTimeout(timer); loading.value=false; }
 }
 async function downloadAll() {
+  if (downloading.value) return;
   const items = allDownloads.value;
   if (!items.length) return;
   if (items.length === 1) { await downloadSingle(items[0].url, items[0].type); return; }
@@ -277,6 +318,7 @@ async function downloadAll() {
         const resp = await fetch(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const blob = await resp.blob();
+        assertMediaBlob(resp, blob);
         const ext = extensionFromResponse(resp, blob, item.url, item.type);
         let name = `${item.label || 'download'}${ext}`;
         let n = 2;

@@ -69,7 +69,7 @@ describe('元数据清除', () => {
 
     await clearPdfMetadata(doc);
     const saved = await doc.save();
-    const reloaded = await PDFDocument.load(saved);
+    const reloaded = await PDFDocument.load(saved, { updateMetadata: false }); // 默认 load 会回填 Creator/Producer
     expect(reloaded.getTitle() || '').toBe('');
     expect(reloaded.getAuthor() || '').toBe('');
     expect(reloaded.getSubject() || '').toBe('');
@@ -89,5 +89,37 @@ describe('元数据清除', () => {
     const reloaded = await PDFDocument.load(bytes);
     expect(reloaded.getPageCount()).toBe(2);
     expect(reloaded.getTitle() || '').toBe('');
+  });
+});
+
+import { signedDrawParams } from './pdf-advanced';
+describe('签名旋转页落点', () => {
+  const pl = { x: 0.5, y: 0.6, w: 0.3, aspect: 0.4 };
+  it('四种旋转下显示矩形与 placement 一致', () => {
+    const disp = (px, py, W, H, rot) => rot === 0 ? [px, H - py] : rot === 90 ? [py, px]
+      : rot === 180 ? [W - px, py] : [H - py, W - px];
+    for (const rot of [0, 90, 180, 270]) {
+      const W = 600, H = 800;
+      const p = signedDrawParams(W, H, rot, pl);
+      const th = p.rotate * Math.PI / 180;
+      const corners = [[0, 0], [p.width, 0], [0, p.height], [p.width, p.height]].map(([lx, ly]) =>
+        disp(p.x + lx * Math.cos(th) - ly * Math.sin(th), p.y + lx * Math.sin(th) + ly * Math.cos(th), W, H, rot));
+      const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
+      const dispW = rot % 180 ? H : W, dispH = rot % 180 ? W : H;
+      expect(Math.min(...xs)).toBeCloseTo(pl.x * dispW);
+      expect(Math.min(...ys)).toBeCloseTo(pl.y * dispH);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(pl.w * dispW);
+    }
+  });
+  it('元数据清除后字节里无标题/日期/生成程序', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 400]);
+    doc.setTitle('SecretTitle');
+    doc.setCreationDate(new Date('2020-01-02T03:04:05Z'));
+    const { bytes } = await buildMetadataClearedPdf({ bytes: await doc.save() });
+    const s = Buffer.from(bytes).toString('latin1');
+    for (const k of ['SecretTitle', 'CreationDate', 'ModDate', 'Producer', 'pdf-lib']) {
+      expect(s).not.toContain(k);
+    }
   });
 });

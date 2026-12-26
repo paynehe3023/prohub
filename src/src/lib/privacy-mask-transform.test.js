@@ -212,3 +212,41 @@ describe('涂抹遮罩变换', () => {
     expect(normal.handle).toEqual({ x: 100, y: 152 });
   });
 });
+
+describe('B3 边界', () => {
+  it('normalizeAngle 归一化到 (-180,180]：-180 变 180，整圈变 0', () => {
+    expect(normalizeAngle(-180)).toBe(180);
+    expect(normalizeAngle(180)).toBe(180);
+    expect(normalizeAngle(360)).toBe(0);
+    expect(normalizeAngle(-360)).toBe(0);
+    expect(snapAngle(182)).toBe(180);
+    expect(snapAngle(-182)).toBe(180);
+  });
+
+  it('拖右上/左下角时对角锚点固定', () => {
+    const orig = { x: 50, y: 80, w: 160, h: 60, angle: -25 };
+    for (const corner of [1, 3]) {
+      const anchor = rectCorners(orig)[(corner + 2) % 4];
+      const out = resizeRectFromCorner(orig, corner, { x: 500, y: 500 });
+      const after = rectCorners(out)[(corner + 2) % 4];
+      expect(pointClose(after, anchor.x, anchor.y, 1e-6)).toBe(true);
+      expect(out.w).toBeGreaterThanOrEqual(MIN_MASK_SIZE);
+      expect(out.h).toBeGreaterThanOrEqual(MIN_MASK_SIZE);
+    }
+  });
+
+  it('单点涂抹缩放：包围盒锚点固定、笔宽同步放大', () => {
+    const dot = { kind: 'stroke', brushSize: 20, points: [{ x: 100, y: 100 }] };
+    const out = scaleStrokeFromCorner(dot, 2, { x: 200, y: 200 });
+    const nb = strokeBounds({ ...dot, ...out });
+    expect(close(nb.x, 90)).toBe(true);
+    expect(close(nb.y, 90)).toBe(true);
+    expect(close(nb.w, 110)).toBe(true);
+    expect(out.brushSize).toBeCloseTo(110);
+  });
+
+  it('空涂抹包围盒为零不报错', () => {
+    expect(strokeBounds({ kind: 'stroke', points: [], brushSize: 20 }))
+      .toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+});

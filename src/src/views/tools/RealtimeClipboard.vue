@@ -1439,7 +1439,11 @@ function handleKickSignal(payload = {}) {
 }
 
 function kickDevice(device) {
-  if (!isHost.value || !socketInstance || !device?.id) return;
+  if (!isHost.value || !device?.id) return;
+  if (!socketInstance || !socketInstance.connected) {
+    showToast('error', '踢出失败', '尚未连接到房间，请等待连接恢复后再试。');
+    return;
+  }
   socketInstance.emit('room:kick-device', {
     roomId: roomId.value,
     hostToken: hostToken.value,
@@ -1456,7 +1460,10 @@ function kickDevice(device) {
 
 function destroyRoomAndExit() {
   const activeSocket = socketInstance;
-  if (!isHost.value || !activeSocket || !activeSocket.connected) return;
+  if (!isHost.value || !activeSocket || !activeSocket.connected) {
+    showToast('error', '销毁失败', '当前不是房主或尚未连接到房间，房间未销毁。');
+    return;
+  }
   activeSocket.emit('room:destroy', {
     roomId: roomId.value,
     hostToken: hostToken.value,
@@ -1471,7 +1478,11 @@ function destroyRoomAndExit() {
 }
 
 function syncRoomSettings() {
-  if (!socketInstance || !isHost.value) return;
+  if (!isHost.value) return;
+  if (!socketInstance || !socketInstance.connected) {
+    showToast('error', '设置未同步', '尚未连接到房间，自动销毁设置没有保存到服务器。');
+    return;
+  }
   socketInstance.emit('room:update-settings', {
     roomId: roomId.value,
     ttlMinutes: roomTtlMinutes.value,
@@ -1918,18 +1929,30 @@ function handleGlobalPaste(event) {
 }
 
 async function copyText(value) {
+  if (!value) throw new Error('没有可复制的内容');
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // writeText 被权限/焦点拒绝时继续走下面的 execCommand 兜底，
+      // 不能直接报失败，更不能假装成功
+    }
   }
   const textarea = document.createElement('textarea');
   textarea.value = value;
+  textarea.readOnly = true;
   textarea.style.position = 'fixed';
   textarea.style.opacity = '0';
   document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
+  try {
+    textarea.select();
+    textarea.setSelectionRange(0, value.length);
+    // execCommand 返回 false 就是没复制上，必须抛错让调用方提示失败
+    if (!document.execCommand('copy')) throw new Error('复制失败，请手动选中复制');
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }
 
 async function copyClip(clip) {
@@ -2032,7 +2055,11 @@ async function downloadClip(clip) {
 }
 
 function deleteClip(clip) {
-  socketInstance?.emit('clip:delete', { roomId: roomId.value, clipId: clip.id }, (response) => {
+  if (!socketInstance || !socketInstance.connected) {
+    showToast('error', '删除失败', '尚未连接到房间，请等待连接恢复后再删除。');
+    return;
+  }
+  socketInstance.emit('clip:delete', { roomId: roomId.value, clipId: clip.id }, (response) => {
     if (!response?.ok) {
       showToast('error', '删除失败', response?.error || '删除失败');
       return;
@@ -2047,8 +2074,12 @@ function deleteClip(clip) {
 }
 
 function clearRoom() {
-  if (!window.confirm('确认清空整个房间吗？此操作会删除所有同步内容。')) return;
-  socketInstance?.emit('room:clear', {
+  // 确认已在 confirmClearRoom 做过，这里不再二次弹窗
+  if (!socketInstance || !socketInstance.connected) {
+    showToast('error', '清空失败', '尚未连接到房间，请等待连接恢复后再清空。');
+    return;
+  }
+  socketInstance.emit('room:clear', {
     roomId: roomId.value,
     hostToken: hostToken.value,
   }, (response) => {
@@ -2084,12 +2115,17 @@ async function refreshQr() {
     qrCodeDataUrl.value = '';
     return;
   }
-  qrCodeDataUrl.value = await QRCode.toDataURL(roomUrl.value, {
-    width: 240,
-    margin: 1,
-    errorCorrectionLevel: 'L',
-    color: { dark: '#0f172a', light: '#ffffff' },
-  });
+  try {
+    qrCodeDataUrl.value = await QRCode.toDataURL(roomUrl.value, {
+      width: 240,
+      margin: 1,
+      errorCorrectionLevel: 'L',
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+  } catch {
+    // 生成失败时清掉旧二维码，避免展示指向旧房间的码
+    qrCodeDataUrl.value = '';
+  }
 }
 
 function refreshCountdownTicker() {

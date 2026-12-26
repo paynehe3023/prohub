@@ -41,9 +41,9 @@
               <input v-model="stroke" type="color" class="w-full h-10 rounded-[12px] bg-transparent cursor-pointer" />
             </div>
           </div>
-          <label class="flex items-center gap-2.5 text-[0.875rem] text-zinc-200 cursor-pointer">
+          <label class="flex items-center gap-2.5 min-h-[40px] text-[0.875rem] text-zinc-200 cursor-pointer">
             <input v-model="bottomBar" type="checkbox" class="accent-ios-blue w-4 h-4" />
-            底部白条字幕模式（斗图经典款）
+            底部白条字幕模式（斗图经典款，白底黑字）
           </label>
         </div>
         <div class="flex items-center gap-2">
@@ -89,15 +89,20 @@ const dragging = ref(false);
 async function loadFile(f) {
   if (!f) return;
   error.value = ''; notice.value = '';
-  if (!f.type.startsWith('image/')) {
+  if (!f.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif|avif|hei[cf]|bmp)$/i.test(f.name || '')) {
     error.value = '这不是图片文件，请选择 JPG/PNG/WebP/GIF 图片';
     return;
   }
-  const animated = /image\/(gif|webp|avif)/i.test(f.type) || /\.(gif|webp)$/i.test(f.name || '');
+  if (!f.size) {
+    error.value = '这个文件是空的（0 字节），请换一张图片';
+    return;
+  }
+  const animated = /image\/(gif|webp|avif)/i.test(f.type) || /\.(gif|webp|avif)$/i.test(f.name || '');
   try {
     const bmp = await createImageBitmap(f);
+    img.value?.close?.();
     img.value = bmp;
-    if (animated) notice.value = '动图将只取第一帧制作表情包，导出为静态图';
+    if (animated) notice.value = 'GIF/WebP/AVIF 若为动图，将只取第一帧制作表情包，导出为静态图';
     await nextTick();
     draw();
   } catch {
@@ -182,17 +187,25 @@ function draw() {
   if (!canvas || !img.value) return;
   const maxSide = 1080;
   const scale = Math.min(1, maxSide / Math.max(img.value.width, img.value.height));
-  const w = Math.round(img.value.width * scale);
-  const h = Math.round(img.value.height * scale);
+  const w = Math.max(1, Math.round(img.value.width * scale));
+  const h = Math.max(1, Math.round(img.value.height * scale));
   const fontSize = Math.round(w * fontScale.value / 100);
   // 白条高度按换行行数算
   let barLines = [];
+  let barFontSize = fontSize;
   if (bottomBar.value && bottomText.value) {
     const measureCtx = document.createElement('canvas').getContext('2d');
-    measureCtx.font = `700 ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
-    barLines = wrapLines(measureCtx, bottomText.value, w * 0.94);
+    const measure = (size) => {
+      measureCtx.font = `700 ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      return wrapLines(measureCtx, bottomText.value, w * 0.94);
+    };
+    barLines = measure(barFontSize);
+    while (barLines.length > 4 && barFontSize > 12) {
+      barFontSize = Math.floor(barFontSize * 0.85);
+      barLines = measure(barFontSize);
+    }
   }
-  const barH = barLines.length ? Math.round(fontSize * 1.18 * barLines.length + fontSize * 0.7) : 0;
+  const barH = barLines.length ? Math.round(barFontSize * 1.18 * barLines.length + barFontSize * 0.7) : 0;
   canvas.width = w;
   canvas.height = h + barH;
   const ctx = canvas.getContext('2d');
@@ -201,11 +214,11 @@ function draw() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, h, w, barH);
     const oldFill = fill.value, oldStroke = stroke.value;
-    ctx.font = `700 ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.font = `700 ${barFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#111111';
-    const lineHeight = fontSize * 1.18;
+    const lineHeight = barFontSize * 1.18;
     barLines.forEach((line, i) => {
       ctx.fillText(line, w / 2, h + barH / 2 + (i - (barLines.length - 1) / 2) * lineHeight);
     });
@@ -219,6 +232,8 @@ function draw() {
 watch([topText, bottomText, fontScale, fill, stroke, bottomBar], draw);
 
 function download() {
+  if (!canvasRef.value || !img.value) { error.value = '请先选择图片再下载'; return; }
+  error.value = '';
   const isJpeg = exportFormat.value === 'jpeg';
   // JPG 无透明通道：先填白底再导出，避免透明区域变黑
   let source = canvasRef.value;
@@ -232,8 +247,17 @@ function download() {
     source = flat;
   }
   source.toBlob(async (blob) => {
-    if (blob) await saveBlob(blob, isJpeg ? 'meme.jpg' : 'meme.png');
-    else error.value = '导出失败，请重试';
+    if (!blob) { error.value = '导出失败，请重试'; return; }
+    // 浏览器不支持所选格式时会回退 PNG，必须明说不能假装是 JPG
+    const want = isJpeg ? 'image/jpeg' : 'image/png';
+    if (blob.type && blob.type !== want) {
+      notice.value = `当前浏览器不支持导出 ${isJpeg ? 'JPG' : 'PNG'}，已改用 ${blob.type.replace('image/', '').toUpperCase()} 格式保存`;
+    }
+    try {
+      await saveBlob(blob, blob.type === 'image/png' ? 'meme.png' : 'meme.jpg');
+    } catch {
+      error.value = '保存失败，请重试（移动端可在分享面板里选「存储到相册」）';
+    }
   }, isJpeg ? 'image/jpeg' : 'image/png', 0.92);
 }
 </script>

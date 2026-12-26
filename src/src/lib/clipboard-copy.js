@@ -12,13 +12,18 @@ export async function copyText(text) {
     try {
       const ta = document.createElement('textarea');
       ta.value = value;
+      ta.readOnly = true;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return Boolean(ok);
+      try {
+        ta.select();
+        // iOS Safari 只 select() 选不中内容，补 setSelectionRange 才能复制上
+        ta.setSelectionRange(0, value.length);
+        return Boolean(document.execCommand('copy'));
+      } finally {
+        document.body.removeChild(ta);
+      }
     } catch {
       return false;
     }

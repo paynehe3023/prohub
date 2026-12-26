@@ -12,15 +12,15 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">贷款金额（万元）</label>
-            <input v-model.number="loanWan" type="number" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="loanWan" type="number" inputmode="decimal" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
           </div>
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">年利率（%，参考值，以银行/LPR 为准）</label>
-            <input v-model.number="rate" type="number" step="0.01" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="rate" type="number" inputmode="decimal" step="0.01" min="0" max="100" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
           </div>
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">贷款年限（1–30 年，可自定义）</label>
-            <input v-model.number="years" type="number" min="1" max="30" step="1" list="loan-years" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="years" type="number" inputmode="numeric" min="1" max="30" step="1" list="loan-years" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
             <datalist id="loan-years"><option v-for="y in [5, 10, 15, 20, 25, 30]" :key="y" :value="y" /></datalist>
           </div>
           <div>
@@ -41,17 +41,17 @@
         <p v-if="mortgageError" class="text-[0.875rem] text-ios-red">{{ mortgageError }}</p>
 
         <div class="rounded-[16px] liquid-glass-inset p-4 space-y-3">
-          <label class="flex items-center gap-2 text-[0.875rem] text-zinc-200 cursor-pointer select-none">
+          <label class="flex items-center gap-2 py-1.5 text-[0.875rem] text-zinc-200 cursor-pointer select-none">
             <input type="checkbox" v-model="prepayEnabled" class="w-4 h-4 accent-[#007AFF]" /> 提前还款测算
           </label>
           <div v-if="prepayEnabled" class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">提前还款金额（万元）</label>
-              <input v-model.number="prepayWan" type="number" min="0" class="w-full px-3 py-2.5 rounded-[14px] liquid-glass-inset text-white outline-none" />
+              <input v-model.number="prepayWan" type="number" inputmode="decimal" min="0" class="w-full px-3 py-2.5 rounded-[14px] liquid-glass-inset text-white outline-none" />
             </div>
             <div>
               <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">在第几年末还</label>
-              <input v-model.number="prepayYear" type="number" min="1" step="1" class="w-full px-3 py-2.5 rounded-[14px] liquid-glass-inset text-white outline-none" />
+              <input v-model.number="prepayYear" type="number" inputmode="numeric" min="1" step="1" class="w-full px-3 py-2.5 rounded-[14px] liquid-glass-inset text-white outline-none" />
             </div>
             <div class="col-span-2">
               <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">提前还款方式</label>
@@ -65,13 +65,14 @@
           <dl v-if="prepayEnabled && prepay" class="space-y-2 text-[0.9375rem]">
             <div class="flex justify-between"><dt class="text-zinc-500">节省利息</dt><dd class="font-semibold text-ios-green">{{ fmt(prepay.savedInterest) }} 元</dd></div>
             <div v-if="prepayMode === 'shorten'" class="flex justify-between"><dt class="text-zinc-500">提前结清</dt><dd class="text-zinc-200">{{ prepay.monthsSaved }} 个月（共还 {{ prepay.totalMonths }} 期）</dd></div>
+            <div v-else-if="prepay.cleared" class="flex justify-between"><dt class="text-zinc-500">之后每月还款</dt><dd class="text-zinc-200">已一次结清，无需再还</dd></div>
             <div v-else class="flex justify-between"><dt class="text-zinc-500">之后每月还款</dt><dd class="text-zinc-200">{{ fmt(prepay.newMonthly) }} 元</dd></div>
             <div class="flex justify-between"><dt class="text-zinc-500">新总利息</dt><dd class="text-zinc-200">{{ fmt(prepay.newInterest) }} 元</dd></div>
           </dl>
         </div>
 
         <div v-if="schedule.length">
-          <button type="button" @click="showSchedule = !showSchedule" class="text-[0.875rem] text-ios-blue">
+          <button type="button" @click="showSchedule = !showSchedule" class="py-2 text-[0.875rem] text-ios-blue">
             {{ showSchedule ? '收起还款计划表' : '展开还款计划表（按年汇总）' }}
           </button>
           <div v-if="showSchedule" class="mt-2 overflow-x-auto rounded-[14px] liquid-glass-inset">
@@ -105,20 +106,20 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">税前月薪（元）</label>
-            <input v-model.number="salary" type="number" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="salary" type="number" inputmode="decimal" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
           </div>
           <div>
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">五险一金（元/月）</label>
-            <input v-model.number="insurance" type="number" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="insurance" type="number" inputmode="decimal" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
           </div>
           <div class="col-span-2">
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">专项附加扣除（元/月）</label>
-            <input v-model.number="special" type="number" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="special" type="number" inputmode="decimal" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
             <p class="mt-1.5 text-[0.75rem] text-zinc-500 leading-relaxed">标准额度参考：子女教育 2000 元/孩、住房贷款利息 1000 元、住房租金 800–1500 元（按城市）、赡养老人 3000 元（独生子女）、继续教育 400 元、大病医疗据实（年累计超 15000 元部分限额内）。多项可叠加填总数。</p>
           </div>
           <div class="col-span-2">
             <label class="block text-[0.8125rem] text-zinc-400 mb-1.5">年终奖（元，可选，填了对比两种计税方式）</label>
-            <input v-model.number="bonus" type="number" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
+            <input v-model.number="bonus" type="number" inputmode="decimal" min="0" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white outline-none" />
           </div>
         </div>
         <dl v-if="tax" class="rounded-[16px] liquid-glass-inset p-4 space-y-2 text-[0.9375rem]">
@@ -231,9 +232,9 @@ function bonusSeparateTax(bonus) {
 // __PURE_END__
 
 const mortgageError = computed(() => {
-  if (!(loanWan.value > 0)) return '贷款金额需大于 0 万元。';
+  if (!(loanWan.value > 0) || !Number.isFinite(loanWan.value)) return '贷款金额需为大于 0 的有限数值（万元）。';
   if (rate.value === null || rate.value === '' || Number.isNaN(rate.value)) return '请填写年利率。';
-  if (rate.value < 0) return '年利率不能为负数。';
+  if (!Number.isFinite(rate.value) || rate.value < 0 || rate.value > 100) return '年利率需在 0–100% 之间。';
   if (!Number.isInteger(years.value) || years.value < 1 || years.value > 30) return '贷款年限需为 1–30 的整数年。';
   return '';
 });
@@ -274,6 +275,7 @@ const prepay = computed(() => {
     totalMonths: rows.length,
     monthsSaved: loanParams.value.months - rows.length,
     newMonthly: rows[atMonth]?.payment || 0,
+    cleared: rows.length <= atMonth,
   };
 });
 
@@ -300,8 +302,9 @@ const insurance = ref(2000);
 const special = ref(0);
 const bonus = ref(0);
 const taxError = computed(() => {
+  if ([salary.value, insurance.value, special.value, bonus.value].some((v) => v !== '' && v !== null && !Number.isFinite(v))) return '金额需为有限数值。';
   if (salary.value < 0 || insurance.value < 0 || special.value < 0 || bonus.value < 0) return '金额不能为负数。';
-  if ((insurance.value || 0) + (special.value || 0) > (salary.value || 0)) return '五险一金加专项扣除已超过税前月薪，请核对输入。';
+  if ((insurance.value || 0) > (salary.value || 0)) return '五险一金已超过税前月薪，请核对输入。';
   return '';
 });
 const tax = computed(() => {

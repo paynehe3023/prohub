@@ -127,8 +127,8 @@
                 <span class="block text-[0.6875rem] text-zinc-500 mt-1">{{ image.naturalWidth }} × {{ image.naturalHeight }} · {{ formatBytes(image.size) }}</span>
               </span>
               <span class="shrink-0 flex flex-col">
-                <button type="button" class="w-9 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="上移（拼接顺序）" aria-label="上移" :disabled="imageIndex === 0" @click.stop.prevent="moveImage(imageIndex, -1)">↑</button>
-                <button type="button" class="w-9 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="下移（拼接顺序）" aria-label="下移" :disabled="imageIndex === files.length - 1" @click.stop.prevent="moveImage(imageIndex, 1)">↓</button>
+                <button type="button" class="w-10 min-h-[40px] rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="上移（拼接顺序）" aria-label="上移" :disabled="imageIndex === 0" @click.stop.prevent="moveImage(imageIndex, -1)">↑</button>
+                <button type="button" class="w-10 min-h-[40px] rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-black/30 disabled:opacity-30" title="下移（拼接顺序）" aria-label="下移" :disabled="imageIndex === files.length - 1" @click.stop.prevent="moveImage(imageIndex, 1)">↓</button>
               </span>
               <button
                 type="button"
@@ -164,16 +164,17 @@
               <p class="text-[0.6875rem] text-zinc-500 mt-1">二分查找 JPEG 质量，最多 7 次迭代。</p>
             </div>
             <label class="block text-xs text-zinc-400">目标大小（KB）
-              <input v-model.number="targetKB" type="number" min="10" max="10240" class="mt-2 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none" />
+              <input v-model.number="targetKB" type="number" min="10" max="10240" class="mt-2 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none" @change="normalizeTargetKB" />
             </label>
             <input v-model.number="targetKB" type="range" min="10" max="2048" step="10" class="w-full accent-[#007AFF]" />
             <div class="flex justify-between text-[0.6875rem] text-zinc-500"><span>10 KB</span><span>{{ targetKB }} KB</span><span>2 MB</span></div>
+            <p class="text-[0.625rem] text-zinc-500">可填 10–10240 KB（滑杆到 2 MB），超出自动按边界值；导出为 JPG，透明区域填白。压不到目标时会缩小尺寸并提示。</p>
           </div>
 
           <div v-else-if="activeTab === 'resize'" class="space-y-4">
             <div>
               <h2 class="text-sm font-semibold text-white text-glass">尺寸裁剪与预设</h2>
-              <p class="text-[0.6875rem] text-zinc-500 mt-1">拖拽预览中的选框，坐标始终按原图物理像素记录。</p>
+              <p class="text-[0.6875rem] text-zinc-500 mt-1">拖拽预览中的选框，坐标始终按原图物理像素记录。导出为 JPG（透明区域填白），单边上限 16384px。</p>
             </div>
             <label class="block text-xs text-zinc-400">尺寸预设
               <select v-model="selectedPreset" class="liquid-glass-select mt-2 w-full rounded-xl px-3 py-2 text-white outline-none" @change="applyPreset">
@@ -210,13 +211,13 @@
                   <span role="tooltip" class="pointer-events-none absolute left-0 top-full mt-2 z-[9999] w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-zinc-950/95 px-3 py-2 text-[0.6875rem] leading-relaxed text-zinc-200 opacity-0 shadow-2xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">盲水印会把半透明的斜向文字平铺写入导出图片；遮罩支持马赛克、黑色/白色遮盖与柔焦模糊，每个遮罩独立记录自己的方式，绘制时即可看到真实效果。</span>
                 </span>
               </div>
-              <p class="text-[0.6875rem] text-zinc-500 mt-1">在预览图上拖拽矩形，导出时按物理像素映射。</p>
+              <p class="text-[0.6875rem] text-zinc-500 mt-1">在预览图上拖拽矩形，导出时按物理像素映射。导出为 JPG（透明区域填白）。</p>
             </div>
             <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer"><input v-model="watermarkEnabled" type="checkbox" class="accent-[#007AFF]" />启用盲水印</label>
             <label class="block text-xs text-zinc-400">水印文本
               <textarea v-model="watermarkText" rows="3" class="mt-2 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none resize-none" />
             </label>
-            <label class="block text-xs text-zinc-400">遮罩方式
+            <label class="block text-xs text-zinc-400">新遮罩方式（已添加的保持各自方式）
               <select v-model="maskStyle" class="liquid-glass-select mt-2 w-full rounded-xl px-3 py-2 text-white outline-none">
                 <option value="mosaic">马赛克</option>
                 <option value="black">黑色遮盖</option>
@@ -226,9 +227,9 @@
             </label>
              <div class="rounded-xl liquid-glass-inset p-3 text-[0.6875rem] text-zinc-400">动态块大小：{{ dynamicMosaicBlock }} px · 已添加 {{ masks.length }} 个遮罩</div>
              <div class="grid grid-cols-3 gap-2">
-               <button type="button" class="rounded-xl liquid-glass-inset px-2 py-2 text-base leading-none text-zinc-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" :disabled="!undoStack.length" aria-label="撤回" title="撤回" @click="undoMask">←</button>
-               <button type="button" class="rounded-xl liquid-glass-inset px-2 py-2 text-base leading-none text-zinc-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" :disabled="!redoStack.length" aria-label="重做" title="重做" @click="redoMask">→</button>
-               <button type="button" class="rounded-xl liquid-glass-inset px-2 py-2 text-xs text-zinc-300 hover:text-white" :disabled="!masks.length" @click="clearMasks">清除全部</button>
+               <button type="button" class="rounded-xl liquid-glass-inset px-2 min-h-[40px] text-base leading-none text-zinc-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" :disabled="!undoStack.length" aria-label="撤回" title="撤回" @click="undoMask">←</button>
+               <button type="button" class="rounded-xl liquid-glass-inset px-2 min-h-[40px] text-base leading-none text-zinc-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" :disabled="!redoStack.length" aria-label="重做" title="重做" @click="redoMask">→</button>
+               <button type="button" class="rounded-xl liquid-glass-inset px-2 min-h-[40px] text-xs text-zinc-300 hover:text-white disabled:opacity-40" :disabled="!masks.length" @click="clearMasks">清除全部</button>
              </div>
              <div v-if="selectedMask" class="rounded-xl liquid-glass-inset p-3 space-y-2">
                <div class="flex items-center justify-between gap-2 text-[0.6875rem]">
@@ -239,8 +240,8 @@
                  <input :value="selectedMask.rotation" type="range" min="-180" max="180" step="1" class="mt-2 w-full accent-[#007AFF]" @input="onMaskRotationInput" />
                </label>
                <div class="grid grid-cols-2 gap-2">
-                 <button type="button" class="rounded-lg bg-white/5 px-2 py-1.5 text-[0.6875rem] text-zinc-300 hover:text-white" @click="rotateSelectedMask(-15)">↺ 左转 15°</button>
-                 <button type="button" class="rounded-lg bg-white/5 px-2 py-1.5 text-[0.6875rem] text-zinc-300 hover:text-white" @click="rotateSelectedMask(15)">↻ 右转 15°</button>
+                 <button type="button" class="rounded-lg bg-white/5 px-2 min-h-[40px] text-[0.6875rem] text-zinc-300 hover:text-white" @click="rotateSelectedMask(-15)">↺ 左转 15°</button>
+                 <button type="button" class="rounded-lg bg-white/5 px-2 min-h-[40px] text-[0.6875rem] text-zinc-300 hover:text-white" @click="rotateSelectedMask(15)">↻ 右转 15°</button>
                </div>
                <p class="text-[0.625rem] leading-relaxed text-zinc-500">拖动遮罩内部可移动，拖动四角可调整大小，拖动圆形手柄可旋转。</p>
              </div>
@@ -266,7 +267,7 @@
                 <option value="edit">编辑 EXIF</option>
               </select>
             </label>
-            <div v-if="exifPolicy === 'edit'" class="space-y-2 rounded-xl liquid-glass-inset p-3">
+            <div v-if="outputFormat === 'image/jpeg' && exifPolicy === 'edit'" class="space-y-2 rounded-xl liquid-glass-inset p-3">
               <div class="block text-xs text-zinc-400">
                 <div ref="exifDatePickerRoot" class="relative mt-1">
                   <button
@@ -367,8 +368,8 @@
               <p class="text-[0.6875rem] text-zinc-500 mt-1">输入文本或网址，实时生成二维码，纯本地处理。WiFi 模式生成的码扫一下就能连网。</p>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenMode === 'text' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'text'">文本 / 网址</button>
-              <button type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenMode === 'wifi' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'wifi'; applyWifiQr()">WiFi 连网码</button>
+              <button type="button" class="rounded-xl px-2 min-h-[40px] text-xs" :class="qrGenMode === 'text' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'text'">文本 / 网址</button>
+              <button type="button" class="rounded-xl px-2 min-h-[40px] text-xs" :class="qrGenMode === 'wifi' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenMode = 'wifi'; applyWifiQr()">WiFi 连网码</button>
             </div>
             <template v-if="qrGenMode === 'wifi'">
               <label class="block text-xs text-zinc-400">WiFi 名称（SSID）
@@ -378,12 +379,13 @@
                 <input v-model="wifiPassword" placeholder="WiFi 密码" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none" @input="applyWifiQr" />
               </label>
               <div class="grid grid-cols-3 gap-2">
-                <button v-for="enc in (['WPA','WEP','nopass'] as const)" :key="enc" type="button" class="rounded-xl px-2 py-2 text-xs" :class="wifiEnc === enc ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="wifiEnc = enc; applyWifiQr()">{{ enc === 'nopass' ? '无密码' : enc }}</button>
+                <button v-for="enc in (['WPA','WEP','nopass'] as const)" :key="enc" type="button" class="rounded-xl px-2 min-h-[40px] text-xs" :class="wifiEnc === enc ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="wifiEnc = enc; applyWifiQr()">{{ enc === 'nopass' ? '无密码' : enc }}</button>
               </div>
               <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
                 <input type="checkbox" class="w-4 h-4 accent-[#007AFF]" v-model="wifiHidden" @change="applyWifiQr" /> 隐藏网络
               </label>
               <p class="text-[0.625rem] text-zinc-500">密码只在本机生成二维码，不上传。打印贴墙前想清楚谁能扫。</p>
+              <p v-if="wifiWarning" class="rounded-xl border border-ios-orange/40 bg-ios-orange/10 px-3 py-2 text-[0.6875rem] text-ios-orange">{{ wifiWarning }}</p>
             </template>
             <label v-else class="block text-xs text-zinc-400">内容
               <textarea v-model="qrGenText" rows="3" placeholder="https://example.com 或任意文本" class="mt-1 w-full rounded-xl liquid-glass-inset px-3 py-2 text-white outline-none resize-none" @input="renderQrGen"></textarea>
@@ -394,7 +396,7 @@
             <div>
               <p class="text-xs text-zinc-400 mb-2">容错等级</p>
               <div class="grid grid-cols-4 gap-2">
-                <button v-for="lvl in (['L','M','Q','H'] as const)" :key="lvl" type="button" class="rounded-xl px-2 py-2 text-xs" :class="qrGenLevel === lvl ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenLevel = lvl; renderQrGen()">{{ lvl }}</button>
+                <button v-for="lvl in (['L','M','Q','H'] as const)" :key="lvl" type="button" class="rounded-xl px-2 min-h-[40px] text-xs" :class="qrGenLevel === lvl ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="qrGenLevel = lvl; renderQrGen()">{{ lvl }}</button>
               </div>
               <p class="text-[0.625rem] text-zinc-500 mt-1">等级越高，破损/遮挡后越能识别，码点越密。</p>
             </div>
@@ -430,8 +432,8 @@
               <p class="text-[0.6875rem] text-zinc-500 mt-1">拼接按原图物理尺寸绘制，不经过 CSS 缩放。</p>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" class="rounded-xl px-3 py-2 text-xs" :class="composeDirection === 'vertical' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="composeDirection = 'vertical'">纵向拼接</button>
-              <button type="button" class="rounded-xl px-3 py-2 text-xs" :class="composeDirection === 'horizontal' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="composeDirection = 'horizontal'">横向拼接</button>
+              <button type="button" class="rounded-xl px-3 min-h-[40px] text-xs" :class="composeDirection === 'vertical' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="composeDirection = 'vertical'">纵向拼接</button>
+              <button type="button" class="rounded-xl px-3 min-h-[40px] text-xs" :class="composeDirection === 'horizontal' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="composeDirection = 'horizontal'">横向拼接</button>
             </div>
             <p class="text-[0.6875rem] text-zinc-500">当前队列 {{ files.length }} 张，至少需要 2 张图片。</p>
           </div>
@@ -455,7 +457,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-base font-semibold text-white text-glass">生成结果</h2>
-              <p class="text-xs text-zinc-500 mt-1">扫码即可打开内容；下载 PNG 适合打印，SVG 适合设计稿。</p>
+              <p class="text-xs text-zinc-500 mt-1">扫码即可打开内容；下载 PNG 适合打印（尺寸滑杆只影响 PNG），SVG 为矢量图可任意缩放。</p>
             </div>
             <div class="flex gap-2">
               <button type="button" class="btn-ios btn-ios-primary" :disabled="!qrGenDataUrl" @click="downloadQrGen('png')">下载 PNG</button>
@@ -517,9 +519,9 @@
               <p class="text-[0.6875rem] text-zinc-500 mt-1">预览按容器等比缩放，导出仍使用原始物理像素。</p>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" class="rounded-xl px-3 py-2 text-xs" :class="viewMode === 'original' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'original'">原图</button>
-              <button type="button" class="rounded-xl px-3 py-2 text-xs" :class="viewMode === 'editing' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'editing'">编辑预览</button>
-              <button type="button" class="rounded-xl px-3 py-2 text-xs" :disabled="!hasCurrentProcessed" :class="viewMode === 'processed' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'processed'">处理后</button>
+              <button type="button" class="rounded-xl px-3 min-h-[40px] text-xs" :class="viewMode === 'original' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'original'">原图</button>
+              <button type="button" class="rounded-xl px-3 min-h-[40px] text-xs" :class="viewMode === 'editing' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'editing'">编辑预览</button>
+              <button type="button" class="rounded-xl px-3 min-h-[40px] text-xs" :disabled="!hasCurrentProcessed" :class="viewMode === 'processed' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-400'" @click="viewMode = 'processed'">处理后</button>
               <button v-if="hasCurrentProcessed" type="button" class="btn-ios btn-ios-glass py-2 px-3 text-xs" @click="downloadProcessed"><IconDownload class="w-4 h-4" />下载</button>
             </div>
           </div>
@@ -1071,6 +1073,7 @@ function selectImage(imageId: string): void {
 }
 
 function removeImage(imageId: string): void {
+  if (isProcessing.value) { errorMessage.value = '正在处理中，请等处理完成后再移除图片'; return; }
   const imageIndex = files.value.findIndex((image) => image.id === imageId);
   const image = files.value[imageIndex];
   if (!image) return;
@@ -1090,6 +1093,7 @@ function moveImage(index: number, delta: number): void {
 }
 
 function clearAll(): void {
+  if (isProcessing.value) { errorMessage.value = '正在处理中，请等处理完成后再清空'; return; }
   saveImageState(selectedId.value);
   files.value.forEach((image) => URL.revokeObjectURL(image.sourceUrl));
   files.value.forEach(disposeImageState);
@@ -1105,19 +1109,32 @@ function isHeic(file: File): boolean {
 async function decodeImageFile(file: File): Promise<StudioImage> {
   let renderBlob: Blob = file;
   if (isHeic(file)) {
-    const heicModule = await import('heic2any');
-    const converter = heicModule.default || heicModule;
-    const converted = await converter({ blob: file, toType: 'image/png' });
-    renderBlob = Array.isArray(converted) ? converted[0] : converted;
+    try {
+      const heicModule = await import('heic2any');
+      const converter = heicModule.default || heicModule;
+      const converted = await converter({ blob: file, toType: 'image/png' });
+      renderBlob = Array.isArray(converted) ? converted[0] : converted;
+    } catch {
+      throw new Error(`${file.name} 是 HEIC/HEIF，但本地转换失败，请先在相册里转成 JPG 再导入`);
+    }
   }
   const sourceUrl = URL.createObjectURL(renderBlob);
   const element = new Image();
   element.decoding = 'async';
   element.src = sourceUrl;
-  await new Promise<void>((resolve, reject) => {
-    element.onload = () => resolve();
-    element.onerror = () => reject(new Error(`${file.name} 无法读取`));
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      element.onload = () => resolve();
+      element.onerror = () => reject(new Error(`${file.name} 无法读取，可能已损坏或格式不受支持`));
+    });
+  } catch (error) {
+    URL.revokeObjectURL(sourceUrl);
+    throw error;
+  }
+  if (!element.naturalWidth || !element.naturalHeight) {
+    URL.revokeObjectURL(sourceUrl);
+    throw new Error(`${file.name} 没有可读取的像素尺寸（SVG 请确认带 width/height）`);
+  }
   let exifData: Record<string, any> | null = null;
   try {
     const exifModule = await import('exifr');
@@ -1141,6 +1158,7 @@ async function decodeImageFile(file: File): Promise<StudioImage> {
 }
 
 async function addFiles(fileList: File[]): Promise<void> {
+  if (isProcessing.value) { errorMessage.value = '正在处理中，请等处理完成后再导入图片'; return; }
   const imageFiles = fileList.filter((file) => file.type.startsWith('image/') || isHeic(file));
   const rejected = fileList.length - imageFiles.length;
   if (!imageFiles.length) {
@@ -1149,7 +1167,10 @@ async function addFiles(fileList: File[]): Promise<void> {
   }
   errorMessage.value = rejected > 0 ? `有 ${rejected} 个非图片文件已忽略，其余图片正常导入。` : '';
   const animatedCount = imageFiles.filter((file) => /image\/(gif|webp|avif)/i.test(file.type) || /\.(gif|webp)$/i.test(file.name)).length;
-  if (animatedCount > 0) setStatus(`检测到 ${animatedCount} 张动图（GIF/动态 WebP），将只处理第一帧，导出为静态图`);
+  if (animatedCount > 0) setStatus(`检测到 ${animatedCount} 张 GIF/WebP/AVIF，若为动图将只处理第一帧，导出为静态图`);
+  if (imageFiles.some((file) => /image\/svg/i.test(file.type) || /\.svg$/i.test(file.name))) {
+    setStatus('SVG 将按其声明尺寸栅格化导出，尺寸可能与预期不同，请核对预览像素');
+  }
   const addedImages: StudioImage[] = [];
   for (const file of imageFiles) {
     try {
@@ -1193,9 +1214,15 @@ const wifiSsid = ref('');
 const wifiPassword = ref('');
 const wifiEnc = ref<'WPA' | 'WEP' | 'nopass'>('WPA');
 const wifiHidden = ref(false);
+const wifiWarning = computed(() => {
+  if (qrGenMode.value !== 'wifi') return '';
+  if (!wifiSsid.value) return '请填写 WiFi 名称（SSID），填好后自动生成连网码。';
+  if (wifiEnc.value !== 'nopass' && !wifiPassword.value) return '当前加密方式需要密码，密码为空生成的码可能连不上网；开放网络请选择「无密码」。';
+  return '';
+});
 function applyWifiQr(): void {
   const esc = (v: string) => v.replace(/([\\;,:"])/g, '\\$1');
-  const ssid = wifiSsid.value.trim();
+  const ssid = wifiSsid.value; // SSID 首尾空格也是名称的一部分，不 trim
   qrGenText.value = ssid
     ? `WIFI:T:${wifiEnc.value};S:${esc(ssid)};${wifiEnc.value === 'nopass' ? '' : `P:${esc(wifiPassword.value)};`}${wifiHidden.value ? 'H:true;' : ''};`
     : '';
@@ -1232,10 +1259,11 @@ const qrGenContrastWarning = computed(() => {
 });
 
 async function renderQrGen(): Promise<void> {
-  const text = qrGenText.value.trim();
+  const text = qrGenText.value;
   qrGenError.value = '';
   if (!text) { qrGenDataUrl.value = ''; return; }
   try {
+    if (!text.trim()) { qrGenDataUrl.value = ''; return; }
     qrGenDataUrl.value = await QRCode.toDataURL(text, {
       width: qrGenSize.value,
       margin: 2,
@@ -1249,8 +1277,8 @@ async function renderQrGen(): Promise<void> {
 }
 
 async function downloadQrGen(format: 'png' | 'svg'): Promise<void> {
-  const text = qrGenText.value.trim();
-  if (!text) return;
+  const text = qrGenText.value;
+  if (!text.trim()) return;
   try {
     if (format === 'png') {
       const blob = await (await fetch(qrGenDataUrl.value)).blob();
@@ -1582,10 +1610,10 @@ async function downloadQrMerged(): Promise<void> {
   try {
     // dataURL → Blob，走统一保存逻辑（移动端分享面板 / 桌面直接下载）
     const blob = await (await fetch(qrMergedUrl.value)).blob();
-    const tag = qrCaption.value.trim().slice(0, 12);
+    const tag = qrCaption.value.trim().slice(0, 12).replace(/[\\/:*?"<>|]/g, '');
     await saveBlob(blob, `合并收款码${tag ? '_' + tag : ''}.png`);
   } catch {
-    /* 用户取消分享面板或转换失败：静默处理 */
+    qrError.value = '下载失败，请重试（移动端可在分享面板里选「存储到相册」）';
   }
 }
 
@@ -1603,6 +1631,16 @@ watch(qrCaption, () => {
     }
   }, 300);
 });
+
+function normalizeTargetKB(): number {
+  const value = Number(targetKB.value);
+  const normalized = Number.isFinite(value) && value > 0 ? Math.round(clamp(value, 10, 10240)) : 200;
+  if (normalized !== value) {
+    targetKB.value = normalized;
+    setStatus(`目标大小已按范围调整为 ${normalized} KB（可填 10–10240 KB）`);
+  }
+  return normalized;
+}
 
 function applyPreset(): void {
   const image = currentImage.value;
@@ -1655,16 +1693,16 @@ function syncResizeDimensionsToCrop(): void {
 }
 
 function onWidthInput(): void {
-  const width = Math.max(1, Math.round(Number(outputWidth.value) || 1));
-  outputWidth.value = width;
+  const width = Math.round(Number(outputWidth.value));
+  if (!Number.isFinite(width) || width < 1) return; // 允许清空重打，处理时再校验
   if (keepAspect.value) {
     outputHeight.value = Math.max(1, Math.round(width / resizeAspect()));
   }
 }
 
 function onHeightInput(): void {
-  const height = Math.max(1, Math.round(Number(outputHeight.value) || 1));
-  outputHeight.value = height;
+  const height = Math.round(Number(outputHeight.value));
+  if (!Number.isFinite(height) || height < 1) return;
   if (keepAspect.value) {
     outputWidth.value = Math.max(1, Math.round(height * resizeAspect()));
   }
@@ -2077,7 +2115,14 @@ function drawWatermark(context: CanvasRenderingContext2D, width: number, height:
     && previewLayerCache.width === width
     && previewLayerCache.height === height;
   const fontSize = Math.max(18, Math.round(Math.max(width, height) / 50));
-  const tileWidth = Math.max(360, Math.round(fontSize * 13));
+  const measureCanvas = document.createElement('canvas');
+  const measureContext = measureCanvas.getContext('2d');
+  let textWidth = fontSize * 13;
+  if (measureContext) {
+    measureContext.font = `600 ${fontSize}px sans-serif`;
+    textWidth = measureContext.measureText(watermarkText.value).width;
+  }
+  const tileWidth = Math.max(360, Math.ceil(textWidth * 1.45) + fontSize * 2);
   const tileHeight = Math.max(220, Math.round(fontSize * 8));
   const signature = `${width}x${height}:${fontSize}:${tileWidth}:${tileHeight}:${watermarkText.value}`;
   let tile = cacheMatchesCanvas && previewLayerCache?.watermarkSignature === signature
@@ -2313,6 +2358,10 @@ function drawBlur(
   blurredContext.imageSmoothingEnabled = true;
   blurredContext.imageSmoothingQuality = 'high';
   blurredContext.filter = `blur(${radius}px)`;
+  if (blurredContext.filter !== `blur(${radius}px)`) {
+    drawMosaic(context, canvas, mask); // 不支持 filter 时绝不能画未模糊原图
+    return;
+  }
   blurredContext.drawImage(canvas, bounds.left, bounds.top, patchWidth, patchHeight, 0, 0, patchWidth, patchHeight);
   context.drawImage(blurredCanvas, bounds.left, bounds.top);
 }
@@ -2435,14 +2484,14 @@ async function compressToTarget(canvas: HTMLCanvasElement, targetBytes: number):
   return { blob: dataUrlToBlob(finalDataUrl), width: working.width, height: working.height, metTarget: dataUrlBytes(finalDataUrl) <= targetBytes };
 }
 
-function setProcessed(blob: Blob, width: number, height: number, notice = ''): void {
+function setProcessed(blob: Blob, width: number, height: number, notice = '', snapshot = paramsSnapshot()): void {
   if (processedUrl.value) URL.revokeObjectURL(processedUrl.value);
   processedBlob.value = blob;
   processedUrl.value = URL.createObjectURL(blob);
   processedWidth.value = width;
   processedHeight.value = height;
   processedTab.value = activeTab.value;
-  processedSnapshot.value = paramsSnapshot();
+  processedSnapshot.value = snapshot;
   processedNotice.value = notice;
   viewMode.value = 'processed';
   saveImageState(selectedId.value);
@@ -2552,44 +2601,76 @@ function closeExifDatePickerOnOutside(event: PointerEvent): void {
   if (!exifDatePickerRoot.value.contains(event.target as Node)) exifDatePickerOpen.value = false;
 }
 
-async function applyExifPolicy(dataUrl: string, sourceFile: File | null): Promise<string> {
-  if (exifPolicy.value === 'strip') return dataUrl;
-  let newDataUrl = dataUrl;
-  try {
-    const piexifModule = await import('piexifjs');
-    const piexif = piexifModule.default || piexifModule;
-    let exifObj: Record<string, any> = { '0th': {}, 'Exif': {}, 'GPS': {}, 'Interop': {}, '1st': {}, 'thumbnail': null };
-    if (exifPolicy.value === 'keep' && sourceFile) {
-      const sourceDataUrl = await fileToDataUrl(sourceFile);
-      exifObj = piexif.load(sourceDataUrl);
-    } else if (exifPolicy.value === 'edit') {
-      const formattedDate = toExifDate(exifEditDate.value);
-      if (formattedDate) {
-        exifObj['0th'][piexif.ImageIFD.DateTime] = formattedDate;
-        exifObj.Exif[piexif.ExifIFD.DateTimeOriginal] = formattedDate;
-        exifObj.Exif[piexif.ExifIFD.DateTimeDigitized] = formattedDate;
-      }
-      if (exifEditMake.value) exifObj['0th'][piexif.ImageIFD.Make] = exifEditMake.value;
-      if (exifEditModel.value) exifObj['0th'][piexif.ImageIFD.Model] = exifEditModel.value;
+interface ExifParams { policy: 'strip' | 'keep' | 'edit'; date: string; make: string; model: string }
+function currentExifParams(): ExifParams {
+  return { policy: exifPolicy.value, date: exifEditDate.value, make: exifEditMake.value, model: exifEditModel.value };
+}
+
+// 保留/编辑 EXIF 失败必须抛错明说，绝不能静默导出无 EXIF 图冒充成功。
+async function applyExifPolicy(dataUrl: string, sourceFile: File | null, params: ExifParams): Promise<{ dataUrl: string; notice: string }> {
+  if (params.policy === 'strip') return { dataUrl, notice: '' };
+  const piexifModule = await import('piexifjs');
+  const piexif = piexifModule.default || piexifModule;
+  let exifObj: Record<string, any> = { '0th': {}, 'Exif': {}, 'GPS': {}, 'Interop': {}, '1st': {}, 'thumbnail': null };
+  let notice = '';
+  if (params.policy === 'keep') {
+    if (!sourceFile || !(/image\/jpe?g/i.test(sourceFile.type) || /\.jpe?g$/i.test(sourceFile.name))) {
+      throw new Error('「保留原 EXIF」只适用于 JPG 原图，当前原图不是 JPG。请改选「剥离 EXIF」或「编辑 EXIF」后重试。');
     }
-    newDataUrl = piexif.insert(piexif.dump(exifObj), dataUrl);
-  } catch {
-    newDataUrl = dataUrl;
+    try {
+      exifObj = piexif.load(await fileToDataUrl(sourceFile));
+    } catch {
+      throw new Error('读取原图 EXIF 失败（原图可能没有 EXIF 或已损坏），未生成图片。请改选「剥离 EXIF」重试。');
+    }
+    // 像素已由浏览器按方向摆正，再带原 Orientation 会被看图软件二次旋转；缩略图是旧图也删
+    if (exifObj['0th']) delete exifObj['0th'][piexif.ImageIFD.Orientation];
+    exifObj.thumbnail = null;
+    exifObj['1st'] = {};
+  } else {
+    const formattedDate = toExifDate(params.date);
+    if (formattedDate) {
+      exifObj['0th'][piexif.ImageIFD.DateTime] = formattedDate;
+      exifObj.Exif[piexif.ExifIFD.DateTimeOriginal] = formattedDate;
+      exifObj.Exif[piexif.ExifIFD.DateTimeDigitized] = formattedDate;
+    }
+    if (params.make) exifObj['0th'][piexif.ImageIFD.Make] = params.make;
+    if (params.model) exifObj['0th'][piexif.ImageIFD.Model] = params.model;
+    if (!formattedDate && !params.make && !params.model) {
+      notice = '「编辑 EXIF」未填写拍摄时间/厂商/型号，导出图不含这些信息';
+    }
   }
-  return newDataUrl;
+  try {
+    return { dataUrl: piexif.insert(piexif.dump(exifObj), dataUrl), notice };
+  } catch {
+    throw new Error('写入 EXIF 失败，未生成图片，请改选「剥离 EXIF」重试。');
+  }
 }
 
 async function processCurrent(): Promise<void> {
-  const canvas = renderCurrentCanvas();
   const image = currentImage.value;
   if (!image) return;
+  const tab = activeTab.value;
+  if (tab === 'compress') normalizeTargetKB(); // 先归一化再拍快照，否则结果会被判失效
+  if (tab === 'resize' && selectedPreset.value === 'free') {
+    const w = Math.round(Number(outputWidth.value));
+    const h = Math.round(Number(outputHeight.value));
+    if (!Number.isFinite(w) || w < 1 || (!keepAspect.value && (!Number.isFinite(h) || h < 1))) {
+      throw new Error('请填写有效的输出宽高（至少 1px）');
+    }
+    if (w > 16384 || h > 16384 || w * h > 120_000_000) {
+      throw new Error(`输出尺寸 ${w} × ${h} 超出浏览器画布上限（单边 16384px、总像素约 1.2 亿），请调小后重试`);
+    }
+  }
+  const canvas = renderCurrentCanvas();
+  const snapshot = paramsSnapshot(); // 同步渲染后、异步编码前捕获实际所用参数
   let blob: Blob;
   let resultWidth = canvas.width;
   let resultHeight = canvas.height;
   let notice = '';
-  const mime = activeTab.value === 'convert' ? outputFormat.value : 'image/jpeg';
-  if (activeTab.value === 'compress') {
-    const targetKb = Math.max(10, Number(targetKB.value) || 200);
+  const mime = tab === 'convert' ? outputFormat.value : 'image/jpeg';
+  const quality = outputQuality.value;
+  if (tab === 'compress') {
+    const targetKb = Number(targetKB.value);
     const compressed = await compressToTarget(canvas, targetKb * 1024);
     blob = compressed.blob;
     resultWidth = compressed.width;
@@ -2599,39 +2680,51 @@ async function processCurrent(): Promise<void> {
     } else if (compressed.width !== canvas.width || compressed.height !== canvas.height) {
       notice = `已自动缩小尺寸至 ${compressed.width} × ${compressed.height} 以达到目标大小`;
     }
-  } else if (activeTab.value === 'convert' && mime === 'image/jpeg' && exifPolicy.value !== 'strip') {
-    const dataUrl = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', outputQuality.value), image.file);
-    blob = dataUrlToBlob(dataUrl);
+  } else if (tab === 'convert' && mime === 'image/jpeg' && exifPolicy.value !== 'strip') {
+    const applied = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', quality), image.file, currentExifParams());
+    blob = dataUrlToBlob(applied.dataUrl);
+    notice = applied.notice;
   } else {
-    blob = await canvasToBlob(canvas, mime, outputQuality.value);
+    blob = await canvasToBlob(canvas, mime, quality);
+    // 浏览器不支持 AVIF/WebP 导出时会静默回退 PNG，必须明说
+    if (blob.type && blob.type !== mime) {
+      notice = `当前浏览器不支持导出 ${mime.replace('image/', '').toUpperCase()}，已改用 ${blob.type.replace('image/', '').toUpperCase()} 格式`;
+    }
   }
-  setProcessed(blob, resultWidth, resultHeight, notice);
+  if (tab === 'privacy' && !masks.value.length && (!watermarkEnabled.value || !watermarkText.value.trim())) {
+    notice = '未添加遮罩且盲水印未启用/文本为空，导出图没有做任何隐私处理';
+  }
+  setProcessed(blob, resultWidth, resultHeight, notice, snapshot);
   setStatus(notice || `已生成 ${formatBytes(blob.size)} 处理结果`);
 }
 
 async function composeImages(): Promise<void> {
   if (files.value.length < 2) throw new Error('拼接至少需要 2 张图片');
-  const firstImage = files.value[0];
-  const canvas = document.createElement('canvas');
-  if (composeDirection.value === 'vertical') {
-    canvas.width = firstImage.naturalWidth;
-    canvas.height = files.value.reduce((totalHeight, image) => totalHeight + Math.round(image.naturalHeight * firstImage.naturalWidth / image.naturalWidth), 0);
-  } else {
-    canvas.height = firstImage.naturalHeight;
-    canvas.width = files.value.reduce((totalWidth, image) => totalWidth + Math.round(image.naturalWidth * firstImage.naturalHeight / image.naturalHeight), 0);
+  const snapshot = paramsSnapshot();
+  const direction = composeDirection.value;
+  const queue = [...files.value];
+  const firstImage = queue[0];
+  const scaled = queue.map((image) => direction === 'vertical'
+    ? { image, width: firstImage.naturalWidth, height: Math.max(1, Math.round(image.naturalHeight * firstImage.naturalWidth / image.naturalWidth)) }
+    : { image, width: Math.max(1, Math.round(image.naturalWidth * firstImage.naturalHeight / image.naturalHeight)), height: firstImage.naturalHeight });
+  const totalWidth = direction === 'vertical' ? firstImage.naturalWidth : scaled.reduce((sum, item) => sum + item.width, 0);
+  const totalHeight = direction === 'vertical' ? scaled.reduce((sum, item) => sum + item.height, 0) : firstImage.naturalHeight;
+  if (totalWidth > 16384 || totalHeight > 16384 || totalWidth * totalHeight > 120_000_000) {
+    throw new Error(`拼接后尺寸 ${totalWidth} × ${totalHeight} 超出浏览器画布上限（单边 16384px），请先在「尺寸裁剪」里缩小各图或减少张数`);
   }
+  const canvas = document.createElement('canvas');
+  canvas.width = totalWidth;
+  canvas.height = totalHeight;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('当前浏览器不支持 Canvas');
   let offset = 0;
-  files.value.forEach((image) => {
-    const width = composeDirection.value === 'vertical' ? firstImage.naturalWidth : Math.round(image.naturalWidth * firstImage.naturalHeight / image.naturalHeight);
-    const height = composeDirection.value === 'vertical' ? Math.round(image.naturalHeight * firstImage.naturalWidth / image.naturalWidth) : firstImage.naturalHeight;
-    context.drawImage(image.element, 0, 0, image.naturalWidth, image.naturalHeight, composeDirection.value === 'vertical' ? 0 : offset, composeDirection.value === 'vertical' ? offset : 0, width, height);
-    offset += composeDirection.value === 'vertical' ? height : width;
+  scaled.forEach(({ image, width, height }) => {
+    context.drawImage(image.element, 0, 0, image.naturalWidth, image.naturalHeight, direction === 'vertical' ? 0 : offset, direction === 'vertical' ? offset : 0, width, height);
+    offset += direction === 'vertical' ? height : width;
   });
   const blob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
-  setProcessed(blob, canvas.width, canvas.height);
-  setStatus(`已拼接 ${files.value.length} 张图片`);
+  setProcessed(blob, canvas.width, canvas.height, '', snapshot);
+  setStatus(`已拼接 ${queue.length} 张图片（导出 JPG，透明区域填白）`);
 }
 
 async function createNineGridAndScroll(): Promise<void> {
@@ -2671,6 +2764,7 @@ async function createNineGrid(): Promise<void> {
       nextTiles.push({ id: createId(), name: `nine-grid-${rowIndex * 3 + columnIndex + 1}.jpg`, blob, url: URL.createObjectURL(blob) });
     }
   }
+  if (nextTiles.length !== 9) throw new Error(`九宫格只生成了 ${nextTiles.length}/9 张（浏览器画布受限），请缩小图片后重试`);
   gridTiles.value = nextTiles;
   saveImageState(image.id);
   setStatus('九宫格已生成 9 张等大图片');
@@ -2694,46 +2788,61 @@ async function processBatch(): Promise<void> {
   if (isProcessing.value || files.value.length < 2) return;
   const tab = activeTab.value;
   if (tab !== 'compress' && tab !== 'convert') return;
+  // 参数快照：批量途中改滑杆/格式不影响本批，后面每张口径一致
+  const targetKb = tab === 'compress' ? normalizeTargetKB() : 0;
+  const format = outputFormat.value;
+  const quality = outputQuality.value;
+  const exifParams = currentExifParams();
+  const queue = [...files.value];
   isProcessing.value = true;
   errorMessage.value = '';
   const zip = new JSZip();
   const usedNames = new Set<string>();
   const failures: string[] = [];
+  const warnings: string[] = [];
   let done = 0;
   try {
-    for (let index = 0; index < files.value.length; index += 1) {
-      const image = files.value[index];
-      batchProgress.value = `批量处理中 ${index + 1}/${files.value.length}：${image.name}`;
+    for (let index = 0; index < queue.length; index += 1) {
+      const image = queue[index];
+      batchProgress.value = `批量处理中 ${index + 1}/${queue.length}：${image.name}`;
       await nextFrame();
       try {
         const canvas = renderSourceCanvas(image, { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }, image.naturalWidth, image.naturalHeight);
         let blob: Blob;
         if (tab === 'compress') {
-          const targetKb = Math.max(10, Number(targetKB.value) || 200);
-          blob = (await compressToTarget(canvas, targetKb * 1024)).blob;
-        } else if (outputFormat.value === 'image/jpeg' && exifPolicy.value !== 'strip') {
-          const dataUrl = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', outputQuality.value), image.file);
-          blob = dataUrlToBlob(dataUrl);
+          const compressed = await compressToTarget(canvas, targetKb * 1024);
+          blob = compressed.blob;
+          if (!compressed.metTarget) warnings.push(`${image.name} 未压到 ${targetKb}KB（实际 ${Math.ceil(blob.size / 1024)}KB）`);
+        } else if (format === 'image/jpeg' && exifParams.policy !== 'strip') {
+          const applied = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', quality), image.file, exifParams);
+          blob = dataUrlToBlob(applied.dataUrl);
         } else {
-          blob = await canvasToBlob(canvas, outputFormat.value, outputQuality.value);
+          blob = await canvasToBlob(canvas, format, quality);
+          if (blob.type && blob.type !== format) {
+            warnings.push(`${image.name} 浏览器不支持 ${format.replace('image/', '').toUpperCase()}，已改用 ${blob.type.replace('image/', '').toUpperCase()}`);
+          }
         }
         const baseName = image.name.replace(/\.[^.]+$/, '') || `image-${index + 1}`;
-        const ext = extensionForMime(blob.type || (tab === 'compress' ? 'image/jpeg' : outputFormat.value));
+        const ext = extensionForMime(blob.type || (tab === 'compress' ? 'image/jpeg' : format));
         let fileName = `${baseName}-${tab === 'compress' ? 'compressed' : 'converted'}.${ext}`;
         let suffix = 2;
         while (usedNames.has(fileName)) fileName = `${baseName}-${tab === 'compress' ? 'compressed' : 'converted'}-${suffix++}.${ext}`;
         usedNames.add(fileName);
         zip.file(fileName, blob);
         done += 1;
-      } catch {
-        failures.push(image.name);
+      } catch (error) {
+        failures.push(error instanceof Error ? `${image.name}（${error.message}）` : image.name);
       }
     }
-    if (!done) throw new Error('批量处理全部失败，请逐张处理排查');
+    if (!done) throw new Error(`批量处理全部失败：${failures.join('、')}`);
     const zipBlob = await zip.generateAsync({ type: 'blob' });
     downloadBlob(zipBlob, `prohub-images-${tab}-${Date.now()}.zip`);
-    setStatus(failures.length ? `已打包 ${done} 张，${failures.length} 张失败未包含` : `已批量${tab === 'compress' ? '压缩' : '转换'} ${done} 张并打包 ZIP`);
-    if (failures.length) errorMessage.value = `以下图片处理失败未打包：${failures.join('、')}`;
+    setStatus(`已批量${tab === 'compress' ? '压缩' : '转换'} ${done} 张并打包 ZIP${failures.length ? `，${failures.length} 张失败未包含` : ''}`);
+    const notes = [
+      ...(failures.length ? [`以下图片处理失败未打包：${failures.join('、')}`] : []),
+      ...warnings,
+    ];
+    if (notes.length) errorMessage.value = notes.join('；');
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '批量处理失败';
   } finally {
@@ -2750,8 +2859,10 @@ function extensionForMime(mime: string): string {
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
-  // 移动端优先系统分享面板（可保存到相册），桌面端直接下载
-  void saveBlob(blob, fileName);
+  // 移动端优先系统分享面板（可保存到相册），桌面端直接下载；失败明说不静默
+  saveBlob(blob, fileName).catch(() => {
+    errorMessage.value = '保存失败，请重试（移动端可在分享面板里选「存储到相册」）';
+  });
 }
 
 function downloadProcessed(): void {

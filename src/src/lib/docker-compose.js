@@ -42,7 +42,7 @@ const BOOL_FLAGS = {
   '--privileged': ['privileged', true], '--read-only': ['read_only', true],
   '-i': ['stdin_open', true], '--interactive': ['stdin_open', true],
   '-t': ['tty', true], '--tty': ['tty', true],
-  '--init': ['init', true], '-P': ['ports_all', true], '--publish-all': ['ports_all', true],
+  '--init': ['init', true],
 };
 
 function yamlScalar(v) {
@@ -57,8 +57,9 @@ export function dockerRunToCompose(input) {
   const warnings = [];
   let tokens = tokenize(input.trim());
   if (tokens[0] === 'sudo') tokens = tokens.slice(1);
-  if (tokens[0] === 'docker' && tokens[1] === 'run') tokens = tokens.slice(2);
-  else if (tokens[0] === 'docker') throw new Error('只支持 docker run 命令');
+  if ((tokens[0] === 'docker' || tokens[0] === 'podman') && tokens[1] === 'run') tokens = tokens.slice(2);
+  else if (tokens[0] === 'docker' || tokens[0] === 'podman') throw new Error('只支持 docker run / podman run 命令');
+  else if (tokens.length && !tokens[0].startsWith('-')) throw new Error('请粘贴完整的 docker run 命令（以 docker run 开头），只贴镜像名无法转换');
   if (!tokens.length) throw new Error('请粘贴 docker run 命令');
 
   const svc = {};
@@ -69,8 +70,10 @@ export function dockerRunToCompose(input) {
     if (!tok.startsWith('-')) { image = tok; continue; }
     let inlineVal = null;
     if (tok.includes('=') && tok.startsWith('--')) { const j = tok.indexOf('='); inlineVal = tok.slice(j + 1); tok = tok.slice(0, j); }
+    else if (/^-[pveulmw].+/.test(tok)) { inlineVal = tok.slice(2); tok = tok.slice(0, 2); }
     if (tok === '-d' || tok === '--detach') continue;
     if (tok === '--rm') { warnings.push('--rm 在 compose 里无对应项，已忽略（可用 docker compose down 清理）'); continue; }
+    if (tok === '-P' || tok === '--publish-all') { warnings.push('-P/--publish-all（随机映射全部暴露端口）在 compose 里无对应项，已忽略，请手动写 ports'); continue; }
     if (/^-[dit]+$/.test(tok)) { // 组合短参数如 -dit
       if (tok.includes('i')) svc.stdin_open = true;
       if (tok.includes('t')) svc.tty = true;
@@ -96,8 +99,9 @@ export function dockerRunToCompose(input) {
     if (tok.startsWith('--health-')) {
       const val = inlineVal ?? tokens[++i];
       if (val === undefined) throw new Error(`参数 ${tok} 缺少值`);
-      svc.healthcheck ||= {};
       const map = { '--health-cmd': 'test', '--health-interval': 'interval', '--health-timeout': 'timeout', '--health-retries': 'retries', '--health-start-period': 'start_period' };
+      if (!map[tok]) { warnings.push(`未识别的健康检查参数 ${tok} ${val}，已跳过`); continue; }
+      svc.healthcheck ||= {};
       svc.healthcheck[map[tok]] = tok === '--health-cmd' ? ['CMD-SHELL', val] : (tok === '--health-retries' ? Number(val) || val : val);
       continue;
     }
@@ -153,7 +157,10 @@ export function dockerRunToCompose(input) {
       lines.push(Array.isArray(v) ? `      ${k}: [${v.map(yamlScalar).join(', ')}]` : `      ${k}: ${yamlScalar(v)}`);
     }
   }
-  if (command.length) lines.push(`    command: ${command.map(yamlScalar).join(' ')}`);
+  if (command.length) {
+    if (command.some((c) => c.includes('$'))) warnings.push('command 里含 $ 变量，compose 会做变量插值，已转义为 $$ 表示字面量；若本意是引用宿主机变量，请改回单 $');
+    lines.push(`    command: ${command.map((c) => yamlScalar(c.replace(/\$/g, '$$$$'))).join(' ')}`);
+  }
   if (svc._externalNetworks?.size) {
     lines.push('networks:');
     for (const n of svc._externalNetworks) lines.push(`  ${n}:`, '    external: true');

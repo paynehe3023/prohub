@@ -113,3 +113,32 @@ describe('git cheatsheet', () => {
     expect(danger.some((i) => i.cmd.includes('reset --hard'))).toBe(true);
   });
 });
+
+describe('遍历修复回归（2026-12-26 C 组）', () => {
+  it('HMAC 空密钥明确报错', async () => {
+    await expect(hmacDigest('SHA-256', '', 'msg')).rejects.toThrow('空密钥');
+  });
+  it('JSON→XML：命名空间标签、属性对象报错、嵌套数组报错', () => {
+    expect(jsonToXml('{"soap:Envelope":{"soap:Body":"x"}}')).toContain('<soap:Body>x</soap:Body>');
+    expect(() => jsonToXml('{"a":{"@id":{"x":1}}}')).toThrow('只能是标量');
+    expect(() => jsonToXml('{"a":[[1]]}')).toThrow('嵌套数组');
+    expect(jsonToXml('{"a":[]}')).toBe('<a />');
+  });
+  it('JSON→TS 顶层数组默认名不重名、嵌套对象合并可选', () => {
+    const out = jsonToTypescript('[{"addr":{"city":"a"}},{"addr":{"zip":"1"}}]');
+    expect(out).toContain('type Root = RootItem[];');
+    expect(out).toContain('city?: string;');
+    expect(out).toContain('zip?: string;');
+    expect(out.match(/interface Root\b/g)).toBeNull();
+  });
+  it('URL 密码保留、mailto 明确报错', () => {
+    const p = parseUrl('https://user:secret@example.com/p?a=1');
+    expect(rebuildUrl(p)).toBe('https://user:secret@example.com/p?a=1');
+    expect(() => parseUrl('mailto:a@b.com')).toThrow('带域名');
+  });
+  it('提取：+86 手机号、维基式 URL 括号保留', () => {
+    const r = extractInfo('+86 13812345678 see https://en.wikipedia.org/wiki/A_(b) end');
+    expect(r.mobile.items).toEqual([{ value: '13812345678', count: 1 }]);
+    expect(r.url.items).toEqual([{ value: 'https://en.wikipedia.org/wiki/A_(b)', count: 1 }]);
+  });
+});

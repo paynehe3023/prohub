@@ -19,7 +19,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[0.8125rem] text-zinc-400 inline-flex items-center gap-1"><IconTemplate class="w-4 h-4" /> 模板</span>
         <button v-for="t in MERMAID_TEMPLATES" :key="t.key" type="button" data-template
-          class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all liquid-glass-inset text-zinc-300 hover:text-white"
+          class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all liquid-glass-inset text-zinc-300 hover:text-white"
           @click="loadTemplate(t)">{{ t.label }}</button>
       </div>
 
@@ -28,12 +28,12 @@
         <div class="flex items-center gap-2">
           <span class="text-[0.8125rem] text-zinc-400 inline-flex items-center gap-1"><IconPalette class="w-4 h-4" /> 主题</span>
           <button v-for="t in MERMAID_THEMES" :key="t.key" type="button" @click="theme = t.key"
-            class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+            class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
             :class="theme === t.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ t.label }}</button>
         </div>
         <div class="flex items-center gap-2 lg:hidden ml-auto">
           <button v-for="m in ['edit', 'preview']" :key="m" type="button" @click="mobileTab = m"
-            class="px-4 py-1.5 rounded-full text-[0.875rem] font-medium transition"
+            class="px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition"
             :class="mobileTab === m ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300'">
             {{ m === 'edit' ? '编辑' : '预览' }}
           </button>
@@ -52,18 +52,20 @@
 
         <div :class="{ 'hidden lg:flex': mobileTab !== 'preview' }" class="flex flex-col gap-2">
           <div class="flex items-center gap-1.5">
-            <button type="button" title="缩小" class="p-2 rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition" @click="zoomBy(0.8)"><IconZoomOut class="w-4 h-4" /></button>
+            <button type="button" title="缩小" class="p-2.5 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition" @click="zoomBy(0.8)"><IconZoomOut class="w-4 h-4" /></button>
             <span class="text-[0.8125rem] text-zinc-400 w-12 text-center">{{ Math.round(zoom * 100) }}%</span>
-            <button type="button" title="放大" class="p-2 rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition" @click="zoomBy(1.25)"><IconZoomIn class="w-4 h-4" /></button>
-            <button type="button" class="px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="fitZoom">适配宽度</button>
-            <button type="button" title="全屏预览" class="p-2 rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition ml-auto" @click="toggleFullscreen"><IconArrowsMaximize class="w-4 h-4" /></button>
+            <button type="button" title="放大" class="p-2.5 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition" @click="zoomBy(1.25)"><IconZoomIn class="w-4 h-4" /></button>
+            <button type="button" class="px-3.5 min-h-[40px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="fitZoom">适配宽度</button>
+            <button type="button" title="全屏预览" class="p-2.5 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full liquid-glass-inset text-zinc-300 hover:text-white transition ml-auto" @click="toggleFullscreen"><IconArrowsMaximize class="w-4 h-4" /></button>
           </div>
           <div ref="previewBox" id="mermaid-preview" class="relative flex-1 min-h-[40vh] lg:h-[calc(58vh-2.75rem)] overflow-auto rounded-[18px] border border-white/10"
             :style="{ background: theme === 'dark' ? '#17181c' : '#ffffff' }">
             <div v-if="!svgHtml && !errorMsg" class="absolute inset-0 flex items-center justify-center text-[0.875rem] text-zinc-500 px-6 text-center">
               {{ rendering ? '正在加载渲染引擎…' : '在左侧输入 Mermaid 代码，或点一个模板开始' }}
             </div>
-            <div ref="svgWrap" class="origin-top-left p-4 w-max" :style="{ transform: `scale(${zoom})` }" v-html="svgHtml"></div>
+            <div :style="svgSize ? { width: `${svgSize.width * zoom + 32}px`, height: `${svgSize.height * zoom + 32}px` } : {}">
+              <div ref="svgWrap" class="origin-top-left p-4 w-max" :style="{ transform: `scale(${zoom})` }" v-html="svgHtml"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -124,7 +126,8 @@ const THEME_KEY = 'prohub-mermaid-theme';
 const SHARE_LIMIT = 2000;
 
 const code = ref('');
-const theme = ref(localStorage.getItem(THEME_KEY) || 'default');
+const theme = ref(MERMAID_THEMES.some((t) => t.key === localStorage.getItem(THEME_KEY))
+  ? localStorage.getItem(THEME_KEY) : 'default');
 const mobileTab = ref('edit');
 const svgHtml = ref('');
 const errorMsg = ref('');
@@ -137,6 +140,7 @@ const statusError = ref(false);
 const fileInput = ref(null);
 const previewBox = ref(null);
 const svgWrap = ref(null);
+const svgSize = ref(null);
 
 let lastLoadedCode = '';
 let renderTimer = null;
@@ -178,6 +182,7 @@ async function doRender() {
   const text = code.value.trim();
   if (!text) {
     svgHtml.value = '';
+    svgSize.value = null;
     errorMsg.value = '';
     return;
   }
@@ -188,6 +193,8 @@ async function doRender() {
     const firstRender = !svgHtml.value;
     svgHtml.value = svg;
     errorMsg.value = '';
+    await nextTick();
+    svgSize.value = svgNaturalSize();
     if (firstRender) fitZoom();
   } catch (err) {
     if (seq !== renderSeq) return;
@@ -203,8 +210,10 @@ function scheduleRender() {
   renderTimer = setTimeout(doRender, 350);
 }
 
+let suppressDraftSave = false;
 watch(code, (v) => {
-  try { localStorage.setItem(DRAFT_KEY, v); } catch {}
+  if (suppressDraftSave) suppressDraftSave = false;
+  else { try { localStorage.setItem(DRAFT_KEY, v); } catch {} }
   scheduleRender();
 });
 watch(theme, (v) => {
@@ -241,6 +250,10 @@ async function onImportFile(event) {
     return;
   }
   const blocks = extractMermaidBlocks(text);
+  if (!blocks.length && /\.(md|markdown)$/i.test(file.name)) {
+    setStatus('这个 Markdown 文件里没有 ```mermaid 代码块', true);
+    return;
+  }
   const imported = blocks.length ? blocks[0] : text.trim();
   if (!imported) {
     setStatus('文件里没找到 Mermaid 代码', true);
@@ -257,7 +270,8 @@ function toggleFullscreen() {
   const box = previewBox.value;
   if (!box) return;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else box.requestFullscreen?.().catch(() => setStatus('当前浏览器不支持全屏预览', true));
+  else if (box.requestFullscreen) box.requestFullscreen().catch(() => setStatus('当前浏览器不支持全屏预览', true));
+  else setStatus('当前浏览器不支持全屏预览（iOS Safari 需添加到主屏幕后才支持）', true);
 }
 
 function standaloneSvg(forPng = false) {
@@ -313,14 +327,15 @@ async function exportSvg() {
   const out = standaloneSvg();
   if (!out) return;
   await saveBlob(new Blob([out.text], { type: 'image/svg+xml' }), 'prohub-diagram.svg');
-  setStatus('SVG 已导出');
+  setStatus(errorMsg.value ? 'SVG 已导出（注意：当前代码有语法错误，导出的是上一张好图）' : 'SVG 已导出', !!errorMsg.value);
 }
 
 async function exportPng() {
   const out = standaloneSvg(true);
   if (!out?.size) return;
   const { width, height } = out.size;
-  const scale = pngScale.value;
+  let scale = pngScale.value;
+  if (Math.max(width, height) * scale > 12000) scale = Math.max(0.5, 12000 / Math.max(width, height));
   const url = URL.createObjectURL(new Blob([out.text], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const img = new Image();
@@ -341,7 +356,7 @@ async function exportPng() {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('png encode failed');
     await saveBlob(blob, 'prohub-diagram.png');
-    setStatus(`PNG 已导出（${canvas.width}×${canvas.height}，${scale}x${transparentBg.value ? '，透明底' : ''}）`);
+    setStatus(`PNG 已导出（${canvas.width}×${canvas.height}${scale !== pngScale.value ? '，图太大已自动降低倍率' : `，${scale}x`}${transparentBg.value ? '，透明底' : ''}）${errorMsg.value ? '；注意当前代码有语法错误，导出的是上一张好图' : ''}`, !!errorMsg.value);
   } catch {
     setStatus('PNG 导出失败，可改用导出 SVG', true);
   } finally {
@@ -388,6 +403,7 @@ onMounted(() => {
     try {
       const shared = decodeShareCode(hashMatch[1]);
       lastLoadedCode = shared;
+      suppressDraftSave = true; // 打开分享链接不冲掉自己原来的草稿，改动后才保存
       code.value = shared;
       mobileTab.value = 'preview';
       return;

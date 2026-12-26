@@ -16,13 +16,17 @@ export const ipv4ToString = (n) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).jo
 // 掩码任意写法 → 前缀长度：/24、24、255.255.255.0、反掩码 0.0.0.255
 export function parseMask(input) {
   const s = String(input).trim();
-  if (/^\/?\d{1,2}$/.test(s)) {
+  if (/^\/?\+?\d+$/.test(s)) {
     const p = Number(s.replace('/', ''));
     if (p > 32) throw new Error('前缀长度需在 0–32 之间');
     return p;
   }
   const n = parseIpv4(s);
   if (n === null) throw new Error('掩码格式不对：可填 /24、24、255.255.255.0 或反掩码 0.0.0.255');
+  // 0.0.0.0 / 255.255.255.255 既是掩码又是反掩码（/0 与 /32 互为反转），猜错就是整个网段算反，必须明说
+  if (n === 0 || n === 0xffffffff) {
+    throw new Error(`${s} 既可作掩码也可作反掩码（/0 与 /32 互为反转），有歧义：请直接填 /0 或 /32`);
+  }
   const bits = n.toString(2).padStart(32, '0');
   if (/^1*0*$/.test(bits)) return bits.indexOf('0') === -1 ? 32 : bits.indexOf('0');
   if (/^0*1*$/.test(bits)) return 32 - (bits.indexOf('1') === -1 ? 0 : 32 - bits.indexOf('1')); // 反掩码
@@ -45,6 +49,10 @@ export function classifyIpv4(ipStr) {
   if (inRange('100.64.0.0', 10)) return 'CGNAT 运营商级 NAT';
   if (inRange('192.0.2.0', 24) || inRange('198.51.100.0', 24) || inRange('203.0.113.0', 24)) return '文档示例网段（TEST-NET）';
   if (inRange('198.18.0.0', 15)) return '基准测试网段';
+  if (inRange('192.0.0.0', 24) || inRange('192.31.196.0', 24) || inRange('192.52.193.0', 24)
+    || inRange('192.12.109.0', 24) || inRange('192.88.99.0', 24) || inRange('192.175.48.0', 24)) {
+    return '特殊用途（IETF 协议分配/保留）';
+  }
   if (inRange('224.0.0.0', 4)) return '组播';
   if (inRange('240.0.0.0', 4)) return '保留';
   return '公网';
@@ -53,6 +61,9 @@ export function classifyIpv4(ipStr) {
 export function subnetInfo(ipStr, prefix) {
   const ip = parseIpv4(ipStr);
   if (ip === null) throw new Error('IP 地址格式不对，例如 192.168.1.10');
+  if (prefix === null || prefix === undefined || prefix === '' || typeof prefix === 'boolean') {
+    throw new Error('前缀长度需在 0–32 之间');
+  }
   const p = Number(prefix);
   if (!Number.isInteger(p) || p < 0 || p > 32) throw new Error('前缀长度需在 0–32 之间');
   const mask = p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0;
@@ -61,6 +72,7 @@ export function subnetInfo(ipStr, prefix) {
   const total = 2 ** (32 - p);
   const usable = p >= 31 ? total : total - 2;
   return {
+    prefix: p,
     cidr: `${ipv4ToString(network)}/${p}`,
     network: ipv4ToString(network),
     broadcast: ipv4ToString(broadcast),
@@ -80,8 +92,9 @@ export function convertIpv4(input) {
   const s = String(input).trim();
   let n = parseIpv4(s);
   if (n === null) {
-    if (/^\d+$/.test(s) && Number(s) <= 4294967295) n = Number(s);
-    else if (/^0x[0-9a-fA-F]{1,8}$/.test(s)) n = parseInt(s, 16);
+    if (/^\+?\d+$/.test(s) && Number(s) <= 4294967295) n = Number(s);
+    else if (/^0[xX][0-9a-fA-F]+$/.test(s) && parseInt(s, 16) <= 4294967295) n = parseInt(s, 16);
+    else if (/^[01]{32}$/.test(s)) n = parseInt(s, 2);
     else if (/^[01]{8}(\.[01]{8}){3}$/.test(s)) n = s.split('.').reduce((a, p) => a * 256 + parseInt(p, 2), 0);
     else throw new Error('识别不了：支持点分十进制、整数、0x 十六进制、二进制');
   }
@@ -98,22 +111,35 @@ export function convertIpv4(input) {
 
 export function expandRange(startStr, endStr, cap = 1024) {
   const parseCidr = (s) => {
-    const m = String(s).trim().match(/^([\d.]+)\/(\d{1,2})$/);
+    const m = String(s).trim().replace(/\s*\/\s*/, '/').match(/^([\d.]+)\/(\d{1,3})$/);
     if (!m) return null;
     const info = subnetInfo(m[1], Number(m[2]));
     return { start: parseIpv4(info.network), end: parseIpv4(info.broadcast) };
   };
   let range = parseCidr(startStr);
-  if (!range) {
-    const a = parseIpv4(startStr), b = parseIpv4(endStr);
-    if (a === null || b === null) throw new Error('填起始/结束 IP，或在起始框填 CIDR（如 192.168.1.0/24）');
-    range = { start: Math.min(a, b), end: Math.max(a, b) };
+  let swapped = false;
+  if (range) {
+    // CIDR 与结束 IP 同时填时二选一，不能静默忽略结束 IP
+    if (String(endStr || '').trim()) {
+      throw new Error('起始框已填 CIDR，结束 IP 会被忽略：请清空结束 IP，或把起始框改成起始 IP');
+    }
+  } else {
+    const a = parseIpv4(startStr);
+    if (a === null) throw new Error('填起始/结束 IP，或在起始框填 CIDR（如 192.168.1.0/24）');
+    if (!String(endStr || '').trim()) {
+      range = { start: a, end: a }; // 只填一个 IP = 单个地址
+    } else {
+      const b = parseIpv4(endStr);
+      if (b === null) throw new Error('结束 IP 格式不对，例如 192.168.1.100（或清空结束 IP 只展开起始地址）');
+      swapped = a > b;
+      range = { start: Math.min(a, b), end: Math.max(a, b) };
+    }
   }
   const count = range.end - range.start + 1;
   const shown = Math.min(count, cap);
   const list = [];
   for (let i = 0; i < shown; i++) list.push(ipv4ToString((range.start + i) >>> 0));
-  return { count, list, truncated: count > cap };
+  return { count, list, truncated: count > cap, swapped };
 }
 
 // 常见厂商 OUI 前缀（内置子集，查不到不代表不存在）
@@ -150,9 +176,14 @@ const OUI = {
   '00:14:85': 'ASUS', '1C:87:2C': 'ASUS', '2C:56:DC': 'ASUS',
 };
 export function lookupMac(input) {
-  const hex = String(input).trim().toUpperCase().replace(/[^0-9A-F]/g, '');
-  if (hex.length !== 12 && hex.length !== 6) {
-    throw new Error('MAC 应为 12 位十六进制（如 AA:BB:CC:DD:EE:FF），或只填 6 位 OUI 前缀查厂商（如 00:50:56）');
+  const raw = String(input).trim();
+  // 只接受明确的分隔格式：成对分隔（: - . 空格）、Cisco 点分四位、无分隔。垃圾字符不能被静默吞掉
+  const pairForm = /^[0-9A-Fa-f]{2}([:.\-\s][0-9A-Fa-f]{2}){2,5}$/.test(raw);
+  const ciscoForm = /^[0-9A-Fa-f]{4}(\.[0-9A-Fa-f]{4}){2}$/.test(raw);
+  const bareForm = /^[0-9A-Fa-f]{6}$/.test(raw) || /^[0-9A-Fa-f]{12}$/.test(raw);
+  const hex = raw.toUpperCase().replace(/[^0-9A-F]/g, '');
+  if ((!pairForm && !ciscoForm && !bareForm) || (hex.length !== 12 && hex.length !== 6)) {
+    throw new Error('MAC 应为 12 位十六进制（如 AA:BB:CC:DD:EE:FF、AA-BB-CC-DD-EE-FF、aabb.ccdd.eeff），或只填 6 位 OUI 前缀查厂商（如 00:50:56）');
   }
   const bytes = hex.match(/.{2}/g);
   const ouiOnly = hex.length === 6;
@@ -165,6 +196,8 @@ export function lookupMac(input) {
     oui: bytes.slice(0, 3).join(':'),
     isMulticast: !!(first & 1),
     isLocal: !!(first & 2),
+    isBroadcast: hex === 'FFFFFFFFFFFF',
+    isUnspecified: hex === '000000000000',
     formats: ouiOnly ? {} : {
       colon: mac,
       hyphen: bytes.join('-'),

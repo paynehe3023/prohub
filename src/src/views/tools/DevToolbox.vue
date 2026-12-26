@@ -137,9 +137,10 @@
             class="flex items-center gap-2 rounded-[14px] liquid-glass-inset px-4 py-2.5">
             <span class="text-[0.8125rem] text-zinc-400 shrink-0 w-14">{{ row[0] }}</span>
             <span class="font-mono text-[0.8125rem] text-zinc-100 break-all flex-1">{{ row[1] }}</span>
-            <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(row[1])">复制</button>
+            <button type="button" class="shrink-0 text-ios-blue text-[0.8125rem] px-2 py-1.5 -my-1" @click="copy(row[1])">复制</button>
           </div>
         </template>
+        <p v-if="hmacError" class="text-[0.875rem] text-ios-red">{{ hmacError }}</p>
         <p class="text-[0.8125rem] text-zinc-500">WebCrypto 本地计算，密钥不上传、不保存。调 API 签名对不上时，先核对算法、密钥和待签名串的拼接顺序。</p>
       </div>
 
@@ -199,14 +200,14 @@
                 <input v-model="p.key" placeholder="参数名" spellcheck="false" class="w-32 shrink-0 px-3 py-2 rounded-[12px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.8125rem]" />
                 <span class="text-zinc-500">=</span>
                 <input v-model="p.value" placeholder="值" spellcheck="false" class="flex-1 min-w-0 px-3 py-2 rounded-[12px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.8125rem]" />
-                <button type="button" class="shrink-0 text-ios-red text-[0.8125rem]" @click="urlParts.params.splice(i, 1)">删</button>
+                <button type="button" class="shrink-0 text-ios-red text-[0.8125rem] px-2 py-1.5" @click="urlParts.params.splice(i, 1)">删</button>
               </li>
             </ul>
             <button type="button" class="mt-2 px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="urlParts.params.push({ key: '', value: '' })">+ 加参数</button>
           </div>
           <div class="flex items-center gap-2 rounded-[14px] liquid-glass-inset px-4 py-2.5">
             <span class="font-mono text-[0.8125rem] text-zinc-100 break-all flex-1">{{ rebuiltUrl }}</span>
-            <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(rebuiltUrl)">复制</button>
+            <button type="button" class="shrink-0 text-ios-blue text-[0.8125rem] px-2 py-1.5 -my-1" @click="copy(rebuiltUrl)">复制</button>
           </div>
         </template>
       </div>
@@ -222,7 +223,7 @@
                 <p class="font-mono text-[0.8125rem] break-all" :class="item.danger ? 'text-ios-red' : 'text-zinc-100'">{{ item.cmd }}<span v-if="item.danger" class="ml-2 text-[0.75rem] font-sans">⚠ 危险，执行前想清楚</span></p>
                 <p class="text-[0.8125rem] text-zinc-500 mt-0.5">{{ item.desc }}</p>
               </div>
-              <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(item.cmd)">复制</button>
+              <button type="button" class="shrink-0 text-ios-blue text-[0.8125rem] px-2 py-1.5 -my-1" @click="copy(item.cmd)">复制</button>
             </li>
           </ul>
         </div>
@@ -239,8 +240,8 @@
               <span class="text-[0.8125rem] text-zinc-500">共 {{ group.total }} 处，去重后 {{ group.items.length }} 个</span>
               <span class="flex-1"></span>
               <template v-if="group.items.length">
-                <button type="button" class="text-ios-blue text-[0.75rem]" @click="copy(group.items.map((i) => i.value).join('\n'))">复制全部</button>
-                <button type="button" class="text-ios-blue text-[0.75rem]" @click="downloadExtract(key, group)">导出 txt</button>
+                <button type="button" class="text-ios-blue text-[0.8125rem] px-2 py-1.5 -my-1" @click="copy(group.items.map((i) => i.value).join('\n'))">复制全部</button>
+                <button type="button" class="text-ios-blue text-[0.8125rem] px-2 py-1.5 -my-1" @click="downloadExtract(key, group)">导出 txt</button>
               </template>
             </div>
             <ul v-if="group.items.length" class="space-y-1.5 max-h-56 overflow-auto pr-1">
@@ -363,6 +364,7 @@ const jwtParsed = computed(() => {
     const decode = (p) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
     const header = decode(parts[0]);
     const payload = decode(parts[1]);
+    if (!header || typeof header !== 'object' || !payload || typeof payload !== 'object') throw new Error('JWT 的 header/payload 应为 JSON 对象');
     const warnings = [];
     if (String(header.alg || '').toLowerCase() === 'none') warnings.push('⚠ alg=none：这个 token 没有签名，任何人都能伪造，服务端绝不能接受');
     if (!parts[2]) warnings.push('⚠ 签名段为空，token 未签名');
@@ -454,6 +456,7 @@ function parseTotpInput(raw) {
   if (/^otpauth:\/\//i.test(input)) {
     let url;
     try { url = new URL(input); } catch { throw new Error('otpauth 链接格式不对'); }
+    if (url.host.toLowerCase() === 'hotp') throw new Error('这是 HOTP（计数器型）链接，本工具只支持 TOTP（时间型），请用验证器 App 添加');
     cfg.secret = url.searchParams.get('secret') || '';
     if (!cfg.secret) throw new Error('otpauth 链接里缺少 secret 参数');
     cfg.digits = Math.min(10, Math.max(4, parseInt(url.searchParams.get('digits'), 10) || 6));
@@ -522,12 +525,15 @@ const HTTP_CODES = [
   [500,'Internal Server Error','服务器内部错误'],[501,'Not Implemented','功能未实现'],
   [502,'Bad Gateway','网关错误，上游无响应'],[503,'Service Unavailable','服务不可用/维护中'],
   [504,'Gateway Timeout','网关超时，上游太慢'],[507,'Insufficient Storage','存储空间不足'],
+  [100,'Continue','继续发送请求体'],[101,'Switching Protocols','协议升级（WebSocket）'],[103,'Early Hints','提前提示预加载'],
+  [418,"I'm a teapot",'茶壶梗状态码'],[426,'Upgrade Required','需升级协议'],[451,'Unavailable For Legal Reasons','因法律原因不可用'],
+  [511,'Network Authentication Required','需先通过网络认证（Wi-Fi 门户）'],
 ];
 const httpQuery = ref('');
 const filteredCodes = computed(() => {
   const q = httpQuery.value.trim().toLowerCase();
-  if (!q) return HTTP_CODES;
-  return HTTP_CODES.filter((c) => String(c[0]).includes(q) || c[1].toLowerCase().includes(q) || c[2].includes(q));
+  if (!q) return [...HTTP_CODES].sort((a, b) => a[0] - b[0]);
+  return HTTP_CODES.filter((c) => String(c[0]).includes(q) || c[1].toLowerCase().includes(q) || c[2].includes(q)).sort((a, b) => a[0] - b[0]);
 });
 const uaInput = ref('');
 const currentUa = navigator.userAgent;
@@ -570,10 +576,17 @@ const hmacAlg = ref('SHA-256');
 const hmacKey = ref('');
 const hmacMsg = ref('');
 const hmacOut = ref(null);
+const hmacError = ref('');
+let hmacSeq = 0;
 watch([hmacAlg, hmacKey, hmacMsg], async () => {
-  if (!hmacKey.value && !hmacMsg.value) { hmacOut.value = null; return; }
-  try { hmacOut.value = await hmacDigest(hmacAlg.value, hmacKey.value, hmacMsg.value); }
-  catch { hmacOut.value = null; }
+  const seq = ++hmacSeq;
+  if (!hmacKey.value && !hmacMsg.value) { hmacOut.value = null; hmacError.value = ''; return; }
+  try {
+    const out = await hmacDigest(hmacAlg.value, hmacKey.value, hmacMsg.value);
+    if (seq === hmacSeq) { hmacOut.value = out; hmacError.value = ''; }
+  } catch (e) {
+    if (seq === hmacSeq) { hmacOut.value = null; hmacError.value = e.message || '签名计算失败'; }
+  }
 });
 
 // XML ↔ JSON
@@ -619,6 +632,7 @@ const urlRows = computed(() => {
   return [
     ['协议', p.protocol], ['域名', p.hostname], ['端口', p.port],
     ['路径', p.pathname], ['锚点', p.hash], ['用户名', p.username],
+    ...(p.password ? [['密码', '••••••（重组时保留）']] : []),
   ];
 });
 const rebuiltUrl = computed(() => {

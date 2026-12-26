@@ -80,7 +80,16 @@ const CONTEXT_FLAGS = {
   wget: { '-q': '安静模式', '-O': '输出到指定文件', '-qO-': '安静下载并把内容输出到标准输出（常配合管道）', '-O-': '把下载内容输出到标准输出', '-c': '断点续传' },
   openssl: { '-new': '生成新的证书请求', '-newkey': '同时生成新私钥（如 rsa:2048）', '-keyout': '私钥输出文件', '-out': '输出文件', '-days': '证书有效天数', '-nodes': '私钥不加密（无密码）', '-x509': '直接生成自签证书', '-subj': '证书主体信息', '-text': '以文本形式输出详情', '-noout': '不输出编码内容', '-in': '输入文件', '-passout': '输出私钥的加密密码', '-config': '指定配置文件' },
 };
-const VALUE_FLAGS = new Set(['-newkey', '-keyout', '-out', '-days', '-subj', '-in', '-passout', '--unit', '--since', '-p', '-P', '-u', '-g', '-o', '-O', '-e', '-m', '-b', '-w', '-H', '-X', '--name', '--restart', '--network', '--exclude', '-v', '--volume', '--env', '--env-file', '-n', '--lines', '-c', '--config', '-f', '--file', '-t', '--tag', '-C', '--port', '--host', '--user', '--password']);
+const VALUE_FLAGS = new Set(['-newkey', '-keyout', '-out', '-days', '-subj', '-in', '-passout', '--unit', '--since', '-p', '-P', '-u', '-g', '-o', '-O', '-e', '-m', '-b', '-w', '-H', '-X', '--name', '--restart', '--network', '--exclude', '-v', '--volume', '--env', '--env-file', '--lines', '--config', '--file', '--tag', '-C', '--port', '--host', '--user', '--password']);
+// 同一短参数在不同命令下是否带值完全不同（如 tail -f 不带值、kubectl -f 带文件名），按命令判定
+const CONTEXT_VALUE_FLAGS = {
+  kubectl: ['-f', '-n', '-o'], docker: ['-f', '-t'], 'docker-compose': ['-f'],
+  grep: ['-e', '-f', '-m', '-A', '-B', '-C'], tail: ['-n', '-c'], head: ['-n', '-c'],
+  journalctl: ['-u', '-n', '-p'], bash: ['-c'], sh: ['-c'], zsh: ['-c'],
+  tar: ['-f', '-C'], ssh: ['-i', '-p', '-L', '-R'], scp: ['-i', '-P'],
+  find: ['-name', '-type', '-mtime', '-size', '-exec'], curl: ['-H', '-X', '-d', '-o', '-u'],
+  wget: ['-O'], git: ['-m', '-b'], npm: [], openssl: ['-newkey', '-keyout', '-out', '-days', '-subj', '-in', '-passout', '-config'],
+};
 
 function describeChmodMode(mode) {
   const digits = mode.padStart(4, '0');
@@ -108,10 +117,24 @@ function tokenize(input) {
 export function explainCommand(input) {
   const raw = input.trim();
   if (!raw) return null;
-  // 按管道/连接符拆段
-  const segments = raw.split(/\s*(\|\||&&|\||;)\s*/).filter(Boolean);
+  // 按管道/连接符拆段（引号内的 | && ; 不算连接符）
+  const segments = [];
+  {
+    let cur = '', quote = null;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (quote) { cur += ch; if (ch === quote) quote = null; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+      const two = raw.slice(i, i + 2);
+      if (two === '&&' || two === '||') { segments.push(cur, two); cur = ''; i++; continue; }
+      if (ch === '|' || ch === ';') { segments.push(cur, ch); cur = ''; continue; }
+      cur += ch;
+    }
+    segments.push(cur);
+  }
+  const segs = segments.map((x) => x.trim()).filter(Boolean);
   const parts = [];
-  for (const seg of segments) {
+  for (const seg of segs) {
     if (['|', '&&', '||', ';'].includes(seg)) {
       parts.push({ token: seg, desc: { '|': '管道：把前面的输出传给后面的命令', '&&': '前一条成功才执行下一条', '||': '前一条失败才执行下一条', ';': '顺序执行下一条' }[seg], kind: 'op' });
       continue;
@@ -127,7 +150,14 @@ export function explainCommand(input) {
     let cmd = tokens[idx] || '';
     if (cmd === 'sudo') {
       parts.push({ token: 'sudo', desc: '以管理员（root）权限执行', kind: 'cmd' });
-      idx++; cmd = tokens[idx] || '';
+      idx++;
+      while (idx < tokens.length && tokens[idx].startsWith('-')) {
+        const f = tokens[idx];
+        parts.push({ token: f, desc: { '-u': '以指定用户身份执行', '-g': '以指定用户组身份执行', '-E': '保留当前环境变量', '-H': '把 HOME 设为目标用户家目录', '-i': '模拟登录 shell', '-s': '运行目标用户的 shell' }[f] || `sudo 参数 ${f}（词典未收录）`, kind: 'flag' });
+        idx++;
+        if ((f === '-u' || f === '-g') && tokens[idx]) { parts.push({ token: tokens[idx], desc: `↑ ${f} 的值`, kind: 'value' }); idx++; }
+      }
+      cmd = tokens[idx] || '';
       while (idx < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[idx])) {
         const eq = tokens[idx].indexOf('=');
         parts.push({ token: tokens[idx], desc: `设置环境变量 ${tokens[idx].slice(0, eq)}（仅对这条命令生效）`, kind: 'env' });
@@ -139,6 +169,12 @@ export function explainCommand(input) {
     for (let i = idx + 1; i < tokens.length; i++) {
       const tok = tokens[i];
       if (i === idx + 1 && subs[tok]) { parts.push({ token: tok, desc: subs[tok], kind: 'sub' }); continue; }
+      const redir = tok.match(/^(>>|2>>|2>|>|<)(.+)$/);
+      if (redir && tok !== '2>&1') {
+        parts.push({ token: redir[1], desc: { '>': '输出重定向到文件（覆盖）', '>>': '输出追加到文件', '<': '从文件读入', '2>': '错误输出重定向', '2>>': '错误输出追加到文件' }[redir[1]], kind: 'op' });
+        parts.push({ token: redir[2], desc: '重定向目标文件', kind: 'value' });
+        continue;
+      }
       if (tok === '>' || tok === '>>' || tok === '<' || tok === '2>' || tok === '2>&1') {
         parts.push({ token: tok, desc: { '>': '输出重定向到文件（覆盖）', '>>': '输出追加到文件', '<': '从文件读入', '2>': '错误输出重定向', '2>&1': '错误输出合并到标准输出' }[tok], kind: 'op' });
         continue;
@@ -154,7 +190,8 @@ export function explainCommand(input) {
         // 单横线长参数（如 openssl -newkey）整体未收录，绝不逐字母拆解编造解释
         parts.push({ token: tok, desc: desc || `参数 ${flag}（词典未收录）`, kind: 'flag' });
         const noValue = (cmd === 'npm' && (flag === '-g' || flag === '--global'));
-        if (inline === null && !noValue && VALUE_FLAGS.has(flag) && tokens[i + 1] && !tokens[i + 1].startsWith('-')) {
+        const takesValue = CONTEXT_VALUE_FLAGS[cmd] ? CONTEXT_VALUE_FLAGS[cmd].includes(flag) : VALUE_FLAGS.has(flag);
+        if (inline === null && !noValue && takesValue && tokens[i + 1] && !tokens[i + 1].startsWith('-')) {
           parts.push({ token: tokens[i + 1], desc: `↑ ${flag} 的值`, kind: 'value' });
           i++;
         }

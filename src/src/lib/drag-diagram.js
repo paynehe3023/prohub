@@ -29,6 +29,7 @@ export function uid(prefix = 's') {
 
 export function createShape(type, cx, cy, overrides = {}) {
   const def = SHAPE_TYPES.find((s) => s.type === type) || SHAPE_TYPES[0];
+  type = def.type; // 未知类型（如外部拖入的文本）归一为矩形，避免生成渲染不出的隐形形状
   const w = overrides.w ?? def.w;
   const h = overrides.h ?? def.h;
   return {
@@ -138,6 +139,13 @@ export function shapesBBox(shapes, connectors = [], shapeById = null) {
   for (const s of shapes) {
     minX = Math.min(minX, s.x); minY = Math.min(minY, s.y);
     maxX = Math.max(maxX, s.x + s.w); maxY = Math.max(maxY, s.y + s.h);
+    // 自由画笔的点可能超出 x/y/w/h（导入工程时），导出裁边要把点算进去
+    if (Array.isArray(s.points)) {
+      for (const pt of s.points) {
+        minX = Math.min(minX, pt.x); minY = Math.min(minY, pt.y);
+        maxX = Math.max(maxX, pt.x); maxY = Math.max(maxY, pt.y);
+      }
+    }
   }
   if (shapeById) {
     for (const c of connectors) {
@@ -252,6 +260,11 @@ export function parseDiagram(text) {
   if (data.version !== undefined && Number(data.version) > DIAGRAM_VERSION) {
     throw new Error(`工程文件版本 ${data.version} 比当前工具支持的 ${DIAGRAM_VERSION} 新，请更新后再导入`);
   }
+  if (data.shapes.length > 2000 || data.connectors.length > 4000) {
+    throw new Error('工程文件内容过多（形状超过 2000 个），已拒绝导入');
+  }
+  const clampCoord = (v, fb) => Math.min(20000, Math.max(-20000, num(v, fb)));
+  const safeColor = (v, fb) => (typeof v === 'string' && (/^#[0-9a-fA-F]{3,8}$/.test(v) || v === 'transparent') ? v : fb);
   const shapes = [];
   const ids = new Set();
   for (const raw of data.shapes) {
@@ -259,14 +272,14 @@ export function parseDiagram(text) {
     const shape = {
       id: typeof raw.id === 'string' && raw.id ? raw.id : uid('s'),
       type: raw.type,
-      x: num(raw.x, 0), y: num(raw.y, 0),
-      w: Math.max(8, num(raw.w, 120)), h: Math.max(8, num(raw.h, 56)),
+      x: clampCoord(raw.x, 0), y: clampCoord(raw.y, 0),
+      w: Math.min(4000, Math.max(8, num(raw.w, 120))), h: Math.min(4000, Math.max(8, num(raw.h, 56))),
       text: typeof raw.text === 'string' ? raw.text.slice(0, 500) : '',
-      fill: typeof raw.fill === 'string' ? raw.fill : '#ffffff',
-      stroke: typeof raw.stroke === 'string' ? raw.stroke : '#3f3f46',
+      fill: safeColor(raw.fill, '#ffffff'),
+      stroke: safeColor(raw.stroke, '#3f3f46'),
       strokeWidth: Math.min(12, Math.max(0.5, num(raw.strokeWidth, 1.6))),
       fontSize: Math.min(64, Math.max(9, num(raw.fontSize, 15))),
-      textColor: typeof raw.textColor === 'string' ? raw.textColor : '#27272a',
+      textColor: safeColor(raw.textColor, '#27272a'),
     };
     if (raw.type === 'freehand' && Array.isArray(raw.points)) {
       shape.points = raw.points
@@ -290,7 +303,7 @@ export function parseDiagram(text) {
       label: typeof raw.label === 'string' ? raw.label.slice(0, 100) : '',
       arrow: ['end', 'both', 'none'].includes(raw.arrow) ? raw.arrow : 'end',
       route: raw.route === 'straight' ? 'straight' : 'ortho',
-      color: typeof raw.color === 'string' ? raw.color : '#52525b',
+      color: safeColor(raw.color, '#52525b'),
       width: Math.min(10, Math.max(0.5, num(raw.width, 1.8))),
       dash: raw.dash === 'dashed' ? 'dashed' : 'solid',
     });

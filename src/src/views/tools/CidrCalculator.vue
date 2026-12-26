@@ -45,7 +45,7 @@
           <div class="flex items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-semibold text-white text-glass">网段输入</h2>
-              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">支持 10.10.1.0/24、10.10.1.0 255.255.255.0、反掩码 10.10.1.0 0.0.0.255</p>
+              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">支持 10.10.1.0/24、10.10.1.0 255.255.255.0、反掩码 10.10.1.0 0.0.0.255、单个 IP（按 /32）</p>
             </div>
             <span class="text-[0.75rem] px-2.5 py-1 rounded-full liquid-glass-inset text-zinc-400 text-glass-sm">{{ analysis.valid.length }} 个有效</span>
           </div>
@@ -57,6 +57,8 @@
                   v-model="row.value"
                   type="text"
                   inputmode="text"
+                  autocomplete="off"
+                  autocapitalize="none"
                   spellcheck="false"
                   placeholder="10.10.1.0/24 或 10.10.1.0 255.255.255.0" @blur="row.touched = true"
                   class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 text-[0.9375rem] tracking-[-0.01em] outline-none transition-all"
@@ -85,7 +87,7 @@
           <div class="flex items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-semibold text-white text-glass">ACL 脚本导出</h2>
-              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">一键生成华为 / 思科可直接复制的规则</p>
+              <p class="text-[0.75rem] text-zinc-500 text-glass-sm">按网络地址排序生成规则行；华为为高级 ACL（acl 3000 下），思科为扩展 ACL 100，下发前先进入对应 ACL 配置模式</p>
             </div>
             <button type="button" @click="copyAclScript" class="btn-ios btn-ios-glass inline-flex items-center gap-2">
               <IconCopy v-if="!copyHint" class="w-4 h-4" />
@@ -127,7 +129,7 @@
             <p class="mt-1 text-2xl font-bold text-ios-red text-glass">{{ analysis.overlapPairs.length }}</p>
           </div>
           <div class="liquid-glass p-4">
-            <p class="text-[0.75rem] text-zinc-500 text-glass-sm">已导出规则</p>
+            <p class="text-[0.75rem] text-zinc-500 text-glass-sm">ACL 规则数</p>
             <p class="mt-1 text-2xl font-bold text-white text-glass">{{ analysis.valid.length }}</p>
           </div>
         </div>
@@ -140,6 +142,21 @@
               <p class="text-[0.8125rem] text-ios-red/80 mt-1 text-glass-sm">网段 A 与网段 B 存在重叠冲突，请先消除冲突再下发配置。</p>
             </div>
           </div>
+        </div>
+
+        <div v-else-if="analysis.invalidCount" class="liquid-glass border border-amber-400/30 bg-amber-400/10 p-4">
+          <div class="flex items-start gap-3">
+            <IconAlertTriangle class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p class="text-[0.9375rem] font-semibold text-amber-300 text-glass">有 {{ analysis.invalidCount }} 行输入无效，未纳入重叠检测与 ACL</p>
+              <p class="text-[0.8125rem] text-amber-200/80 mt-1 text-glass-sm">有效网段之间无重叠；修正无效行后再下发配置。</p>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="!analysis.valid.length" class="liquid-glass border border-white/10 bg-white/5 p-4">
+          <p class="text-[0.9375rem] font-semibold text-zinc-300 text-glass">还没有有效网段</p>
+          <p class="text-[0.8125rem] text-zinc-500 mt-1 text-glass-sm">输入至少一个网段后自动检测重叠并生成 ACL。</p>
         </div>
 
         <div v-else class="liquid-glass border border-ios-green/20 bg-ios-green/10 p-4">
@@ -224,10 +241,11 @@
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                   <p class="text-[0.9375rem] font-semibold text-white tracking-[-0.02em] text-glass">{{ item.input || `网段 ${item.index + 1}` }}</p>
                   <span v-if="item.valid" class="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-medium bg-ios-green/20 text-ios-green">有效</span>
-                  <span v-else class="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-medium bg-ios-red/20 text-ios-red">无效</span>
+                  <span v-else-if="item.input" class="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-medium bg-ios-red/20 text-ios-red">无效</span>
+                  <span v-else class="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-medium bg-white/10 text-zinc-400">待输入</span>
                   <span v-if="item.valid && item.conflictCount" class="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-medium bg-ios-red/20 text-ios-red">冲突 {{ item.conflictCount }} 组</span>
                 </div>
-                <p v-if="!item.valid" class="text-[0.8125rem] text-ios-red text-glass-sm">{{ item.error }}</p>
+                <p v-if="!item.valid && item.input" class="text-[0.8125rem] text-ios-red text-glass-sm">{{ item.error }}</p>
               </div>
               <span v-if="item.valid" class="text-[0.75rem] text-zinc-500 text-glass-sm">#{{ item.index + 1 }}</span>
             </div>
@@ -433,10 +451,11 @@ function parseCidr(rawValue, index, id) {
   if (!raw) {
     return { id, index, input: '', valid: false, error: '请输入网段' };
   }
-  const normalized = raw.replace(/\s+/g, ' ');
+  const normalized = raw.replace(/／/g, '/').replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '/');
   let ipText = '';
   let prefix = null;
-  let m = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
+  let m = normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,3})$/)
+    || normalized.match(/^(\d{1,3}(?:\.\d{1,3}){3}) \/?(\d{1,3})$/);
   if (m) {
     ipText = m[1];
     if (Number(m[2]) > 32) return { id, index, input: normalized, valid: false, error: '前缀长度应在 0-32 之间' };
@@ -445,10 +464,17 @@ function parseCidr(rawValue, index, id) {
     ipText = m[1];
     const maskInt = parseIpv4(m[2]);
     if (maskInt === null) return { id, index, input: normalized, valid: false, error: '掩码必须是 0-255 的四段数字' };
+    // 0.0.0.0 / 255.255.255.255 掩码与反掩码同形（/0 与 /32 互为反转），猜错 ACL 就放行全部或只放一台，必须明说
+    if (maskInt === 0n || maskInt === IPV4_MAX) {
+      return { id, index, input: normalized, valid: false, error: `${m[2]} 既可作掩码也可作反掩码，有歧义：请改写成 ${m[1]}/0 或 ${m[1]}/32` };
+    }
     prefix = prefixFromMask(maskInt);
     if (prefix === null) return { id, index, input: normalized, valid: false, error: '掩码/反掩码不连续，无法换算前缀' };
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(normalized)) {
+    ipText = normalized;
+    prefix = 32; // 单个 IP 按主机地址 /32
   } else {
-    return { id, index, input: normalized, valid: false, error: '格式应为 10.10.1.0/24 或 10.10.1.0 255.255.255.0' };
+    return { id, index, input: normalized, valid: false, error: '格式应为 10.10.1.0/24、10.10.1.0 255.255.255.0 或单个 IP' };
   }
 
   const ip = parseIpv4(ipText);
@@ -568,6 +594,7 @@ const analysis = computed(() => {
   });
 
   return {
+    invalidCount: parsed.filter((item) => !item.valid && item.input).length,
     parsed: parsed.map((item) => ({
       ...item,
       conflicts: item.valid ? (conflictMap[item.id] || []) : [],
@@ -628,12 +655,20 @@ const overlapPatternStyle = {
     'repeating-linear-gradient(45deg, rgba(239, 68, 68, 0.88) 0, rgba(239, 68, 68, 0.88) 8px, rgba(127, 29, 29, 0.95) 8px, rgba(127, 29, 29, 0.95) 16px)',
 };
 
+let copyTimer;
 async function copyText(text, doneHint) {
   copyHint.value = (await copyTextShared(text)) ? doneHint : '复制失败，请手动选中复制';
-  setTimeout(() => { copyHint.value = ''; }, 1800);
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { copyHint.value = ''; }, 1800);
 }
 
 function copyAclScript() {
+  if (!analysis.value.valid.length) {
+    copyHint.value = '请先输入至少一个有效网段';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyHint.value = ''; }, 1800);
+    return;
+  }
   copyText(aclScript.value, `${aclVendors.find((item) => item.key === aclVendor.value)?.label || 'ACL'} 已复制`);
 }
 </script>

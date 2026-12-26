@@ -4,7 +4,7 @@
     <div class="liquid-glass p-5 sm:p-6 space-y-4">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
-          <IconShieldLock class="w-4 h-4 text-ios-green" /> 本地打码 · 默认不上传图片
+          <IconShieldLock class="w-4 h-4 text-ios-green" /> {{ ocrMode === 'server' ? '已选服务器识别 · 点识别时才上传' : '本地打码 · 默认不上传图片' }}
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">截图隐私打码</h1>
         <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">
@@ -37,31 +37,31 @@
         <div class="flex flex-wrap items-center gap-2">
           <div class="flex rounded-full liquid-glass-inset p-1 gap-1">
             <button v-for="t in tools" :key="t.key" type="button" @click="tool = t.key"
-              class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+              class="min-h-[40px] px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
               :class="tool === t.key ? 'bg-ios-blue text-white' : 'text-zinc-300 hover:text-white'">{{ t.label }}</button>
           </div>
           <div class="flex rounded-full liquid-glass-inset p-1 gap-1">
             <button v-for="s in styles" :key="s.key" type="button" @click="setStyle(s.key)"
-              class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+              class="min-h-[40px] px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
               :class="style === s.key ? 'bg-ios-blue text-white' : 'text-zinc-300 hover:text-white'">{{ s.label }}</button>
           </div>
           <label v-if="tool === 'brush'" class="flex items-center gap-2 text-[0.8125rem] text-zinc-400">
             画笔 {{ brushSize }}px
-            <input v-model.number="brushSize" type="range" min="8" max="160" class="w-28 accent-ios-blue" />
+            <input v-model.number="brushSize" type="range" min="8" max="160" class="w-28 h-[40px] accent-ios-blue" />
           </label>
           <div class="flex gap-1.5 ml-auto">
-            <button type="button" :disabled="!canUndo" @click="undo" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">撤销</button>
-            <button type="button" :disabled="!canRedo" @click="redo" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">重做</button>
-            <button type="button" :disabled="!selectedId" @click="deleteSelected" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">删除选中</button>
-            <button type="button" :disabled="!masks.length" @click="clearMasks" class="px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">清空</button>
+            <button type="button" :disabled="!canUndo" @click="undo" class="min-h-[40px] px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">撤销</button>
+            <button type="button" :disabled="!canRedo" @click="redo" class="min-h-[40px] px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">重做</button>
+            <button type="button" :disabled="!selectedId" @click="deleteSelected" class="min-h-[40px] px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">删除选中</button>
+            <button type="button" :disabled="!masks.length" @click="clearMasks" class="min-h-[40px] px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40">清空</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3 text-[0.8125rem] text-zinc-400">
           <span>{{ toolHint }}</span>
           <span v-if="selectedInfo" class="px-2.5 py-0.5 rounded-full liquid-glass-inset text-zinc-200">已选 {{ selectedInfo }}</span>
           <span class="ml-auto flex items-center gap-2">
-            <button type="button" @click="zoomPercent = 100" class="px-3 py-1 rounded-full liquid-glass-inset text-zinc-200">适应宽度</button>
-            <input v-model.number="zoomPercent" type="range" min="25" max="300" class="w-28 accent-ios-blue" />
+            <button type="button" @click="zoomPercent = 100" class="min-h-[40px] px-3 py-1 rounded-full liquid-glass-inset text-zinc-200">适应宽度</button>
+            <input v-model.number="zoomPercent" type="range" min="25" max="300" class="w-28 h-[40px] accent-ios-blue" />
             <span class="w-12">{{ zoomPercent }}%</span>
           </span>
         </div>
@@ -88,13 +88,13 @@
             <span class="text-[0.75rem] text-zinc-500">手机号 / 身份证 / 银行卡 / 邮箱 / IP / 车牌 / 座机</span>
           </div>
           <div class="grid sm:grid-cols-2 gap-2.5">
-            <button type="button" @click="setOcrMode('local')"
+            <button type="button" :disabled="ocrBusy" @click="setOcrMode('local')"
               class="text-left rounded-[14px] p-3.5 border transition-all"
               :class="ocrMode === 'local' ? 'border-ios-blue bg-ios-blue/15' : 'border-white/10 hover:border-white/25'">
               <span class="block text-[0.875rem] font-semibold text-white">本地识别（推荐）</span>
-              <span class="block mt-1 text-[0.8125rem] text-zinc-400 leading-relaxed">图片不上传，在你的浏览器里识别。首次需下载约 7MB 识别模型，之后走缓存。只认数字字母，中文标签不影响检出。</span>
+              <span class="block mt-1 text-[0.8125rem] text-zinc-400 leading-relaxed">图片不上传，在你的浏览器里识别。首次需下载约 7MB 识别模型，之后走缓存。只认数字字母：靠「卡号」等中文标签判断的卡号、省份汉字车牌可能漏检，导出前请人工核对。</span>
             </button>
-            <button type="button" @click="setOcrMode('server')"
+            <button type="button" :disabled="ocrBusy" @click="setOcrMode('server')"
               class="text-left rounded-[14px] p-3.5 border transition-all"
               :class="ocrMode === 'server' ? 'border-ios-blue bg-ios-blue/15' : 'border-white/10 hover:border-white/25'">
               <span class="block text-[0.875rem] font-semibold text-white">服务器识别</span>
@@ -103,10 +103,12 @@
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" :disabled="ocrBusy" @click="runAutoDetect"
-              class="px-6 py-2.5 rounded-[14px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
+              class="min-h-[44px] px-6 py-2.5 rounded-[14px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
               {{ ocrBusy ? (ocrStatus || '识别中…') : '开始自动识别' }}
             </button>
             <span v-if="ocrBusy && ocrProgress > 0" class="text-[0.8125rem] text-zinc-400">{{ Math.round(ocrProgress * 100) }}%</span>
+            <button v-if="ocrBusy" type="button" @click="cancelAutoDetect()"
+              class="min-h-[44px] px-5 py-2.5 rounded-[14px] liquid-glass-inset text-zinc-200 font-semibold active:scale-[0.97] transition-all">取消识别</button>
             <span class="text-[0.8125rem] text-ios-orange">自动识别可能漏检，地址、姓名不在自动识别范围，需手动框选；导出前请人工检查一遍，没盖住的手动补框。</span>
           </div>
 
@@ -116,12 +118,12 @@
               <p class="text-[0.8125rem] text-zinc-400 mb-1.5">{{ group.label }}（{{ group.items.length }}）</p>
               <div class="flex flex-wrap gap-2">
                 <div v-for="m in group.items" :key="m.id"
-                  class="flex items-center gap-2 rounded-full pl-3 pr-1.5 py-1.5 border cursor-pointer transition-all"
+                  class="flex items-center gap-2 min-h-[44px] rounded-full pl-3 pr-1.5 py-1.5 border cursor-pointer transition-all"
                   :class="selectedId === m.id ? 'border-ios-blue bg-ios-blue/20' : 'border-white/10 bg-white/5'"
                   @click="selectMask(m.id, true)">
-                  <input type="checkbox" v-model="m.enabled" class="accent-ios-blue w-4 h-4" @click.stop @change="pushHistory" />
+                  <input type="checkbox" v-model="m.enabled" class="accent-ios-blue w-5 h-5 shrink-0" @click.stop @change="pushHistory" />
                   <span class="text-[0.8125rem]" :class="m.enabled ? 'text-zinc-100' : 'text-zinc-500 line-through'">{{ m.preview }}</span>
-                  <button type="button" class="w-6 h-6 rounded-full text-zinc-400 hover:text-white hover:bg-white/10" title="删除这条遮罩" @click.stop="removeMask(m.id)">✕</button>
+                  <button type="button" class="w-10 h-10 shrink-0 rounded-full text-zinc-400 hover:text-white hover:bg-white/10" title="删除这条遮罩" @click.stop="removeMask(m.id)">✕</button>
                 </div>
               </div>
             </div>
@@ -216,6 +218,11 @@ let draft = null; // 正在绘制的遮罩
 let drawing = false;
 let transformDrag = null; // 选择工具下的移动/缩放/旋转拖拽（以开始时几何为基准）
 let tessWorker = null;
+let ocrSeq = 0;
+let ocrController = null;
+let ocrCancelReject = null;
+let copyTimer = 0;
+let activePointerId = null;
 let resizeObserver = null;
 let rafPending = false;
 let maskSeq = 0;
@@ -351,6 +358,7 @@ async function loadFile(file) {
     return;
   }
   if (img.value && masks.value.length && !window.confirm('换一张图片会清空当前所有遮罩，确定吗？')) return;
+  cancelAutoDetect(true); // 在途识别作废，旧图坐标的遮罩不许落到新图上
   let bitmap;
   try {
     bitmap = await decodeImage(file);
@@ -360,6 +368,11 @@ async function loadFile(file) {
   }
   const w = bitmap.width;
   const h = bitmap.height;
+  if (!w || !h || w * h > 40 * 1000 * 1000) {
+    if (bitmap.close) bitmap.close();
+    setError(`图片尺寸 ${w}×${h} 过大（上限约 4000 万像素），请缩小或裁剪后再试`);
+    return;
+  }
   sourceCanvas = makeCanvas(w, h);
   sourceCanvas.getContext('2d').drawImage(bitmap, 0, 0);
   if (bitmap.close) bitmap.close();
@@ -370,6 +383,7 @@ async function loadFile(file) {
   history.value = [[]];
   historyIndex.value = 0;
   zoomPercent.value = 100;
+  copied.value = false;
   brushSize.value = Math.min(64, Math.max(12, Math.round(Math.min(w, h) / 20)));
   buildStyleCanvases();
   error.value = '';
@@ -504,11 +518,11 @@ function render() {
     ctx.lineTo(handle.x * s, handle.y * s);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(handle.x * s, handle.y * s, 7 * px, 0, Math.PI * 2);
+    ctx.arc(handle.x * s, handle.y * s, 9 * px, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     // 角部缩放手柄（小方块）
-    const half = 5 * px;
+    const half = 7 * px;
     for (const c of corners) {
       ctx.beginPath();
       ctx.rect(c.x * s - half, c.y * s - half, half * 2, half * 2);
@@ -568,7 +582,7 @@ function distToSegment(p, a, b) {
 /** 命中已选中遮罩的手柄：返回 { type: 'resize', corner } / { type: 'rotate' } / null */
 function hitHandle(mask, p) {
   const frame = selectionFrame(mask);
-  const tol = 12 / displayScale.value; // 12 显示像素命中半径，触摸友好
+  const tol = 18 / displayScale.value; // 18 显示像素命中半径，触摸友好
   const { handle } = rotateHandlePosAuto(frame, 28 / displayScale.value);
   if (Math.hypot(p.x - handle.x, p.y - handle.y) <= tol) return { type: 'rotate' };
   const corners = frameCorners(frame);
@@ -600,8 +614,9 @@ function applyTransform(e) {
   const p = pointerToImage(e, false);
   const orig = drag.orig;
   if (drag.type === 'move') {
-    const dx = p.x - drag.startPointer.x;
-    const dy = p.y - drag.startPointer.y;
+    const b = maskBounds(orig);
+    const dx = Math.min(Math.max(p.x - drag.startPointer.x, -b.x - b.w + 8), img.value.w - b.x - 8);
+    const dy = Math.min(Math.max(p.y - drag.startPointer.y, -b.y - b.h + 8), img.value.h - b.y - 8);
     if (mask.kind === 'stroke') {
       mask.points = orig.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy }));
     } else {
@@ -632,6 +647,8 @@ function applyTransform(e) {
 
 function onPointerDown(e) {
   if (!img.value) return;
+  if (activePointerId !== null) return;
+  activePointerId = e.pointerId;
   e.preventDefault();
   canvasRef.value.setPointerCapture?.(e.pointerId);
   if (tool.value === 'select') {
@@ -671,6 +688,7 @@ function onPointerDown(e) {
   scheduleRender();
 }
 function onPointerMove(e) {
+  if (e.pointerId !== activePointerId) return;
   if (transformDrag) {
     applyTransform(e);
     return;
@@ -689,6 +707,8 @@ function onPointerMove(e) {
   scheduleRender();
 }
 function onPointerUp(e) {
+  if (e && e.pointerId !== activePointerId) return;
+  activePointerId = null;
   const cancelled = e?.type === 'pointercancel';
   if (transformDrag) {
     const drag = transformDrag;
@@ -710,6 +730,7 @@ function onPointerUp(e) {
   drawing = false;
   if (draft) {
     const valid = !cancelled && (draft.kind === 'stroke' || (draft.w >= 4 && draft.h >= 4));
+    if (!valid && !cancelled && draft.kind === 'rect') setNotice('框太小，未添加遮罩；按住拖拽框出要遮盖的区域。');
     if (valid) {
       const { _x0, _y0, ...mask } = draft;
       masks.value = [...masks.value, mask];
@@ -836,46 +857,98 @@ const OCR_STATUS_TEXT = {
   'recognizing text': '本地识别中…',
 };
 
-async function detectLocal() {
+async function detectLocal(isStale) {
   const { createWorker } = await import('tesseract.js');
   if (!tessWorker) {
-    tessWorker = await createWorker('eng', 1, {
+    const worker = await createWorker('eng', 1, {
       workerPath: '/tesseract/worker.min.js',
       corePath: '/tesseract/core',
       langPath: '/tesseract/lang',
       logger: (m) => {
+        if (isStale()) return;
         ocrStatus.value = OCR_STATUS_TEXT[m.status] || '本地识别中…';
         ocrProgress.value = m.progress || 0;
       },
     });
+    // 等待建 worker 期间已被取消/超时：新 worker 没人接管，终止掉不留后台任务
+    if (isStale()) { worker.terminate?.().catch(() => {}); throw new Error('已取消识别'); }
+    tessWorker = worker;
   }
   const { canvas, invScale } = prepareOcrCanvas();
   const { data } = await tessWorker.recognize(canvas, {}, { blocks: true });
   return linesFromTesseract(data, invScale);
 }
 
-async function detectServer() {
+/**
+ * 服务器模式上传「摆正方向后的副本」而不是原文件：
+ * 原文件带 EXIF 方向时服务器按存储方向识别，返回坐标与画面对不上，遮罩会错位漏盖；
+ * 副本同时不带 EXIF 元数据。白底打底防透明 PNG 转 JPEG 后黑底黑字。
+ */
+async function orientedUploadBlob() {
+  try {
+    const c = makeCanvas(img.value.w, img.value.h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(sourceCanvas, 0, 0);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92));
+    if (blob) return blob;
+  } catch { /* 降级原文件 */ }
+  return img.value.file;
+}
+
+async function detectServer(signal) {
   ocrStatus.value = '上传服务器识别中…';
   const fd = new FormData();
-  fd.append('file', img.value.file);
-  const res = await fetch('/video-worker/ocr-boxes', { method: 'POST', body: fd });
+  fd.append('file', await orientedUploadBlob(), 'privacy-mask.jpg');
+  const res = await fetch('/video-worker/ocr-boxes', { method: 'POST', body: fd, signal });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || data.error || `服务器识别失败（${res.status}），可切换本地识别重试`);
   const sx = data.width ? img.value.w / data.width : 1;
   const sy = data.height ? img.value.h / data.height : 1;
-  return (data.lines || []).map((l) => ({
-    text: l.text, x: l.x * sx, y: l.y * sy, w: l.w * sx, h: l.h * sy,
-  }));
+  return (data.lines || [])
+    .filter((l) => l && typeof l.text === 'string')
+    .map((l) => ({ text: l.text, x: l.x * sx, y: l.y * sy, w: l.w * sx, h: l.h * sy }));
+}
+
+function cancelAutoDetect(silent = false) {
+  ocrSeq += 1;
+  // 本地 recognize 在 worker 被终止后可能永不 settle，靠这个 reject 让等待方收尾（超时报错才显示得出来）
+  if (ocrCancelReject) { const reject = ocrCancelReject; ocrCancelReject = null; reject(new Error('已取消识别')); }
+  if (ocrController) { ocrController.abort(); ocrController = null; }
+  // 只在识别中才终止 worker；空闲时保留复用（换图不该把已加载的模型扔掉）
+  if (ocrBusy.value && tessWorker) { tessWorker.terminate?.().catch(() => {}); tessWorker = null; }
+  if (ocrBusy.value) {
+    ocrBusy.value = false;
+    ocrStatus.value = '';
+    ocrProgress.value = 0;
+    if (!silent) setNotice('已取消识别。');
+  }
 }
 
 async function runAutoDetect() {
   if (!img.value || ocrBusy.value) return;
+  const seq = ++ocrSeq;
+  const isStale = () => seq !== ocrSeq;
+  const mode = ocrMode.value;
   ocrBusy.value = true;
   ocrProgress.value = 0;
-  ocrStatus.value = ocrMode.value === 'local' ? '准备本地识别…' : '上传服务器识别中…';
+  ocrStatus.value = mode === 'local' ? '准备本地识别…' : '上传服务器识别中…';
   error.value = '';
+  // 超时兜底：服务器 60 秒、本地 180 秒（首次下载模型）；超时按取消处理并明确报错，不无限转圈
+  const timeoutMs = mode === 'local' ? 180000 : 60000;
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; cancelAutoDetect(true); }, timeoutMs);
   try {
-    const lines = ocrMode.value === 'local' ? await detectLocal() : await detectServer();
+    const cancelPromise = new Promise((_, reject) => { ocrCancelReject = reject; });
+    let lines;
+    if (mode === 'local') {
+      lines = await Promise.race([detectLocal(isStale), cancelPromise]);
+    } else {
+      ocrController = new AbortController();
+      lines = await Promise.race([detectServer(ocrController.signal), cancelPromise]);
+    }
+    if (isStale()) return; // 已取消/换图/超时，旧结果丢弃
     const found = detectSensitive(lines, { imageWidth: img.value.w, imageHeight: img.value.h })
       .map((m) => ({ ...m, style: style.value, angle: 0 }));
     // 重新识别只替换自动遮罩，手动补的框保留
@@ -892,11 +965,22 @@ async function runAutoDetect() {
       setNotice('没识别到敏感信息。自动识别可能漏检，请人工检查，必要时手动框选。');
     }
   } catch (e) {
-    setError(e.message || '自动识别失败，可以手动框选打码');
+    if (timedOut) {
+      setError(`识别超时（${timeoutMs / 1000} 秒）已取消，可以重试、切换识别模式，或手动框选打码`);
+    } else if (!isStale()) {
+      setError(mode === 'local'
+        ? '本地识别失败（模型下载或浏览器兼容问题），可切换服务器识别，或手动框选打码'
+        : (e.message || '自动识别失败，可以手动框选打码'));
+    }
   } finally {
-    ocrBusy.value = false;
-    ocrStatus.value = '';
-    ocrProgress.value = 0;
+    clearTimeout(timer);
+    if (!isStale()) {
+      ocrBusy.value = false;
+      ocrStatus.value = '';
+      ocrProgress.value = 0;
+      ocrController = null;
+      ocrCancelReject = null;
+    }
     scheduleRender();
   }
 }
@@ -949,7 +1033,8 @@ async function copyPng() {
     }
     copied.value = true;
     setNotice('打码图已复制，去微信/钉钉里粘贴吧。');
-    setTimeout(() => { copied.value = false; }, 2500);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copied.value = false; }, 2500);
   } catch {
     setError('复制失败，请用「导出打码图」保存');
   } finally {
@@ -967,6 +1052,7 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => {
+  cancelAutoDetect(true);
   window.removeEventListener('paste', onPaste);
   window.removeEventListener('keydown', onKeydown);
   resizeObserver?.disconnect();

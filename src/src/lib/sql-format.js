@@ -8,16 +8,16 @@ const JOIN_STARTERS = new Set(['join', 'inner', 'left', 'right', 'full', 'cross'
 
 function tokenize(sql) {
   const tokens = [];
-  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.|'')*'|\"(?:[^\"\\]|\\.|\"\")*\"|`[^`]*`)|([A-Za-z_][A-Za-z0-9_$]*)|(\d+(?:\.\d+)?)|(\s+)|(->>|->|::|>=|<=|<>|!=|\|\||:=)|(.)/g;
+  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|(\$([A-Za-z_]\w*)?\$[\s\S]*?\$\3\$|'(?:[^'\\]|\\.|'')*'|\"(?:[^\"\\]|\\.|\"\")*\"|`[^`]*`)|([A-Za-z_][A-Za-z0-9_$]*)|(\d+(?:\.\d+)?)|(\s+)|(->>|->|::|>=|<=|<>|!=|\|\||:=)|(.)/g;
   let m;
   while ((m = re.exec(sql))) {
     if (m[1]) tokens.push({ t: 'comment', v: m[1] });
     else if (m[2]) tokens.push({ t: 'string', v: m[2] });
-    else if (m[3]) tokens.push({ t: 'word', v: m[3] });
-    else if (m[4]) tokens.push({ t: 'num', v: m[4] });
-    else if (m[5]) continue;
-    else if (m[6]) tokens.push({ t: 'op', v: m[6] });
-    else tokens.push({ t: 'sym', v: m[7] });
+    else if (m[4]) tokens.push({ t: 'word', v: m[4] });
+    else if (m[5]) tokens.push({ t: 'num', v: m[5] });
+    else if (m[6]) continue;
+    else if (m[7]) tokens.push({ t: 'op', v: m[7] });
+    else tokens.push({ t: 'sym', v: m[8] });
   }
   return tokens;
 }
@@ -52,7 +52,7 @@ export function formatSql(sql, { uppercase = true } = {}) {
     if (!cur) cur = piece;
     else if (tok.v === ',' || tok.v === ')' || tok.v === ';') cur += piece;
     else if (cur.endsWith('(')) cur += piece;
-    else if (tok.v === '(' && tokens[i - 1]?.t === 'word' && !CLAUSE1.has(tokens[i - 1].v.toLowerCase())) cur += piece;
+    else if (tok.v === '(' && tokens[i - 1]?.t === 'word' && !['in', 'values', 'exists', 'select'].includes(tokens[i - 1].v.toLowerCase()) && !CLAUSE1.has(tokens[i - 1].v.toLowerCase())) cur += piece;
     else if (tok.v === '.') cur += piece;
     else if (cur.endsWith('.')) cur += piece;
     else if (tok.v === '::') cur += piece;
@@ -65,14 +65,17 @@ export function formatSql(sql, { uppercase = true } = {}) {
 }
 
 export function minifySql(sql) {
-  return tokenize(sql.trim())
-    .filter((t) => !(t.t === 'comment' && (t.v.startsWith('--') || t.v.startsWith('#'))))
-    .map((t) => t.v)
-    .join(' ')
-    .replace(/\s*::\s*/g, '::')
-    .replace(/\s+([,);.])/g, '$1')
-    .replace(/(\w)\.\s+(\w)/g, '$1.$2')
-    .replace(/([(])\s+/g, '$1')
-    .replace(/\s+\(/g, (m, off, s) => (/[A-Za-z0-9_]$/.test(s.slice(0, off)) ? '(' : ' ('))
-    .trim();
+  const tokens = tokenize(sql.trim())
+    .filter((t) => !(t.t === 'comment' && (t.v.startsWith('--') || t.v.startsWith('#'))));
+  let out = '';
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const prev = tokens[i - 1];
+    if (!out) { out = tok.v; continue; }
+    if (tok.v === ',' || tok.v === ')' || tok.v === ';' || tok.v === '.' || tok.v === '::') out += tok.v;
+    else if (prev.v === '(' || prev.v === '.' || prev.v === '::') out += tok.v;
+    else if (tok.v === '(' && prev.t === 'word' && !['in', 'values', 'exists', 'select'].includes(prev.v.toLowerCase())) out += tok.v;
+    else out += ' ' + tok.v;
+  }
+  return out;
 }

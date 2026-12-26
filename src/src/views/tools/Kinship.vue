@@ -16,7 +16,7 @@
         <p class="text-3xl font-bold text-white">{{ result }}</p>
         <p v-if="note" class="text-[0.8125rem] text-zinc-500">{{ note }}</p>
         <button v-if="chain.length" type="button" @click="copyResult"
-          class="px-4 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 hover:text-white transition">
+          class="px-4 py-2.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 hover:text-white transition">
           {{ copied === 'ok' ? '已复制' : copied === 'fail' ? '复制失败，请手动复制' : '复制结果' }}
         </button>
       </div>
@@ -50,6 +50,7 @@ const relations = ['爸爸', '妈妈', '哥哥', '弟弟', '姐姐', '妹妹', '
 const chain = ref([]);
 const chainHint = ref('');
 const copied = ref('');
+let copyTimer;
 function add(r) {
   if (chain.value.length >= 12) {
     chainHint.value = '关系链已满 12 步，再长就超出称呼体系了，退一步或清空重来。';
@@ -60,7 +61,8 @@ function add(r) {
 }
 async function copyResult() {
   copied.value = (await copyText(`${chainText.value} = ${result.value}`)) ? 'ok' : 'fail';
-  setTimeout(() => { copied.value = ''; }, 1500);
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { copied.value = ''; }, 1500);
 }
 const chainText = computed(() => chain.value.length ? `我的${chain.value.join('的')}` : '');
 
@@ -113,6 +115,8 @@ const T = {
   '太奶奶': { 丈夫: '太爷爷', 儿子: '爷爷/伯祖父/叔祖父', 女儿: '姑祖母' },
   '太外公': { 妻子: '太外婆', 儿子: '舅姥爷', 女儿: '外婆/姨姥姥' },
   '太外婆': { 丈夫: '太外公', 儿子: '舅姥爷', 女儿: '外婆/姨姥姥' },
+  '曾外祖父': { 妻子: '曾外祖母', 儿子: '舅祖父', 女儿: '奶奶/姨祖母' },
+  '曾外祖母': { 丈夫: '曾外祖父', 儿子: '舅祖父', 女儿: '奶奶/姨祖母' },
 };
 
 // 配偶称呼（含同性配偶趣味叫法）
@@ -142,10 +146,31 @@ const SPOUSE = {
   '侄女': { 丈夫: '侄女婿', 妻子: '侄女媳' },
   '外甥': { 妻子: '外甥媳', 丈夫: '外甥婿' },
   '外甥女': { 丈夫: '外甥女婿', 妻子: '外甥女媳' },
+  '大伯子': { 妻子: '大嫂', 丈夫: '大伯子（另一个大伯子）' },
+  '小叔子': { 妻子: '小婶', 丈夫: '小叔子（另一个小叔子）' },
+  '大姑子': { 丈夫: '大姑夫', 妻子: '大姑子（另一个大姑子）' },
+  '小姑子': { 丈夫: '小姑夫', 妻子: '小姑子（另一个小姑子）' },
+  '大舅子': { 妻子: '大舅嫂', 丈夫: '大舅子（另一个大舅子）' },
+  '小舅子': { 妻子: '小舅妹', 丈夫: '小舅子（另一个小舅子）' },
+  '大姨子': { 丈夫: '大姨夫', 妻子: '大姨子（另一个大姨子）' },
+  '小姨子': { 丈夫: '小姨夫', 妻子: '小姨子（另一个小姨子）' },
+  '哥夫': { 妻子: '哥哥', 丈夫: '哥夫（另一个哥夫）' },
+  '弟夫': { 妻子: '弟弟', 丈夫: '弟夫（另一个弟夫）' },
+  '姐妻': { 丈夫: '姐姐', 妻子: '姐妻（另一个姐妻）' },
+  '妹妻': { 丈夫: '妹妹', 妻子: '妹妻（另一个妹妻）' },
+  '儿婿': { 妻子: '儿子', 丈夫: '儿婿（另一个儿婿）' },
+  '女媳': { 丈夫: '女儿', 妻子: '女媳（另一个女媳）' },
 };
 
 // 通用推导：表格查不到时按构词规则拼
 function derive(cur, r) {
+  if (cur.includes('/') && !cur.includes('（')) {
+    const parts = cur.split('/').map((part) => T[part]?.[r] || derive(part, r));
+    if (parts.some((part) => part.includes('的'))) return `${cur}的${r}`;
+    return [...new Set(parts.flatMap((part) => part.split('/')))].join('/');
+  }
+  const baseTitle = cur.replace(/（.*）$/, '');
+  if (baseTitle !== cur) return T[baseTitle]?.[r] || derive(baseTitle, r);
   // 祖辈通用：伯祖父/叔祖父/姑祖母/舅祖父/姨祖母/舅姥爷/姨姥姥
   if (/(祖父|祖母|姥爷|姥姥)$/.test(cur)) {
     if (r === '丈夫' || r === '妻子') {
@@ -180,12 +205,14 @@ function derive(cur, r) {
   // 父母辈往上：太爷爷、太太爷爷、高祖父……
   if (r === '爸爸' || r === '妈妈') {
     const male = r === '爸爸';
-    if (cur === '爷爷' || cur === '奶奶') return male ? '太爷爷' : '太奶奶';
+    if (cur === '奶奶') return male ? '曾外祖父' : '曾外祖母';
+    if (cur === '爷爷') return male ? '太爷爷' : '太奶奶';
     if (cur === '外公' || cur === '外婆') return male ? '太外公' : '太外婆';
     if (/^太+/.test(cur)) return `太${cur.replace(/奶奶|外婆/g, male ? '爷爷' : '奶奶')}`;
     if (cur === '伯伯' || cur === '叔叔' || cur === '姑姑') return male ? '爷爷' : '奶奶';
     if (cur === '舅舅' || cur === '姨妈') return male ? '外公' : '外婆';
-    if (/^(堂|表)/.test(cur)) return male ? '伯伯/叔叔/舅舅' : '姑姑/姨妈';
+    if (/^堂/.test(cur)) return male ? '伯伯/叔叔' : '伯母/婶婶';
+    if (/^表/.test(cur)) return male ? '舅舅/姑父/姨父' : '姑姑/舅妈/姨妈';
     if (cur === '哥哥' || cur === '弟弟' || cur === '姐姐' || cur === '妹妹') return male ? '爸爸' : '妈妈';
     if (cur === '丈夫') return male ? '公公' : '婆婆';
     if (cur === '妻子') return male ? '岳父' : '岳母';
@@ -218,8 +245,8 @@ function derive(cur, r) {
     }
     if (cur === '孙子') return male ? '曾孙' : '曾孙女';
     if (cur === '孙女') return male ? '曾外孙' : '曾外孙女';
-    if (/^曾/.test(cur)) return male ? '玄孙' : '玄孙女';
-    if (/^玄/.test(cur)) return male ? '来孙' : '来孙女';
+    if (/^曾/.test(cur)) return `玄${'外'.repeat((cur.match(/外/g) || []).length + (cur.endsWith('女') ? 1 : 0))}孙${male ? '' : '女'}`;
+    if (/^玄/.test(cur)) return `来${'外'.repeat((cur.match(/外/g) || []).length + (cur.endsWith('女') ? 1 : 0))}孙${male ? '' : '女'}`;
     if (cur === '侄子') return male ? '侄孙' : '侄孙女';
     if (cur === '侄女') return male ? '侄外孙' : '侄外孙女';
     if (cur === '外甥') return male ? '外甥孙' : '外甥孙女';
@@ -242,6 +269,9 @@ function derive(cur, r) {
     if (['伯伯', '叔叔', '姑姑'].includes(cur)) return male ? '爸爸/伯伯/叔叔' : '姑姑';
     if (['舅舅', '姨妈'].includes(cur)) return male ? '舅舅' : '妈妈/姨妈';
     if (/^太/.test(cur)) return male ? '太爷爷/太外公辈' : '太奶奶/太外婆辈';
+    const descendantPairs = [['孙子', '孙女'], ['外孙', '外孙女'], ['侄子', '侄女'], ['外甥', '外甥女'], ['堂侄', '堂侄女'], ['表侄', '表侄女'], ['表外甥', '表外甥女'], ['侄孙', '侄孙女'], ['外甥孙', '外甥孙女'], ['曾孙', '曾孙女'], ['曾外孙', '曾外孙女']];
+    const descendantPair = descendantPairs.find((pair) => pair.includes(cur));
+    if (descendantPair) return male ? descendantPair[0] : descendantPair[1];
     const cousin = cur.match(/^(堂|表)(哥|弟|姐|妹)/);
     if (cousin) return `${cousin[1]}${r[0]}`;
     if (['哥哥', '弟弟', '姐姐', '妹妹'].includes(cur)) return r;

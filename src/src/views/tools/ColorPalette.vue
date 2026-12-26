@@ -17,8 +17,8 @@
           <div>
             <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm mb-2">基础色</label>
             <div class="flex gap-2">
-              <input v-model="baseColor" type="color" class="w-12 h-12 shrink-0 rounded-[16px] cursor-pointer bg-transparent" aria-label="选择基础色" />
-              <input v-model="baseColor" type="text" maxlength="7" spellcheck="false" class="min-w-0 flex-1 px-4 py-3 rounded-[16px] liquid-glass-inset text-white uppercase outline-none" :class="isValidColor ? '' : 'border border-ios-red/60'" aria-label="基础色十六进制值" />
+              <input :value="normalizedColor" @input="baseColor = $event.target.value" type="color" class="w-12 h-12 shrink-0 rounded-[16px] cursor-pointer bg-transparent" aria-label="选择基础色" />
+              <input v-model="baseColor" type="text" maxlength="7" spellcheck="false" autocapitalize="characters" autocomplete="off" class="min-w-0 flex-1 px-4 py-3 rounded-[16px] liquid-glass-inset text-white uppercase outline-none" :class="isValidColor ? '' : 'border border-ios-red/60'" aria-label="基础色十六进制值" />
             </div>
             <p v-if="!isValidColor" class="mt-1.5 text-[0.75rem] text-ios-red text-glass-sm">请输入有效的十六进制颜色值</p>
           </div>
@@ -42,7 +42,7 @@
               <h2 class="text-base font-semibold text-white text-glass">导出调色板</h2>
               <p class="text-[0.75rem] text-zinc-500 text-glass-sm">复制后直接用于项目代码</p>
             </div>
-            <span v-if="copyHint" class="text-[0.75rem] text-ios-green text-glass-sm">{{ copyHint }}</span>
+            <span v-if="copyHint" class="text-[0.75rem] text-glass-sm" :class="copyHint.startsWith('复制失败') ? 'text-ios-red' : 'text-ios-green'">{{ copyHint }}</span>
           </div>
           <div class="flex flex-wrap gap-2">
             <button v-for="format in formats" :key="format.key" type="button" @click="copyExport(format.key)" class="btn-ios btn-ios-glass inline-flex items-center gap-2">
@@ -65,10 +65,11 @@
         <div class="liquid-glass p-5 space-y-4">
           <div class="flex items-center justify-between gap-3">
             <div><h2 class="text-base font-semibold text-white text-glass">颜色预览</h2><p class="text-[0.75rem] text-zinc-500 text-glass-sm">点击色块可复制颜色值</p></div>
+            <span v-if="copyHint" class="text-[0.75rem] text-glass-sm" :class="copyHint.startsWith('复制失败') ? 'text-ios-red' : 'text-ios-green'">{{ copyHint }}</span>
             <span class="text-[0.75rem] px-2.5 py-1 rounded-full liquid-glass-inset text-zinc-400 text-glass-sm">{{ activeScheme.label }}</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <button v-for="(color, index) in palette" :key="color" type="button" @click="copyColor(color)" class="group text-left overflow-hidden rounded-[20px] liquid-glass-inset transition-transform hover:-translate-y-1">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button v-for="(color, index) in palette" :key="`${color}-${index}`" type="button" @click="copyColor(color)" class="group text-left overflow-hidden rounded-[20px] liquid-glass-inset transition-transform hover:-translate-y-1">
               <span class="block h-28 sm:h-36" :style="{ backgroundColor: color }"></span>
               <span class="block p-3"><span class="block text-[0.6875rem] text-zinc-500 text-glass-sm">COLOR {{ index + 1 }}</span><span class="block mt-1 text-[0.8125rem] font-semibold text-white uppercase text-glass">{{ color }}</span></span>
             </button>
@@ -113,11 +114,29 @@ function hexToHsl(hex) {
   return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
 }
 function hslToHex(h, s, l) { const c = (1 - Math.abs(2 * l - 1)) * s; const x = c * (1 - Math.abs((h / 60) % 2 - 1)); const m = l - c / 2; const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return `#${rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase(); }
-const palette = computed(() => { const [h, s, l] = hexToHsl(normalizedColor.value); if (s < 0.08) { const grays = [0.18, 0.38, 0.62, 0.85].filter((value) => Math.abs(value - l) > 0.12); const lightness = [grays[0] ?? 0.18, l, grays[1] ?? 0.62, grays[2] ?? 0.85]; return lightness.map((value, index) => index === 1 ? normalizedColor.value : hslToHex(0, 0, value)); } const hues = { complementary: [h, h + 180, h + 180, h], analogous: [h - 30, h, h + 30, h + 60], triadic: [h, h + 120, h + 240, h + 60], monochromatic: [h, h, h, h] }[schemeKey.value]; const lightness = schemeKey.value === 'monochromatic' ? [0.28, 0.45, 0.62, 0.78] : [0.26, 0.42, 0.58, 0.74]; return hues.map((hue, index) => index === 1 ? normalizedColor.value : hslToHex((hue + 360) % 360, Math.max(s, 0.38), schemeKey.value === 'complementary' && index === 2 ? 0.5 : lightness[index])); });
+const palette = computed(() => { const [h, s, l] = hexToHsl(normalizedColor.value); if (s < 0.08) { const grays = [0.18, 0.38, 0.62, 0.85].filter((value) => Math.abs(value - l) > 0.12); while (grays.length < 3) { const extra = [0.08, 0.28, 0.5, 0.72, 0.94].filter((value) => Math.abs(value - l) > 0.1 && grays.every((g) => Math.abs(value - g) > 0.08)).sort((a, b) => Math.min(...grays.map((g) => Math.abs(b - g)), Math.abs(b - l)) - Math.min(...grays.map((g) => Math.abs(a - g)), Math.abs(a - l)))[0]; if (extra === undefined) break; grays.push(extra); } grays.sort((a, b) => a - b); const lightness = [grays[0], l, grays[1], grays[2]]; return lightness.map((value, index) => index === 1 ? normalizedColor.value : hslToHex(0, 0, value)); } const hues = { complementary: [h, h + 180, h + 180, h], analogous: [h - 30, h, h + 30, h + 60], triadic: [h, h + 120, h + 240, h + 60], monochromatic: [h, h, h, h] }[schemeKey.value];
+  const lightness = (schemeKey.value === 'monochromatic' ? [0.28, 0.45, 0.62, 0.78] : [0.26, 0.42, 0.58, 0.74]).map((value, index) => (schemeKey.value === 'complementary' && index === 2 ? 0.5 : value));
+  const colors = hues.map((hue, index) => (index === 1 ? normalizedColor.value : hslToHex((hue + 360) % 360, Math.max(s, 0.38), lightness[index])));
+  // 基础色明度恰与色阶槽位重合时会撞色, 微调明度保证四色互不相同
+  const result = [];
+  colors.forEach((color, index) => {
+    let adjusted = color;
+    let shift = 0.12;
+    while (result.includes(adjusted) || (index !== 1 && adjusted === colors[1])) {
+      const next = lightness[index] + shift <= 0.92 ? lightness[index] + shift : lightness[index] - shift;
+      adjusted = hslToHex((hues[index] + 360) % 360, Math.max(s, 0.38), Math.min(0.94, Math.max(0.06, next)));
+      shift += 0.12;
+      if (shift > 0.96) break;
+    }
+    result.push(adjusted);
+  });
+  return result;
+});
 const gradient = computed(() => `linear-gradient(135deg, ${palette.value.map((color, index) => `${color} ${Math.round(index / (palette.value.length - 1) * 100)}%`).join(', ')})`);
 
-function randomize() { baseColor.value = `#${Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')}`.toUpperCase(); }
-async function copyText(text, hint) { copyHint.value = (await copyTextShared(text)) ? hint : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1800); }
+function randomize() { baseColor.value = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0')}`.toUpperCase(); }
+let copyTimer;
+async function copyText(text, hint) { copyHint.value = (await copyTextShared(text)) ? hint : '复制失败，请手动选中复制'; window.clearTimeout(copyTimer); copyTimer = window.setTimeout(() => { copyHint.value = ''; }, 1800); }
 function copyColor(color) { copyText(color, `${color} 已复制`); }
 function copyGradient() { copyText(`background: ${gradient.value};`, '渐变已复制'); }
 function copyExport(format) { const colors = palette.value; const content = format === 'css' ? `:root {\n${colors.map((color, index) => `  --color-${index + 1}: ${color};`).join('\n')}\n}` : format === 'json' ? JSON.stringify({ scheme: activeScheme.value.key, colors }, null, 2) : `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${colors.map((color, index) => `        'palette-${index + 1}': '${color}',`).join('\n')}\n      }\n    }\n  }\n}`; copyText(content, `${formats.find((item) => item.key === format).label} 已复制`); }

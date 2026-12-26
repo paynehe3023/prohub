@@ -45,6 +45,7 @@
             </div>
           </div>
           <textarea v-model="resultText" readonly spellcheck="false" class="w-full min-h-[360px] resize-y rounded-[20px] liquid-glass-inset p-4 text-[0.875rem] leading-relaxed text-white outline-none font-mono"></textarea>
+          <p class="text-[0.75rem] text-zinc-500">下方统计对象：{{ resultText ? '处理结果' : '输入文本' }}</p>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div class="liquid-glass-inset p-3"><p class="text-[0.6875rem] text-zinc-500 text-glass-sm">字符数</p><p class="mt-1 text-lg font-semibold text-white text-glass">{{ stats.characters }}</p></div>
             <div class="liquid-glass-inset p-3"><p class="text-[0.6875rem] text-zinc-500 text-glass-sm">UTF-8 字节</p><p class="mt-1 text-lg font-semibold text-white text-glass">{{ stats.bytes }}</p></div>
@@ -120,7 +121,9 @@ function encodeUrl(value) {
     if (url.search) {
       const params = new URLSearchParams(url.search);
       const encoded = [...params.entries()].map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
-      return `${url.origin}${url.pathname}?${encoded}${url.hash}`;
+      const auth = url.username ? `${url.username}${url.password ? ':' + url.password : ''}@` : '';
+      const base = url.origin !== 'null' ? `${url.protocol}//${auth}${url.host}` : `${url.protocol}//${auth}${url.host}`;
+      return `${base}${encodeURI(url.pathname)}?${encoded}${encodeURI(url.hash)}`;
     }
     return input;
   } catch { /* 不是完整 URL，按查询串/参数值处理 */ }
@@ -157,6 +160,13 @@ function decodeBase64(value) {
 }
 function switchMode(key) { if (activeMode.value === key) return; activeMode.value = key; resultText.value = ''; statusMessage.value = '输入内容后选择操作'; }
 function clearText() { inputText.value = ''; resultText.value = ''; statusMessage.value = '已清空'; }
-async function copyResult() { copyHint.value = (await copyText(resultText.value)) ? '已复制' : '复制失败，请手动选中复制'; window.setTimeout(() => { copyHint.value = ''; }, 1600); }
-async function downloadResult() { await saveBlob(new Blob([resultText.value], { type: 'text/plain;charset=utf-8' }), `prohub-${activeMode.value}.txt`); }
+async function copyResult() {
+  if (!resultText.value) { statusMessage.value = '还没有处理结果，先点左侧操作按钮生成'; return; }
+  copyHint.value = (await copyText(resultText.value)) ? '已复制' : '复制失败，请手动选中复制';
+  window.setTimeout(() => { copyHint.value = ''; }, 1600);
+}
+async function downloadResult() {
+  if (!resultText.value) { statusMessage.value = '还没有处理结果，先点左侧操作按钮生成'; return; }
+  await saveBlob(new Blob([resultText.value], { type: 'text/plain;charset=utf-8' }), `prohub-${activeMode.value}.txt`);
+}
 </script>

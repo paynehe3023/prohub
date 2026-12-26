@@ -58,6 +58,21 @@ export function luhnCheck(digits) {
   return sum % 10 === 0;
 }
 
+/**
+ * 身份证校验位（GB 11643 加权模 11）是否正确。
+ * 只作「或」条件用：校验位对了说明大概率真是身份证，哪怕出生日期段被 OCR 读错；
+ * 校验位不对不排除——OCR 读错任意一位校验位就对不上，拿它当门槛会漏检真身份证。
+ */
+export function idChecksumValid(id) {
+  const text = String(id ?? '').toUpperCase();
+  if (!/^\d{17}[\dX]$/.test(text)) return false;
+  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+  const codes = '10X98765432';
+  let sum = 0;
+  for (let i = 0; i < 17; i += 1) sum += Number(text[i]) * weights[i];
+  return codes[sum % 11] === text[17];
+}
+
 /** 身份证出生日期段（第 7~14 位）合理性校验，挡掉一串普通数字误报。 */
 export function isValidIdBirthdate(id) {
   const seg = String(id).slice(6, 14);
@@ -172,7 +187,14 @@ function collectCandidates(text) {
   add('idcard', findAll(
     text,
     new RegExp(`${BOUNDARY}(\\d{17}[\\dXx])(?![0-9A-Za-z])`),
-    (raw) => isValidIdBirthdate(raw),
+    (raw) => isValidIdBirthdate(raw) || idChecksumValid(raw),
+  ));
+  // 分组写法 6-8-4（截图里常见，OCR 也会插入空格）：不认的话会被当银行卡，
+  // 虽然也盖住了，但类别/预览是错的。校验同连写（对去分隔符后的串）。
+  add('idcard', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(\\d{6}[ -]\\d{8}[ -]\\d{3}[\\dXx])(?![0-9A-Za-z])`),
+    (raw) => { const id = raw.replace(/[ -]/g, ''); return isValidIdBirthdate(id) || idChecksumValid(id); },
   ));
 
   // 银行卡：分组写法直接认（OCR 可能把 4-4-4-4 合并成 8-4-4，总位数 16~19 即可）；
@@ -188,15 +210,21 @@ function collectCandidates(text) {
     (raw, start) => luhnCheck(raw) || nearestPrecedingLabel(text, start) === 'card',
   ));
 
-  // 手机号：连写 / 3-4-4 分隔 / 带 +86
+  // 手机号：连写 / 3-4-4 分隔 / 带 +86、86、0086 前缀
   add('mobile', findAll(
     text,
-    new RegExp(`${BOUNDARY}((?:\\+?86[ -]?)?1[3-9]\\d{9})(?![0-9])`),
+    new RegExp(`${BOUNDARY}((?:\\+?86[ -]?|0086[ -]?)?1[3-9]\\d{9})(?![0-9])`),
   ));
   add('mobile', findAll(
     text,
-    new RegExp(`${BOUNDARY}((?:\\+?86[ -]?)?1[3-9]\\d[ -]\\d{4}[ -]\\d{4})(?![0-9])`),
+    new RegExp(`${BOUNDARY}((?:\\+?86[ -]?|0086[ -]?)?1[3-9]\\d[ -]\\d{4}[ -]\\d{4})(?![0-9])`),
   ));
+  // OCR 在任意位置插入一个空格/横线（1381234 5678、138 12345678）：单分隔符各位置都认，
+  // 总位数仍须正好 11 位。previewRaw 取去分隔符的 11 位，预览才对得上。
+  add('mobile', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(1[3-9](?:\\d[ -]\\d{8}|\\d{2}[ -]\\d{7}|\\d{3}[ -]\\d{6}|\\d{4}[ -]\\d{5}|\\d{5}[ -]\\d{4}|\\d{6}[ -]\\d{3}|\\d{7}[ -]\\d{2}))(?![0-9])`),
+  ).map((c) => ({ ...c, previewRaw: c.raw.replace(/[ -]/g, '') })));
 
   // 座机：区号-号码（可带分机）、400/800 电话
   add('landline', findAll(
@@ -207,6 +235,12 @@ function collectCandidates(text) {
     text,
     new RegExp(`${BOUNDARY}([48]00[- ]?\\d{3}[- ]?\\d{4})(?![0-9])`),
   ));
+  // 座机连写无分隔（01012345678、075512345678）：0 开头、第二位非 0、总长 10~12 位。
+  // 与「乱码前缀手机号」重叠时手机号优先级更高，不会抢错。
+  add('landline', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(0[1-9]\\d{8,10})(?![0-9])`),
+  ));
 
   // 放宽边界：本地 OCR 灰度后手机号/座机前面可能多读出 1~2 位乱码数字
   // （如 5213800001111、7010-12345678），整串一起盖；总长 ≤15 位挡住订单号/银行卡。
@@ -214,6 +248,12 @@ function collectCandidates(text) {
     text,
     new RegExp(`${BOUNDARY}(\\d{1,2}1[3-9]\\d{9})(?![0-9])`),
   ));
+  // 同理尾部多读 1~2 位乱码数字（138123456789）整串一起盖，总长 ≤13 挡住长订单号；
+  // 预览按前 11 位算（乱码在尾部，不能用 maskPreview 的取末 11 位）。
+  add('mobile', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(1[3-9]\\d{9}\\d{1,2})(?![0-9])`),
+  ).map((c) => ({ ...c, previewRaw: c.raw.slice(0, 11) })));
   add('landline', findAll(
     text,
     new RegExp(`${BOUNDARY}(\\d{1,2}0\\d{2,3}[- ]\\d{7,8})(?![0-9])`),
@@ -225,15 +265,22 @@ function collectCandidates(text) {
 
   add('ipv4', findAll(
     text,
-    /(^|[^0-9.])(\d{1,3}(?:\.\d{1,3}){3})(?![0-9.])/,
+    // 句末英文句号（192.168.1.1.）不挡检出；点后跟数字（1.2.3.4.5）才排除
+    /(^|[^0-9.])(\d{1,3}(?:\.\d{1,3}){3})(?!\d)(?!\.\d)/,
     (raw) => raw.split('.').every((p) => Number(p) <= 255),
   ));
 
-  // 车牌：省份汉字 + 字母 + 5~6 位（新能源 6 位），中间可带 · 或空格
+  // 车牌：省份汉字 + 字母 + 5~6 位（新能源 6 位），中间可带 ·/空格/横线，
+  // 字母可小写（OCR 常见）；省份汉字在前信号够强，放宽不会明显误报。
   add('plate', findAll(
     text,
-    new RegExp(`(^|[^0-9A-Za-z\\u4e00-\\u9fff])([${PLATE_PROVINCES}][A-Z][·. ]?[A-Z0-9]{5,6})(?![0-9A-Za-z])`),
+    new RegExp(`(^|[^0-9A-Za-z\\u4e00-\\u9fff])([${PLATE_PROVINCES}][A-Za-z][·. -]?[A-Za-z0-9]{5,6})(?![0-9A-Za-z])`),
     (raw) => /\d/.test(raw.slice(2)),
+  ));
+  // 新能源车牌空格落在第二位字母后（粤BD 12345）
+  add('plate', findAll(
+    text,
+    new RegExp(`(^|[^0-9A-Za-z\\u4e00-\\u9fff])([${PLATE_PROVINCES}][A-Za-z][A-Za-z][·. -]\\d{5})(?![0-9A-Za-z])`),
   ));
   // 本地 eng OCR 认不出省份汉字：字母 + 以数字为主的 5~6 位疑似车牌尾段，
   // 坐标映射时向左多扩一个字宽，把没识别出的汉字一并盖住。
@@ -323,7 +370,7 @@ export function detectSensitive(lines, opts = {}) {
         source: 'auto',
         category: cand.category,
         label: CATEGORIES[cand.category].label,
-        preview: maskPreview(cand.category, cand.raw),
+        preview: maskPreview(cand.category, cand.previewRaw || cand.raw),
         enabled: true,
         ...box,
       });

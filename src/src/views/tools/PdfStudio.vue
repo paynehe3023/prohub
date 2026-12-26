@@ -12,25 +12,26 @@
 
       <div class="flex flex-wrap gap-2">
         <button v-for="t in tabs" :key="t.key" type="button" @click="switchTab(t.key)"
-          class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+          class="px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition-all"
           :class="tab === t.key ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20' : 'liquid-glass-inset text-zinc-300 hover:text-white'">
           {{ t.label }}
         </button>
       </div>
 
-      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
+      <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors"
+        @dragover.prevent @drop.prevent="onDrop">
         <input type="file" class="hidden" :accept="tab === 'img2pdf' ? 'image/*' : 'application/pdf'" :multiple="!isAdvanced" @change="onFiles" />
         <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
-        <span class="text-[0.875rem] text-zinc-300 text-glass-sm">{{ tab === 'img2pdf' ? '点击选择图片（可多选）' : isAdvanced ? '点击选择 PDF 文件（单个，50MB 以内）' : '点击选择 PDF 文件（可多选）' }}</span>
+        <span class="text-[0.875rem] text-zinc-300 text-glass-sm">{{ tab === 'img2pdf' ? '点击选择或拖拽图片（可多选）' : isAdvanced ? '点击选择或拖拽 PDF 文件（单个，50MB 以内）' : '点击选择或拖拽 PDF 文件（可多选）' }}</span>
       </label>
 
       <ul v-if="files.length" class="space-y-2">
         <li v-for="(f, i) in files" :key="i" class="flex items-center gap-3 px-4 py-2.5 rounded-[16px] liquid-glass-inset">
           <span class="flex-1 min-w-0 truncate text-[0.875rem] text-zinc-200">{{ f.name }}</span>
           <span class="text-[0.75rem] text-zinc-500">{{ fmtSize(f.size) }}{{ f.pages ? ` · ${f.pages} 页` : '' }}</span>
-          <button v-if="i > 0" type="button" class="text-zinc-400 hover:text-white" @click="move(i, -1)" aria-label="上移"><IconArrowUp class="w-4 h-4" /></button>
-          <button v-if="i < files.length - 1" type="button" class="text-zinc-400 hover:text-white" @click="move(i, 1)" aria-label="下移"><IconArrowDown class="w-4 h-4" /></button>
-          <button type="button" class="text-ios-red/80 hover:text-ios-red" @click="files.splice(i, 1)" aria-label="移除"><IconX class="w-4 h-4" /></button>
+          <button v-if="i > 0" type="button" class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-zinc-400 hover:text-white" @click="move(i, -1)" aria-label="上移"><IconArrowUp class="w-4 h-4" /></button>
+          <button v-if="i < files.length - 1" type="button" class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-zinc-400 hover:text-white" @click="move(i, 1)" aria-label="下移"><IconArrowDown class="w-4 h-4" /></button>
+          <button type="button" class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-ios-red/80 hover:text-ios-red" @click="files.splice(i, 1)" aria-label="移除"><IconX class="w-4 h-4" /></button>
         </li>
       </ul>
 
@@ -38,7 +39,7 @@
         <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">旋转角度（全部页面）</label>
         <div class="flex gap-2">
           <button v-for="deg in [90, 180, 270]" :key="deg" type="button" @click="rotateDeg = deg"
-            class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+            class="px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition-all"
             :class="rotateDeg === deg ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ deg }}°</button>
         </div>
       </div>
@@ -79,12 +80,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { IconFileTypePdf, IconUpload, IconArrowUp, IconArrowDown, IconX } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import PdfAdvanced from '../../components/PdfAdvanced.vue';
 import { saveBlob } from '../../lib/download';
 import { PDF_ADVANCED_MAX_BYTES } from '../../lib/pdf-advanced';
+import { readJpegOrientation } from '../../lib/exif-clean';
 
 const tabs = [
   { key: 'merge', label: '合并 PDF' },
@@ -121,10 +123,15 @@ const done = ref('');
 const actionLabel = computed(() => ({ merge: '开始合并', split: '开始拆分', rotate: '开始旋转', watermark: '添加水印', pagenum: '添加页码', delete: '删除页面', img2pdf: '生成 PDF' }[tab.value]));
 const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
+function onDrop(e) { addFiles([...e.dataTransfer.files]); }
 async function onFiles(e) {
-  error.value = ''; done.value = '';
-  let list = [...e.target.files];
+  const list0 = [...e.target.files];
   e.target.value = '';
+  addFiles(list0);
+}
+async function addFiles(listIn) {
+  error.value = ''; done.value = '';
+  let list = listIn;
   if (isAdvanced.value) {
     if (list.length > 1) done.value = '这个功能一次处理 1 个 PDF，已取第一个文件';
     list = list.slice(0, 1);
@@ -138,12 +145,15 @@ async function onFiles(e) {
       continue;
     }
     const item = { name: f.name, size: f.size, file: f, pages: 0 };
-    if (f.type === 'application/pdf') {
-      try { item.pages = (await PDFDocument.load(await f.arrayBuffer())).getPageCount(); }
-      catch { error.value = `「${f.name}」无法读取，可能已加密或损坏`; continue; }
-    } else if (isAdvanced.value) {
+    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    if (tab.value === 'img2pdf') {
+      if (!f.type.startsWith('image/')) { error.value = `「${f.name}」不是图片，这个页签只能选图片`; continue; }
+    } else if (!isPdf) {
       error.value = `「${f.name}」不是 PDF 文件`;
       continue;
+    } else {
+      try { item.pages = (await PDFDocument.load(await f.arrayBuffer())).getPageCount(); }
+      catch { error.value = `「${f.name}」无法读取，可能已加密或损坏`; continue; }
     }
     files.value.push(item);
   }
@@ -154,6 +164,9 @@ function move(i, d) {
 }
 const resultBlob = ref(null);
 const resultName = ref('');
+watch([files, pageRange, rotateDeg, watermarkText], () => {
+  if (resultBlob.value) { resultBlob.value = null; done.value = ''; }
+}, { deep: true });
 function setResult(bytes, name, type = 'application/pdf') {
   resultBlob.value = new Blob([bytes], { type });
   resultName.value = name;
@@ -208,7 +221,11 @@ async function run() {
           if (tab.value === 'watermark') {
             const text = (watermarkText.value || 'CONFIDENTIAL').replace(/[^\x20-\x7E]/g, '');
             if (!text) throw new Error('水印文字需包含英文或数字（内置字体不支持中文）');
-            const size = Math.min(width, height) / 8;
+            let size = Math.min(width, height) / 8;
+            const maxTw = (width * 0.92) / Math.cos(Math.PI / 6);
+            if (font.widthOfTextAtSize(text, size) > maxTw) {
+              size = size * maxTw / font.widthOfTextAtSize(text, size);
+            }
             const tw = font.widthOfTextAtSize(text, size);
             page.drawText(text, {
               x: (width - tw * Math.cos(Math.PI / 6)) / 2, y: height / 2,
@@ -278,8 +295,10 @@ async function run() {
       for (const f of files.value) {
         const buf = await f.file.arrayBuffer();
         let img;
+        const jpegNeedsUpright = f.file.type === 'image/jpeg'
+          && readJpegOrientation(new Uint8Array(buf)) !== 1;
         if (f.file.type === 'image/png') img = await out.embedPng(buf);
-        else if (f.file.type === 'image/jpeg') img = await out.embedJpg(buf);
+        else if (f.file.type === 'image/jpeg' && !jpegNeedsUpright) img = await out.embedJpg(buf);
         else {
           // 其他格式先经 canvas 转 PNG
           const bmp = await createImageBitmap(f.file);
@@ -303,7 +322,9 @@ async function run() {
       done.value = `已生成 PDF，共 ${out.getPageCount()} 页`;
     }
   } catch (e) {
-    error.value = e.message || '处理失败';
+    error.value = /encrypted|password/i.test(e.message || '')
+      ? 'PDF 已加密（有打开密码），请先解除密码后再处理'
+      : (e.message || '处理失败');
   } finally {
     busy.value = false;
   }

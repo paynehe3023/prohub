@@ -74,7 +74,7 @@ const ignoreWhitespace = ref(false);
 const ignoreCase = ref(false);
 function swap() { [left.value, right.value] = [right.value, left.value]; }
 
-const splitLines = (v) => (v ? v.replace(/\r\n|\r/g, '\n').split('\n') : []);
+const splitLines = (v) => (v ? v.replace(/\r\n|\r/g, '\n').replace(/\n$/, '').split('\n') : []);
 const lineKey = (t) => {
   let k = t;
   if (ignoreWhitespace.value) k = k.trim().replace(/\s+/g, ' ');
@@ -94,7 +94,7 @@ const rows = computed(() => {
     const setA = new Set(ka);
     return [
       ...a.map((t, i) => ({ type: setB.has(ka[i]) ? 'same' : 'del', text: t, oldNo: i + 1 })),
-      ...b.filter((t, j) => !setA.has(kb[j])).map((t) => ({ type: 'add', text: t })),
+      ...b.map((t, j) => ({ t, j })).filter(({ j }) => !setA.has(kb[j])).map(({ t, j }) => ({ type: 'add', text: t, newNo: j + 1 })),
     ];
   }
   const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));

@@ -21,17 +21,17 @@
       <div v-if="tab === 'redact'" class="flex flex-wrap items-center gap-2">
         <span class="text-[0.8125rem] text-zinc-400">遮罩样式</span>
         <button v-for="s in maskStyles" :key="s.key" type="button" @click="setMaskStyle(s.key)"
-          class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+          class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
           :class="maskStyle === s.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ s.label }}</button>
         <button type="button" :disabled="!selectedMask" @click="deleteSelectedMask"
-          class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium liquid-glass-inset text-ios-red/90 disabled:opacity-40 inline-flex items-center gap-1">
+          class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium liquid-glass-inset text-ios-red/90 disabled:opacity-40 inline-flex items-center gap-1">
           <IconTrash class="w-3.5 h-3.5" />删除选中遮罩</button>
         <button type="button" :disabled="!currentMasks.length" @click="clearCurrentPageMasks"
-          class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium liquid-glass-inset text-zinc-300 disabled:opacity-40">清空本页</button>
-        <span class="text-[0.8125rem] text-zinc-500">在页面上拖框添加，点遮罩可移动、拖角缩放。共 {{ totalMasks }} 个遮罩</span>
+          class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium liquid-glass-inset text-zinc-300 disabled:opacity-40">清空本页</button>
+        <span class="text-[0.8125rem] text-zinc-500">在页面上拖框添加，点遮罩可移动、拖角缩放。共 {{ totalMasks }} 个遮罩。身份证号等敏感信息建议用黑块，马赛克/模糊强度弱于黑块。</span>
         <span v-for="(count, pageIdx) in maskSummary" :key="pageIdx">
           <button type="button" @click="goPage(Number(pageIdx))"
-            class="px-2.5 py-1 rounded-full text-[0.75rem] liquid-glass-inset text-zinc-300 hover:text-white">第 {{ Number(pageIdx) + 1 }} 页 · {{ count }} 个</button>
+            class="px-3 min-h-[36px] rounded-full text-[0.75rem] liquid-glass-inset text-zinc-300 hover:text-white">第 {{ Number(pageIdx) + 1 }} 页 · {{ count }} 个</button>
         </span>
       </div>
 
@@ -39,12 +39,12 @@
       <div v-if="tab === 'sign'" class="space-y-3">
         <div class="flex flex-wrap gap-2">
           <button v-for="s in signSources" :key="s.key" type="button" @click="signSource = s.key"
-            class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+            class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
             :class="signSource === s.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ s.label }}</button>
           <span class="flex-1"></span>
           <span class="text-[0.8125rem] text-zinc-400 self-center">签到</span>
           <button v-for="s in [{ k: 'page', l: '只签当前页' }, { k: 'all', l: '每页都签' }]" :key="s.k" type="button" @click="signScope = s.k"
-            class="px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+            class="px-3.5 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
             :class="signScope === s.k ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ s.l }}</button>
         </div>
 
@@ -56,13 +56,13 @@
             <span class="text-[0.8125rem] text-zinc-400">笔宽</span>
             <input v-model.number="penWidth" type="range" min="2" max="10" step="1" class="w-28 accent-[#0a84ff]" />
             <button v-for="c in penColors" :key="c.key" type="button" @click="penColor = c.key"
-              class="px-3 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+              class="px-3 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
               :class="penColor === c.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ c.label }}</button>
             <button type="button" :disabled="!strokes.length" @click="undoStroke"
-              class="px-3 py-1.5 rounded-full text-[0.8125rem] liquid-glass-inset text-zinc-300 disabled:opacity-40 inline-flex items-center gap-1">
+              class="px-3 min-h-[40px] rounded-full text-[0.8125rem] liquid-glass-inset text-zinc-300 disabled:opacity-40 inline-flex items-center gap-1">
               <IconArrowBackUp class="w-3.5 h-3.5" />撤销一笔</button>
             <button type="button" :disabled="!strokes.length" @click="clearPad"
-              class="px-3 py-1.5 rounded-full text-[0.8125rem] liquid-glass-inset text-zinc-300 disabled:opacity-40">清除重写</button>
+              class="px-3 min-h-[40px] rounded-full text-[0.8125rem] liquid-glass-inset text-zinc-300 disabled:opacity-40">清除重写</button>
             <span class="text-[0.8125rem] text-zinc-500">在白板上用鼠标或手指写签名，导出为透明底</span>
           </div>
         </div>
@@ -71,10 +71,10 @@
           <input v-model="typedName" maxlength="20" placeholder="输入姓名，如：张三"
             class="px-4 py-2.5 rounded-[14px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none w-48" />
           <button v-for="f in typedFonts" :key="f.key" type="button" @click="typedFont = f.key"
-            class="px-3 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+            class="px-3 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
             :class="typedFont === f.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ f.label }}</button>
           <button v-for="c in typedColors" :key="c.key" type="button" @click="typedColor = c.key"
-            class="px-3 py-1.5 rounded-full text-[0.8125rem] font-medium transition-all"
+            class="px-3 min-h-[40px] rounded-full text-[0.8125rem] font-medium transition-all"
             :class="typedColor === c.key ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ c.label }}</button>
         </div>
 
@@ -134,17 +134,17 @@
       <div class="space-y-2">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" :disabled="currentPage <= 0" @click="goPage(currentPage - 1)"
-            class="p-2 rounded-full liquid-glass-inset text-zinc-200 disabled:opacity-40" aria-label="上一页"><IconChevronLeft class="w-4 h-4" /></button>
+            class="p-2.5 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full liquid-glass-inset text-zinc-200 disabled:opacity-40" aria-label="上一页"><IconChevronLeft class="w-4 h-4" /></button>
           <span class="text-[0.875rem] text-zinc-200">第
             <input :value="currentPage + 1" type="number" min="1" :max="pageCount" @change="onPageInput"
               class="w-14 px-2 py-1 rounded-[10px] liquid-glass-inset text-white text-center outline-none" />
             / {{ pageCount }} 页</span>
           <button type="button" :disabled="currentPage >= pageCount - 1" @click="goPage(currentPage + 1)"
-            class="p-2 rounded-full liquid-glass-inset text-zinc-200 disabled:opacity-40" aria-label="下一页"><IconChevronRight class="w-4 h-4" /></button>
+            class="p-2.5 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full liquid-glass-inset text-zinc-200 disabled:opacity-40" aria-label="下一页"><IconChevronRight class="w-4 h-4" /></button>
           <span class="flex-1"></span>
           <span class="text-[0.8125rem] text-zinc-400">缩放</span>
           <button v-for="z in [0.75, 1, 1.5, 2]" :key="z" type="button" @click="zoom = z"
-            class="px-2.5 py-1 rounded-full text-[0.75rem] font-medium transition-all"
+            class="px-3 min-h-[36px] rounded-full text-[0.75rem] font-medium transition-all"
             :class="zoom === z ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ Math.round(z * 100) }}%</button>
         </div>
 
@@ -163,7 +163,7 @@
                   :style="rectStyle(m)">
                   <template v-if="m.id === selectedMaskId">
                     <div v-for="c in ['nw', 'ne', 'sw', 'se']" :key="c" :data-handle="c" :data-mask-id="m.id"
-                      class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ios-blue border-2 border-white shadow"
+                      class="absolute w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ios-blue border-2 border-white shadow"
                       :style="handleStyle(c)"></div>
                   </template>
                 </div>
@@ -173,7 +173,7 @@
                 data-sign="1" class="absolute cursor-move touch-none border border-dashed border-ios-blue/70" :style="signStyle">
                 <img :src="sigUrl" alt="签名" class="w-full h-full object-contain pointer-events-none" draggable="false" />
                 <div data-sign-handle="1"
-                  class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ios-blue border-2 border-white shadow cursor-nwse-resize"
+                  class="absolute w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ios-blue border-2 border-white shadow cursor-nwse-resize"
                   style="left: 100%; top: 100%;"></div>
               </div>
             </div>
@@ -275,7 +275,9 @@ function handleStyle(c) {
 }
 
 // ---------- 文档加载与渲染 ----------
+let loadToken = 0;
 async function loadDocument() {
+  const token = ++loadToken;
   loading.value = true; loadError.value = ''; docReady.value = false;
   error.value = ''; warn.value = ''; done.value = ''; resultBlob.value = null;
   masksByPage.value = {}; selectedMaskId.value = null;
@@ -295,7 +297,10 @@ async function loadDocument() {
       wasmUrl: '/pdfjs/wasm/',
       iccUrl: '/pdfjs/iccs/',
     });
-    pdfjsDoc = markRaw(await task.promise);
+    const loaded = markRaw(await task.promise);
+    if (token !== loadToken) { loaded.destroy?.(); return; }
+    pdfjsDoc?.destroy?.();
+    pdfjsDoc = loaded;
     pageCount.value = pdfjsDoc.numPages;
     currentPage.value = 0;
     signPage.value = 0;
@@ -316,6 +321,7 @@ async function loadDocument() {
     await renderCurrentPage();
     if (props.tab === 'compress') refreshEstimate();
   } catch (e) {
+    if (token !== loadToken) return;
     if (e?.name === 'PasswordException' || /password/i.test(e?.message || '')) {
       loadError.value = '这个 PDF 已加密（有打开密码），请先解除密码后再处理';
     } else if (e?.name === 'InvalidPDFException' || /invalid pdf/i.test(e?.message || '')) {
@@ -324,7 +330,7 @@ async function loadDocument() {
       loadError.value = e?.message || '打开 PDF 失败';
     }
   } finally {
-    loading.value = false;
+    if (token === loadToken) loading.value = false;
   }
 }
 
@@ -343,7 +349,7 @@ async function renderCurrentPage() {
     if (token !== renderToken) return;
     const { w: pageW } = currentPageSize.value;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = (fitWidth.value * dpr) / pageW;
+    const scale = (displayWidth.value * dpr) / pageW;
     const viewport = page.getViewport({ scale });
     const canvas = pageCanvasRef.value;
     canvas.width = Math.ceil(viewport.width);
@@ -429,6 +435,11 @@ function drawMaskOverlay() {
   }
 }
 watch(currentMasks, () => drawMaskOverlay(), { deep: true });
+let zoomTimer = null;
+watch(zoom, () => {
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => { if (docReady.value) renderCurrentPage(); }, 180);
+});
 
 // ---------- 签名 ----------
 const signSources = [
@@ -565,9 +576,11 @@ async function onSignImage(e) {
   if (!file) return;
   try {
     const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement('canvas');
-    canvas.width = bmp.width; canvas.height = bmp.height;
-    canvas.getContext('2d').drawImage(bmp, 0, 0);
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
     await setSignatureFromCanvas(canvas);
     done.value = '签名图片已载入，拖到页面合适位置后导出';
   } catch {
@@ -799,6 +812,10 @@ function onResize() {
 }
 watch(() => props.fileItem, () => loadDocument(), { immediate: true });
 watch(() => props.tab, () => { error.value = ''; warn.value = ''; done.value = ''; resultBlob.value = null; drawMaskOverlay(); if (props.tab === 'compress') refreshEstimate(); });
+// 导出后改了遮罩/签名/档位，旧结果作废，避免保存到旧文件还以为是新的
+watch([masksByPage, placement, sigBytes, signScope, signPage, presetKey], () => {
+  if (resultBlob.value && !busy.value) { resultBlob.value = null; done.value = ''; warn.value = ''; actualSize.value = 0; }
+}, { deep: true });
 onMounted(() => window.addEventListener('resize', onResize));
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize);
