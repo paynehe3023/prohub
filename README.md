@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 33 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 34 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-33-green)
+![Tools](https://img.shields.io/badge/tools-34-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
@@ -37,6 +37,7 @@
 | [图片文字识别 OCR](https://prohub.paynehe.me/tools/ocr-tool) | 截图拍照提取文字，中英文识别，可粘贴 |
 | [二维码识别](https://prohub.paynehe.me/tools/qr-decode) | 上传二维码图片解出链接文字，纯前端 |
 | [截图隐私打码](https://prohub.paynehe.me/tools/privacy-mask) | 自动识别手机号/身份证/银行卡/车牌并马赛克遮挡，本地识别不上传（可选服务器识别），也可手动框选涂抹 |
+| [照片隐私清理](https://prohub.paynehe.me/tools/photo-privacy) | 查看 EXIF 定位/时间/设备，无损清除元数据或仅清 GPS，批量打包、导出复检，本地处理 |
 
 ### 实用计算
 | 工具 | 说明 |
@@ -65,7 +66,7 @@
 | [JSON / CSV / YAML / TOML 数据工坊](https://prohub.paynehe.me/tools/data-studio) | JSON 数组转表格与 CSV、CSV 转 JSON，粘贴即转换 |
 | [文本 Diff 对比](https://prohub.paynehe.me/tools/diff-tools) | 两段文本逐行对比，高亮新增与删除 |
 | [SQL 格式化](https://prohub.paynehe.me/tools/sql-formatter) | 关键字大写、子句换行美化，或压缩成一行 |
-| [开发小工具](https://prohub.paynehe.me/tools/dev-toolbox) | 正则、JWT、UUID、模拟数据、TOTP、状态码/UA |
+| [开发小工具](https://prohub.paynehe.me/tools/dev-toolbox) | 正则、JWT、UUID、模拟数据、TOTP、状态码/UA、HMAC、XML↔JSON、JSON 转 TS、URL 解析、Git 速查、日志信息提取 |
 | [代码转图片](https://prohub.paynehe.me/tools/code-shot) | 代码生成带窗口边框的漂亮截图 |
 | [图表绘制](https://prohub.paynehe.me/tools/mermaid) | Mermaid 文本画流程图/时序图/甘特图/思维导图，中文模板、导出 PNG/SVG、分享链接，本地渲染 |
 

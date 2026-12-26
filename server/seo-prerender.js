@@ -13,7 +13,7 @@ function page({ title, desc, keywords, path, heading }) {
     '@type': 'WebSite',
     name: 'proHub',
     url: SITE + '/',
-    description: '免费在线工具箱：无水印解析、证件照、PDF、Docker、子网计算等 25 个工具',
+    description: '免费在线工具箱：无水印解析、证件照、PDF、Docker、子网计算等 34 个工具',
   });
   return `<!DOCTYPE html>
 <html lang="zh-CN"><head>
@@ -44,7 +44,7 @@ module.exports = function seoPrerender(req, res, next) {
   if (req.path === '/' || req.path === '') {
     return res.type('html').send(page({
       title: 'proHub - 全能在线工具箱 | 无水印解析、证件照、PDF、运维工具',
-      desc: 'proHub 免费在线工具箱：抖音/小红书/微博无水印解析、网页剪贴板、证件照换底、PDF 工具、Docker run 转 Compose、子网计算、MAC 查询、SQL 格式化等 25 个工具，打开就能用，多数纯前端处理不上传。',
+      desc: 'proHub 免费在线工具箱：抖音/小红书/微博无水印解析、网页剪贴板、证件照换底、PDF 工具、Docker run 转 Compose、子网计算、MAC 查询、SQL 格式化等 34 个工具，打开就能用，多数纯前端处理不上传。',
       keywords: '在线工具箱,无水印下载,抖音解析,小红书解析,证件照换底,PDF工具,docker compose转换,子网计算器,mac地址查询,sql格式化,chmod计算器,二维码生成,短链接',
       path: '/',
       heading: 'proHub - 全能在线工具箱',

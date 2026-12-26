@@ -342,6 +342,12 @@ const routes = [
     meta: { title: '截图隐私打码 - proHub', description: '截图隐私打码工具：自动识别手机号、身份证、银行卡、邮箱、车牌并马赛克遮挡，手动框选涂抹，本地识别不上传图片。', keywords: '截图打码,隐私打码,马赛克,遮挡手机号,图片打码,信息遮盖' },
   },
   {
+    path: '/tools/photo-privacy',
+    name: 'PhotoPrivacy',
+    component: () => import('../views/tools/PhotoPrivacy.vue'),
+    meta: { title: '照片隐私清理 - EXIF 定位清除 - proHub', description: '查看照片 EXIF 里的 GPS 定位、拍摄时间与设备信息，无损清除元数据或仅清定位，批量打包导出并自动复检，纯前端本地处理不上传。', keywords: 'exif清除,照片定位清除,gps清除,exif查看,照片隐私,去除定位信息' },
+  },
+  {
     path: '/tools/mermaid',
     name: 'MermaidStudio',
     component: () => import('../views/tools/MermaidStudio.vue'),

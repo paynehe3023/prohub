@@ -396,7 +396,7 @@
   {
     "route": "/tools/dev-toolbox",
     "title": "开发小工具",
-    "desc": "正则测试、JWT 解析、UUID 生成、模拟数据、TOTP、HTTP 状态码与 UA 解析",
+    "desc": "正则测试、JWT 解析、UUID、模拟数据、TOTP、状态码/UA、HMAC、XML↔JSON、JSON 转 TS、URL 解析、Git 速查、日志信息提取",
     "keywords": [
       "正则表达式",
       "jwt解析",
@@ -406,7 +406,12 @@
       "totp",
       "http状态码",
       "ua解析",
-      "模拟数据"
+      "模拟数据",
+      "hmac",
+      "xml转json",
+      "json转typescript",
+      "url解析",
+      "git命令速查"
     ]
   },
   {
@@ -475,6 +480,19 @@
       "架构图",
       "在线画流程图",
       "mermaid在线编辑器"
+    ]
+  },
+  {
+    "route": "/tools/photo-privacy",
+    "title": "照片隐私清理",
+    "desc": "查看照片 EXIF 定位/时间/设备信息，无损清除元数据或仅清 GPS，批量打包，导出后自动复检，本地处理不上传",
+    "keywords": [
+      "exif清除",
+      "照片定位清除",
+      "gps清除",
+      "exif查看",
+      "照片隐私",
+      "去除定位信息"
     ]
   }
 ]
