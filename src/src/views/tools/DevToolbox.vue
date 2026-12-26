@@ -7,7 +7,7 @@
           <IconCode class="w-4 h-4 text-ios-blue" /> 纯前端 · 数据不上传
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">开发小工具</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">正则测试、JWT 解析、UUID 生成、模拟数据、TOTP 动态口令、HTTP 状态码与 UA 解析。</p>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">正则测试、JWT 解析、UUID 生成、模拟数据、TOTP 动态口令、HTTP 状态码与 UA 解析、HMAC、XML↔JSON、JSON 转 TS 类型、URL 解析、Git 速查、日志信息提取。</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button v-for="t in tabs" :key="t.key" type="button" @click="tab = t.key"
@@ -121,8 +121,141 @@
         </dl>
       </div>
 
+      <!-- HMAC -->
+      <div v-else-if="tab === 'hmac'" class="space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <button v-for="a in ['SHA-1', 'SHA-256', 'SHA-512']" :key="a" type="button" @click="hmacAlg = a"
+            class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+            :class="hmacAlg === a ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">{{ a }}</button>
+        </div>
+        <input v-model="hmacKey" placeholder="密钥（Secret Key）" spellcheck="false" autocomplete="off"
+          class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.875rem]" />
+        <textarea v-model="hmacMsg" rows="3" spellcheck="false" placeholder="要签名的内容"
+          class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"></textarea>
+        <template v-if="hmacOut">
+          <div v-for="row in [['Hex', hmacOut.hex], ['Base64', hmacOut.base64]]" :key="row[0]"
+            class="flex items-center gap-2 rounded-[14px] liquid-glass-inset px-4 py-2.5">
+            <span class="text-[0.8125rem] text-zinc-400 shrink-0 w-14">{{ row[0] }}</span>
+            <span class="font-mono text-[0.8125rem] text-zinc-100 break-all flex-1">{{ row[1] }}</span>
+            <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(row[1])">复制</button>
+          </div>
+        </template>
+        <p class="text-[0.8125rem] text-zinc-500">WebCrypto 本地计算，密钥不上传、不保存。调 API 签名对不上时，先核对算法、密钥和待签名串的拼接顺序。</p>
+      </div>
+
+      <!-- XML ↔ JSON -->
+      <div v-else-if="tab === 'xml'" class="space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" @click="xmlDir = 'xml2json'"
+            class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+            :class="xmlDir === 'xml2json' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">XML → JSON</button>
+          <button type="button" @click="xmlDir = 'json2xml'"
+            class="px-4 py-2 rounded-full text-[0.875rem] font-medium transition-all"
+            :class="xmlDir === 'json2xml' ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300 hover:text-white'">JSON → XML</button>
+        </div>
+        <textarea v-model="xmlInput" rows="6" spellcheck="false" :placeholder="xmlDir === 'xml2json' ? '粘贴 XML' : '粘贴 JSON（单根对象用其键作根标签，其余用 root 包裹）'"
+          class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"></textarea>
+        <p v-if="xmlError" class="text-[0.875rem] text-ios-red">{{ xmlError }}</p>
+        <template v-else-if="xmlOutput">
+          <pre class="overflow-auto rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100 max-h-96">{{ xmlOutput }}</pre>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(xmlOutput)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制结果' }}</button>
+        </template>
+        <p class="text-[0.8125rem] text-zinc-500">转换规则：属性 ↔ <span class="font-mono">@属性名</span>，混合文本 ↔ <span class="font-mono">#text</span>，同名元素 ↔ 数组；所有值按字符串处理，不猜数字/布尔。</p>
+      </div>
+
+      <!-- JSON → TS -->
+      <div v-else-if="tab === 'ts'" class="space-y-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">根类型名
+            <input v-model="tsRoot" spellcheck="false" class="w-32 px-3 py-2 rounded-[14px] liquid-glass-inset text-white outline-none font-mono" />
+          </label>
+        </div>
+        <textarea v-model="tsInput" rows="6" spellcheck="false" placeholder="粘贴接口返回的 JSON，自动推断 TypeScript 类型"
+          class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"></textarea>
+        <p v-if="tsError" class="text-[0.875rem] text-ios-red">{{ tsError }}</p>
+        <template v-else-if="tsOutput">
+          <pre class="overflow-auto rounded-[18px] liquid-glass-inset p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100 max-h-96">{{ tsOutput }}</pre>
+          <button type="button" class="px-4 py-2 rounded-full liquid-glass-inset text-[0.875rem] text-zinc-200 hover:text-white transition" @click="copy(tsOutput)">{{ copied==='ok' ? '已复制' : copied==='fail' ? '复制失败，请手动复制' : '复制类型定义' }}</button>
+        </template>
+        <p class="text-[0.8125rem] text-zinc-500">嵌套对象生成独立 interface；数组元素合并推断，时有时无的字段自动标可选（?），混合类型生成联合类型。</p>
+      </div>
+
+      <!-- URL 解析 -->
+      <div v-else-if="tab === 'url'" class="space-y-4">
+        <input v-model="urlInput" placeholder="粘贴完整 URL（带 https://），中文域名会显示 punycode 形式" spellcheck="false"
+          class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.8125rem]" />
+        <p v-if="urlError" class="text-[0.875rem] text-ios-red">{{ urlError }}</p>
+        <template v-else-if="urlParts">
+          <dl class="grid sm:grid-cols-2 gap-2">
+            <div v-for="row in urlRows" :key="row[0]" class="flex items-baseline gap-3 rounded-[14px] liquid-glass-inset px-4 py-2.5">
+              <dt class="text-[0.8125rem] text-zinc-400 shrink-0">{{ row[0] }}</dt>
+              <dd class="text-[0.875rem] text-zinc-100 break-all font-mono">{{ row[1] || '—' }}</dd>
+            </div>
+          </dl>
+          <div>
+            <p class="text-[0.8125rem] font-medium text-zinc-300 mb-1.5">查询参数（可编辑，改完下方 URL 实时重组）</p>
+            <ul class="space-y-2">
+              <li v-for="(p, i) in urlParts.params" :key="i" class="flex items-center gap-2">
+                <input v-model="p.key" placeholder="参数名" spellcheck="false" class="w-32 shrink-0 px-3 py-2 rounded-[12px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.8125rem]" />
+                <span class="text-zinc-500">=</span>
+                <input v-model="p.value" placeholder="值" spellcheck="false" class="flex-1 min-w-0 px-3 py-2 rounded-[12px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none font-mono text-[0.8125rem]" />
+                <button type="button" class="shrink-0 text-ios-red text-[0.8125rem]" @click="urlParts.params.splice(i, 1)">删</button>
+              </li>
+            </ul>
+            <button type="button" class="mt-2 px-3 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-300 hover:text-white transition" @click="urlParts.params.push({ key: '', value: '' })">+ 加参数</button>
+          </div>
+          <div class="flex items-center gap-2 rounded-[14px] liquid-glass-inset px-4 py-2.5">
+            <span class="font-mono text-[0.8125rem] text-zinc-100 break-all flex-1">{{ rebuiltUrl }}</span>
+            <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(rebuiltUrl)">复制</button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Git 速查 -->
+      <div v-else-if="tab === 'git'" class="space-y-5">
+        <div v-for="g in GIT_CHEATSHEET" :key="g.group">
+          <p class="text-[0.875rem] font-semibold text-white mb-2">{{ g.group }}</p>
+          <ul class="space-y-1.5">
+            <li v-for="item in g.items" :key="item.cmd" class="flex items-center gap-3 rounded-[14px] px-4 py-2.5"
+              :class="item.danger ? 'bg-ios-red/10 border border-ios-red/25' : 'liquid-glass-inset'">
+              <div class="min-w-0 flex-1">
+                <p class="font-mono text-[0.8125rem] break-all" :class="item.danger ? 'text-ios-red' : 'text-zinc-100'">{{ item.cmd }}<span v-if="item.danger" class="ml-2 text-[0.75rem] font-sans">⚠ 危险，执行前想清楚</span></p>
+                <p class="text-[0.8125rem] text-zinc-500 mt-0.5">{{ item.desc }}</p>
+              </div>
+              <button type="button" class="shrink-0 text-ios-blue text-[0.75rem]" @click="copy(item.cmd)">复制</button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 信息提取 -->
+      <div v-else-if="tab === 'extract'" class="space-y-4">
+        <textarea v-model="extractInput" rows="6" spellcheck="false" placeholder="粘贴日志或任意文本，批量提取 IP / 邮箱 / URL / 手机号（自动去重计数）"
+          class="w-full px-4 py-3.5 rounded-[18px] liquid-glass-inset text-zinc-100 placeholder:text-zinc-500 outline-none resize-y font-mono text-[0.8125rem] leading-relaxed"></textarea>
+        <template v-if="extractInput.trim()">
+          <div v-for="(group, key) in extractResult" :key="key">
+            <div class="flex items-center gap-2 mb-1.5">
+              <p class="text-[0.875rem] font-semibold text-white">{{ group.label }}</p>
+              <span class="text-[0.8125rem] text-zinc-500">共 {{ group.total }} 处，去重后 {{ group.items.length }} 个</span>
+              <span class="flex-1"></span>
+              <template v-if="group.items.length">
+                <button type="button" class="text-ios-blue text-[0.75rem]" @click="copy(group.items.map((i) => i.value).join('\n'))">复制全部</button>
+                <button type="button" class="text-ios-blue text-[0.75rem]" @click="downloadExtract(key, group)">导出 txt</button>
+              </template>
+            </div>
+            <ul v-if="group.items.length" class="space-y-1.5 max-h-56 overflow-auto pr-1">
+              <li v-for="i in group.items" :key="i.value" class="flex items-center justify-between gap-2 rounded-[14px] liquid-glass-inset px-4 py-2 font-mono text-[0.8125rem] text-zinc-100 break-all">
+                <span class="break-all">{{ i.value }}</span>
+                <span v-if="i.count > 1" class="shrink-0 text-zinc-500">×{{ i.count }}</span>
+              </li>
+            </ul>
+            <p v-else class="text-[0.8125rem] text-zinc-500">未提取到</p>
+          </div>
+        </template>
+      </div>
+
       <!-- UUID -->
-      <div v-else class="space-y-4">
+      <div v-else-if="tab === 'uuid'" class="space-y-4">
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">数量
             <input v-model.number="uuidCount" type="number" min="1" max="100" class="w-20 px-3 py-2 rounded-[14px] liquid-glass-inset text-white outline-none text-center" />
@@ -148,6 +281,11 @@
 
 <script setup>
 import { copyText } from '../../lib/clipboard-copy';
+import { saveBlob } from '../../lib/download';
+import {
+  hmacDigest, xmlToJson, jsonToXml, jsonToTypescript,
+  parseUrl, rebuildUrl, extractInfo, GIT_CHEATSHEET,
+} from '../../lib/dev-fillers';
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { IconCode } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
@@ -159,6 +297,12 @@ const tabs = [
   { key: 'mock', label: '模拟数据' },
   { key: 'totp', label: 'TOTP 口令' },
   { key: 'http', label: '状态码 / UA' },
+  { key: 'hmac', label: 'HMAC' },
+  { key: 'xml', label: 'XML ↔ JSON' },
+  { key: 'ts', label: 'JSON → TS' },
+  { key: 'url', label: 'URL 解析' },
+  { key: 'git', label: 'Git 速查' },
+  { key: 'extract', label: '信息提取' },
 ];
 const tab = ref('regex');
 const copied = ref('');
@@ -420,4 +564,73 @@ const uaInfo = computed(() => {
   const engine = /AppleWebKit/.test(ua) ? 'WebKit/Blink' : /Gecko\//.test(ua) ? 'Gecko' : '未知';
   return [['浏览器', browser + (ver ? ' ' + ver[1] : '')], ['操作系统', os], ['设备', device], ['渲染引擎', engine]];
 });
+
+// HMAC
+const hmacAlg = ref('SHA-256');
+const hmacKey = ref('');
+const hmacMsg = ref('');
+const hmacOut = ref(null);
+watch([hmacAlg, hmacKey, hmacMsg], async () => {
+  if (!hmacKey.value && !hmacMsg.value) { hmacOut.value = null; return; }
+  try { hmacOut.value = await hmacDigest(hmacAlg.value, hmacKey.value, hmacMsg.value); }
+  catch { hmacOut.value = null; }
+});
+
+// XML ↔ JSON
+const xmlDir = ref('xml2json');
+const xmlInput = ref('');
+const xmlParsed = computed(() => {
+  const s = xmlInput.value.trim();
+  if (!s) return { output: '', error: '' };
+  try {
+    const output = xmlDir.value === 'xml2json'
+      ? JSON.stringify(xmlToJson(s), null, 2)
+      : jsonToXml(s);
+    return { output, error: '' };
+  } catch (e) { return { output: '', error: e.message }; }
+});
+const xmlOutput = computed(() => xmlParsed.value.output);
+const xmlError = computed(() => xmlParsed.value.error);
+
+// JSON → TS
+const tsRoot = ref('Root');
+const tsInput = ref('');
+const tsParsed = computed(() => {
+  const s = tsInput.value.trim();
+  if (!s) return { output: '', error: '' };
+  try { return { output: jsonToTypescript(s, tsRoot.value.trim() || 'Root'), error: '' }; }
+  catch (e) { return { output: '', error: e.message }; }
+});
+const tsOutput = computed(() => tsParsed.value.output);
+const tsError = computed(() => tsParsed.value.error);
+
+// URL 解析
+const urlInput = ref('');
+const urlParts = ref(null);
+const urlError = ref('');
+watch(urlInput, (v) => {
+  if (!v.trim()) { urlParts.value = null; urlError.value = ''; return; }
+  try { urlParts.value = parseUrl(v); urlError.value = ''; }
+  catch (e) { urlParts.value = null; urlError.value = e.message; }
+});
+const urlRows = computed(() => {
+  const p = urlParts.value;
+  if (!p) return [];
+  return [
+    ['协议', p.protocol], ['域名', p.hostname], ['端口', p.port],
+    ['路径', p.pathname], ['锚点', p.hash], ['用户名', p.username],
+  ];
+});
+const rebuiltUrl = computed(() => {
+  if (!urlParts.value) return '';
+  try { return rebuildUrl(urlParts.value); } catch { return ''; }
+});
+
+// 信息提取
+const extractInput = ref('');
+const extractResult = computed(() => extractInfo(extractInput.value));
+async function downloadExtract(key, group) {
+  const text = group.items.map((i) => i.value).join('\n') + '\n';
+  await saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `提取-${group.label}.txt`);
+}
 </script>
