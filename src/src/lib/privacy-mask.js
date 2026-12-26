@@ -111,7 +111,7 @@ function findAll(text, regex, validate) {
     const prefix = m[1] || '';
     const start = m.index + prefix.length;
     const raw = m[0].slice(prefix.length);
-    if (raw && (!validate || validate(raw))) {
+    if (raw && (!validate || validate(raw, start))) {
       out.push({ start, end: start + raw.length, raw });
     }
     if (re.lastIndex === m.index) re.lastIndex += 1;
@@ -120,6 +120,36 @@ function findAll(text, regex, validate) {
 }
 
 const BOUNDARY = '(^|[^0-9A-Za-z])';
+
+// 标签语境：候选数字串前方近距离的标签决定认不认。
+// RapidOCR 会吞掉分组空格，银行卡连写后只能靠 Luhn，OCR 读错一位就整张漏掉；
+// 前面有「卡号」类标签时免 Luhn。反过来订单号/流水号等长数字恰好过 Luhn 会误报，
+// 前面有这类标签时抑制银行卡/身份证候选。多个标签以离候选最近的前置标签为准。
+const CARD_LABELS = ['银行卡', '储蓄卡', '信用卡', '借记卡', '卡号'];
+const SUPPRESS_LABELS = ['订单号', '流水号', '快递单号', '运单号', '单号', '编号'];
+const LABEL_MAX_GAP = 12; // 标签结尾到候选起点最多隔 12 个字符
+
+function nearestPrecedingLabel(text, start) {
+  let best = null; // { kind: 'card'|'suppress', gap }
+  const scan = (labels, kind) => {
+    for (const label of labels) {
+      let idx = text.lastIndexOf(label, start - label.length);
+      while (idx !== -1) {
+        const before = text.slice(Math.max(0, idx - 4), idx);
+        const exempt = kind === 'suppress' && /(身份证|证件|银行卡|储蓄卡|信用卡)/.test(before);
+        const gap = start - (idx + label.length);
+        if (!exempt && gap >= 0 && gap <= LABEL_MAX_GAP && (!best || gap < best.gap)) {
+          best = { kind, gap };
+        }
+        if (idx === 0) break;
+        idx = text.lastIndexOf(label, idx - 1);
+      }
+    }
+  };
+  scan(CARD_LABELS, 'card');
+  scan(SUPPRESS_LABELS, 'suppress');
+  return best?.kind || null;
+}
 
 function collectCandidates(text) {
   const candidates = [];
@@ -132,6 +162,12 @@ function collectCandidates(text) {
     /(^|[^A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/,
     (raw) => /\.[A-Za-z]{2,}$/.test(raw),
   ).map((c) => ({ ...c, start: c.start, raw: c.raw })));
+  // 邮箱本地部分的点被 OCR 读成空格（tilt.test@ -> tilt test@）：整段一起盖
+  add('email', findAll(
+    text,
+    /(^|[^A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+ [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/,
+    (raw) => /\.[A-Za-z]{2,}$/.test(raw),
+  ));
 
   add('idcard', findAll(
     text,
@@ -139,15 +175,17 @@ function collectCandidates(text) {
     (raw) => isValidIdBirthdate(raw),
   ));
 
-  // 银行卡：4-4-4-4 分组写法直接认；连写 16~19 位必须过 Luhn
+  // 银行卡：分组写法直接认（OCR 可能把 4-4-4-4 合并成 8-4-4，总位数 16~19 即可）；
+  // 连写 16~19 位必须过 Luhn 或有卡号标签语境
   add('bankcard', findAll(
     text,
-    new RegExp(`${BOUNDARY}(\\d{4}[ -]\\d{4}[ -]\\d{4}[ -]\\d{4}(?:[ -]\\d{1,3})?)(?![0-9])`),
+    new RegExp(`${BOUNDARY}(\\d{3,8}(?:[ -]\\d{3,8}){2,4})(?![0-9])`),
+    (raw) => { const n = raw.replace(/\D/g, '').length; return n >= 16 && n <= 19; },
   ));
   add('bankcard', findAll(
     text,
     new RegExp(`${BOUNDARY}(\\d{16,19})(?![0-9])`),
-    (raw) => luhnCheck(raw),
+    (raw, start) => luhnCheck(raw) || nearestPrecedingLabel(text, start) === 'card',
   ));
 
   // 手机号：连写 / 3-4-4 分隔 / 带 +86
@@ -170,6 +208,21 @@ function collectCandidates(text) {
     new RegExp(`${BOUNDARY}([48]00[- ]?\\d{3}[- ]?\\d{4})(?![0-9])`),
   ));
 
+  // 放宽边界：本地 OCR 灰度后手机号/座机前面可能多读出 1~2 位乱码数字
+  // （如 5213800001111、7010-12345678），整串一起盖；总长 ≤15 位挡住订单号/银行卡。
+  add('mobile', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(\\d{1,2}1[3-9]\\d{9})(?![0-9])`),
+  ));
+  add('landline', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(\\d{1,2}0\\d{2,3}[- ]\\d{7,8})(?![0-9])`),
+  ));
+  add('landline', findAll(
+    text,
+    new RegExp(`${BOUNDARY}(\\d{1,2}[48]00[- ]?\\d{3}[- ]?\\d{4})(?![0-9])`),
+  ));
+
   add('ipv4', findAll(
     text,
     /(^|[^0-9.])(\d{1,3}(?:\.\d{1,3}){3})(?![0-9.])/,
@@ -189,8 +242,19 @@ function collectCandidates(text) {
     new RegExp(`${BOUNDARY}([A-Z][A-Z0-9]{5,6})(?![0-9A-Za-z])`),
     (raw) => (raw.match(/\d/g) || []).length >= 4,
   ), { expandLeftChars: 1 });
+  // 省份汉字被 eng OCR 读成字母时目标字母前会多一位（如沪B67890 -> SFB67890）：
+  // 整串一起盖（含多余字母），expandLeft 再盖省份字位置；边界保证不是更长词的一部分。
+  add('plate', findAll(
+    text,
+    new RegExp(`${BOUNDARY}([A-Z][A-Z][A-Z0-9]{5,6})(?![0-9A-Za-z])`),
+    (raw) => (raw.slice(2).match(/\d/g) || []).length >= 4,
+  ), { expandLeftChars: 1 });
 
-  return candidates;
+  // 订单号/流水号等标签语境：抑制银行卡与身份证候选（长数字过 Luhn 的误报防线）
+  return candidates.filter((c) => !(
+    (c.category === 'bankcard' || c.category === 'idcard')
+    && nearestPrecedingLabel(text, c.start) === 'suppress'
+  ));
 }
 
 /** 字符宽度权重：比例字体下汉字约 1em、数字字母约 0.55em，按权重映射比按个数准。 */

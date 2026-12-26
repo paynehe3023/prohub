@@ -143,3 +143,83 @@ describe('坐标映射与 padding', () => {
     expect(detectSensitive([line('今天天气不错')])).toEqual([]);
   });
 });
+
+describe('银行卡标签语境', () => {
+  it('卡号标签 + Luhn 不过的连写卡号也检出', () => {
+    expect(luhnCheck('6222021234567890')).toBe(false);
+    expect(cats(detectSensitive([line('储蓄卡6222021234567890')]))).toEqual(['bankcard']);
+    expect(cats(detectSensitive([line('银行卡：6217000012345678')]))).toEqual(['bankcard']);
+    expect(cats(detectSensitive([line('卡号 6222021234567890')]))).toEqual(['bankcard']);
+  });
+
+  it('订单号标签 + 过 Luhn 长数字不报银行卡', () => {
+    expect(luhnCheck('202612251234567890')).toBe(true);
+    expect(cats(detectSensitive([line('订单号 202612251234567890')]))).not.toContain('bankcard');
+    expect(cats(detectSensitive([line('流水号：4242424242424242')]))).not.toContain('bankcard');
+    expect(cats(detectSensitive([line('快递单号 4242424242424242')]))).not.toContain('bankcard');
+  });
+
+  it('无标签连写仍需 Luhn', () => {
+    expect(cats(detectSensitive([line('6222021234567890')]))).not.toContain('bankcard');
+    expect(cats(detectSensitive([line('4242424242424242')]))).toEqual(['bankcard']);
+  });
+
+  it('标签离太远不生效', () => {
+    const far = '卡号这是一个很长很长的说明文字啊啊啊6222021234567890';
+    expect(cats(detectSensitive([line(far)]))).not.toContain('bankcard');
+  });
+
+  it('同一行多个标签以最近的前置标签为准', () => {
+    expect(cats(detectSensitive([line('订单号123 银行卡号6222021234567890')]))).toEqual(['bankcard']);
+    expect(cats(detectSensitive([line('银行卡 订单号 4242424242424242')]))).not.toContain('bankcard');
+  });
+
+  it('身份证编号不被编号标签抑制', () => {
+    expect(cats(detectSensitive([line('身份证编号 110101199003071234')]))).toEqual(['idcard']);
+    expect(cats(detectSensitive([line('编号 110101199003071234')]))).not.toContain('idcard');
+  });
+});
+
+describe('放宽边界：乱码前缀与车牌多一字母', () => {
+  it('手机号前多 1~2 位乱码数字整串检出', () => {
+    const masks = detectSensitive([line('电话 5213800001111')]);
+    expect(cats(masks)).toEqual(['mobile']);
+    expect(masks[0].preview).toBe('138****1111');
+    expect(cats(detectSensitive([line('713812345678')]))).toEqual(['mobile']);
+  });
+
+  it('座机前多乱码数字整串检出', () => {
+    expect(cats(detectSensitive([line('座机 7010-12345678')]))).toEqual(['landline']);
+    expect(cats(detectSensitive([line('客服 7400-123-4567')]))).toEqual(['landline']);
+  });
+
+  it('长订单号不变成手机号', () => {
+    // 18 位数字串内含 138 段，总长超限不认
+    expect(cats(detectSensitive([line('202612251381234567')]))).not.toContain('mobile');
+    expect(cats(detectSensitive([line('订单 52138000011112222')]))).not.toContain('mobile');
+  });
+
+  it('车牌目标字母前多一字母也检出', () => {
+    const masks = detectSensitive([line('车牌 SFB67890 已登记')]);
+    expect(cats(masks)).toContain('plate');
+  });
+
+  it('英文词+数字不变成车牌', () => {
+    expect(cats(detectSensitive([line('HELLO12345 world')]))).not.toContain('plate');
+    expect(cats(detectSensitive([line('Order ABCDEFG123')]))).not.toContain('plate');
+  });
+});
+
+describe('OCR 分组/标点变体', () => {
+  it('银行卡分组被合并成 8-4-4 也检出', () => {
+    expect(cats(detectSensitive([line('62220212 3456 7890')]))).toEqual(['bankcard']);
+    expect(cats(detectSensitive([line('6222 02123456 7890')]))).toEqual(['bankcard']);
+    // 总位数不够的分组不报
+    expect(cats(detectSensitive([line('2026 1226 1800')]))).not.toContain('bankcard');
+  });
+
+  it('邮箱的点被读成空格也整段检出', () => {
+    const masks = detectSensitive([line('tilt test@example.com')]);
+    expect(cats(masks)).toEqual(['email']);
+  });
+});

@@ -107,7 +107,7 @@
               {{ ocrBusy ? (ocrStatus || '识别中…') : '开始自动识别' }}
             </button>
             <span v-if="ocrBusy && ocrProgress > 0" class="text-[0.8125rem] text-zinc-400">{{ Math.round(ocrProgress * 100) }}%</span>
-            <span class="text-[0.8125rem] text-ios-orange">自动识别可能漏检，导出前请人工检查一遍，没盖住的手动补框。</span>
+            <span class="text-[0.8125rem] text-ios-orange">自动识别可能漏检，地址、姓名不在自动识别范围，需手动框选；导出前请人工检查一遍，没盖住的手动补框。</span>
           </div>
 
           <!-- 自动遮罩清单 -->
@@ -783,16 +783,27 @@ function setOcrMode(mode) {
 }
 
 function prepareOcrCanvas() {
+  // 只供本地识别用：缩放后转灰度再喂 Tesseract。彩色气泡（如微信绿泡）会让
+  // Tesseract 二值化分割把整片气泡当图形丢掉，灰度化后可正常分割。
+  // 服务器模式上传原图，不走这里；sourceCanvas 不被修改。
   const { w, h } = img.value;
   const maxDim = Math.max(w, h);
   let scale = 1;
   if (maxDim > 2400) scale = 2400 / maxDim;
   else if (w < 1000) scale = Math.min(2, 1000 / w);
-  if (scale === 1) return { canvas: sourceCanvas, invScale: 1 };
   const c = makeCanvas(Math.round(w * scale), Math.round(h * scale));
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(sourceCanvas, 0, 0, c.width, c.height);
+  const imageData = ctx.getImageData(0, 0, c.width, c.height);
+  const px = imageData.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const gray = Math.round(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
+    px[i] = gray;
+    px[i + 1] = gray;
+    px[i + 2] = gray;
+  }
+  ctx.putImageData(imageData, 0, 0);
   return { canvas: c, invScale: 1 / scale };
 }
 
