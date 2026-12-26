@@ -7,7 +7,7 @@
           <IconFileTypePdf class="w-4 h-4 text-ios-blue" /> 纯前端 · 文件不上传
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">PDF 工具</h1>
-        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">合并、拆分、旋转、加水印、加页码、删页、图片转 PDF，全部在浏览器本地完成，文件不上传。</p>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">合并、拆分、旋转、加水印、加页码、删页、图片转 PDF、隐私打码、签名盖章、压缩瘦身，全部在浏览器本地完成，文件不上传。</p>
       </div>
 
       <div class="flex flex-wrap gap-2">
@@ -19,9 +19,9 @@
       </div>
 
       <label class="block border-2 border-dashed border-white/15 hover:border-ios-blue/50 rounded-[20px] p-8 text-center cursor-pointer transition-colors">
-        <input type="file" class="hidden" :accept="tab === 'img2pdf' ? 'image/*' : 'application/pdf'" multiple @change="onFiles" />
+        <input type="file" class="hidden" :accept="tab === 'img2pdf' ? 'image/*' : 'application/pdf'" :multiple="!isAdvanced" @change="onFiles" />
         <IconUpload class="w-8 h-8 mx-auto text-zinc-400 mb-2" />
-        <span class="text-[0.875rem] text-zinc-300 text-glass-sm">{{ tab === 'img2pdf' ? '点击选择图片（可多选）' : '点击选择 PDF 文件（可多选）' }}</span>
+        <span class="text-[0.875rem] text-zinc-300 text-glass-sm">{{ tab === 'img2pdf' ? '点击选择图片（可多选）' : isAdvanced ? '点击选择 PDF 文件（单个，50MB 以内）' : '点击选择 PDF 文件（可多选）' }}</span>
       </label>
 
       <ul v-if="files.length" class="space-y-2">
@@ -58,10 +58,12 @@
           placeholder="例如 1-3,5,8-10" />
       </div>
 
+      <PdfAdvanced v-if="isAdvanced && files.length" :tab="tab" :file-item="files[0]" />
+
       <div v-if="error" class="p-4 rounded-[16px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red">{{ error }}</div>
       <div v-if="done" class="p-4 rounded-[16px] bg-ios-green/15 border border-ios-green/30 text-[0.875rem] text-ios-green">{{ done }}</div>
 
-      <div class="flex flex-wrap gap-2.5">
+      <div v-if="!isAdvanced" class="flex flex-wrap gap-2.5">
         <button type="button" :disabled="!files.length || busy" @click="run"
           class="px-6 py-3 rounded-[16px] btn-ios btn-ios-primary font-semibold disabled:opacity-40 transition-all">
           {{ busy ? '处理中…' : actionLabel }}
@@ -71,7 +73,7 @@
           保存文件（{{ resultName }}）
         </button>
       </div>
-      <p v-if="resultBlob" class="text-[0.8125rem] text-zinc-500">手机上点「保存文件」后，在分享面板里选「存储到文件」即可保存。</p>
+      <p v-if="!isAdvanced && resultBlob" class="text-[0.8125rem] text-zinc-500">手机上点「保存文件」后，在分享面板里选「存储到文件」即可保存。</p>
     </div>
   </div>
 </template>
@@ -80,7 +82,9 @@
 import { ref, computed } from 'vue';
 import { IconFileTypePdf, IconUpload, IconArrowUp, IconArrowDown, IconX } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
+import PdfAdvanced from '../../components/PdfAdvanced.vue';
 import { saveBlob } from '../../lib/download';
+import { PDF_ADVANCED_MAX_BYTES } from '../../lib/pdf-advanced';
 
 const tabs = [
   { key: 'merge', label: '合并 PDF' },
@@ -90,12 +94,18 @@ const tabs = [
   { key: 'pagenum', label: '加页码' },
   { key: 'delete', label: '删除页面' },
   { key: 'img2pdf', label: '图片转 PDF' },
+  { key: 'redact', label: '隐私打码' },
+  { key: 'sign', label: '签名盖章' },
+  { key: 'compress', label: '压缩瘦身' },
 ];
 const tab = ref('merge');
+const isAdvanced = computed(() => ['redact', 'sign', 'compress'].includes(tab.value));
 function switchTab(key) {
   if (tab.value === key) return;
+  const advanced = ['redact', 'sign', 'compress'];
+  // 打码/签名/压缩之间切换保留已选文件，方便同一份文档连续处理
+  if (!(advanced.includes(tab.value) && advanced.includes(key))) files.value = [];
   tab.value = key;
-  files.value = [];
   resultBlob.value = null;
   error.value = '';
   done.value = '';
@@ -113,14 +123,27 @@ const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.
 
 async function onFiles(e) {
   error.value = ''; done.value = '';
-  const list = [...e.target.files];
+  let list = [...e.target.files];
   e.target.value = '';
+  if (isAdvanced.value) {
+    if (list.length > 1) done.value = '这个功能一次处理 1 个 PDF，已取第一个文件';
+    list = list.slice(0, 1);
+    files.value = [];
+    resultBlob.value = null;
+  }
   const { PDFDocument } = await import('pdf-lib');
   for (const f of list) {
+    if (isAdvanced.value && f.size > PDF_ADVANCED_MAX_BYTES) {
+      error.value = `「${f.name}」${fmtSize(f.size)} 超过 50MB 上限，浏览器本地处理容易内存不足，请先拆分或压缩后再处理`;
+      continue;
+    }
     const item = { name: f.name, size: f.size, file: f, pages: 0 };
     if (f.type === 'application/pdf') {
       try { item.pages = (await PDFDocument.load(await f.arrayBuffer())).getPageCount(); }
       catch { error.value = `「${f.name}」无法读取，可能已加密或损坏`; continue; }
+    } else if (isAdvanced.value) {
+      error.value = `「${f.name}」不是 PDF 文件`;
+      continue;
     }
     files.value.push(item);
   }
