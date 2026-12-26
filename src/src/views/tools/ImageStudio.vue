@@ -541,7 +541,9 @@
             <div class="rounded-[16px] liquid-glass-inset p-3">
               <p class="text-zinc-500 mb-1">处理后</p>
               <p v-if="hasCurrentProcessed && processedBlob" class="text-white">{{ processedWidth }} × {{ processedHeight }} · {{ formatBytes(processedBlob.size) }} <span class="text-ios-green">{{ sizeDeltaLabel }}</span></p>
+              <p v-else-if="processedBlob && processedTab === activeTab" class="text-amber-400">参数已变更，旧结果已失效，请重新处理</p>
               <p v-else class="text-zinc-500">等待处理</p>
+              <p v-if="hasCurrentProcessed && processedNotice" class="text-amber-400 mt-1">{{ processedNotice }}</p>
             </div>
           </div>
 
@@ -567,7 +569,7 @@
           <div v-else class="grid grid-cols-3 gap-2 sm:gap-3">
             <div v-for="tile in gridTiles" :key="tile.id" class="relative group rounded-[14px] overflow-hidden bg-black/20 border border-white/10">
               <img :src="tile.url" :alt="tile.name" class="w-full aspect-square object-cover" />
-              <button type="button" class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg bg-black/70 text-white p-2" title="下载切图" @click="downloadTile(tile)"><IconDownload class="w-4 h-4" /></button>
+              <button type="button" class="absolute bottom-2 right-2 rounded-lg bg-black/70 text-white p-2.5" aria-label="下载切图" title="下载切图" @click="downloadTile(tile)"><IconDownload class="w-4 h-4" /></button>
             </div>
           </div>
           <button v-if="gridTiles.length" type="button" class="mt-4 btn-ios btn-ios-primary py-2 px-3 text-xs" @click="downloadGridZip">打包下载 ZIP</button>
@@ -645,6 +647,8 @@ interface ImageEditState {
   processedTab: StudioTab | null;
   processedWidth: number;
   processedHeight: number;
+  processedSnapshot: string;
+  processedNotice: string;
   gridTiles: GridTile[];
 }
 interface StudioImage {
@@ -725,6 +729,8 @@ const processedUrl = ref('');
 const processedTab = ref<StudioTab | null>(null);
 const processedWidth = ref(0);
 const processedHeight = ref(0);
+const processedSnapshot = ref('');
+const processedNotice = ref('');
 const gridTiles = ref<GridTile[]>([]);
 let restoringState = false;
 let previewLayerCache: PreviewLayerCache | null = null;
@@ -737,12 +743,35 @@ const currentImage = computed(() => files.value.find((image) => image.id === sel
 const selectedPresetData = computed(() => presets.find((preset) => preset.id === selectedPreset.value) || null);
 const dynamicMosaicBlock = computed(() => currentImage.value ? Math.max(6, Math.round(Math.max(currentImage.value.naturalWidth, currentImage.value.naturalHeight) / 100)) : 15);
 const primaryActionLabel = computed(() => activeTab.value === 'compress' ? '压缩并预览' : activeTab.value === 'compose' ? '生成长图' : '处理并预览');
+function paramsSnapshot(): string {
+  return JSON.stringify({
+    targetKB: Number(targetKB.value) || 200,
+    selectedPreset: selectedPreset.value,
+    keepAspect: keepAspect.value,
+    outputWidth: Math.max(1, Math.round(Number(outputWidth.value) || currentImage.value?.naturalWidth || 1)),
+    outputHeight: Math.max(1, Math.round(Number(outputHeight.value) || currentImage.value?.naturalHeight || 1)),
+    watermarkEnabled: watermarkEnabled.value,
+    watermarkText: watermarkText.value,
+    maskStyle: maskStyle.value,
+    outputFormat: outputFormat.value,
+    outputQuality: outputQuality.value,
+    exifPolicy: exifPolicy.value,
+    exifEditDate: toExifDate(exifEditDate.value),
+    exifEditMake: exifEditMake.value,
+    exifEditModel: exifEditModel.value,
+    composeDirection: composeDirection.value,
+    cropRect: cropRect.value && currentImage.value && !(cropRect.value.x === 0 && cropRect.value.y === 0 && cropRect.value.width === currentImage.value.naturalWidth && cropRect.value.height === currentImage.value.naturalHeight) ? cropRect.value : null,
+    masks: masks.value,
+    fileIds: files.value.map((image) => image.id),
+  });
+}
 const hasCurrentProcessed = computed(() => Boolean(
   currentImage.value
   && processedBlob.value
   && processedUrl.value
   && processedTab.value === activeTab.value
-  && currentImage.value.edit.processedUrl === processedUrl.value,
+  && currentImage.value.edit.processedUrl === processedUrl.value
+  && processedSnapshot.value === paramsSnapshot(),
 ));
 const selectedMask = computed(() => selectedMaskIndex.value === null ? null : masks.value[selectedMaskIndex.value] || null);
 const exifEditDateDisplay = computed(() => formatDateTimeForDisplay(exifEditDate.value));
@@ -842,6 +871,8 @@ function createImageEditState(width: number, height: number): ImageEditState {
     processedTab: null,
     processedWidth: 0,
     processedHeight: 0,
+    processedSnapshot: '',
+    processedNotice: '',
     gridTiles: [],
   };
 }
@@ -925,6 +956,8 @@ function resetEditorRefs(): void {
   processedTab.value = null;
   processedWidth.value = 0;
   processedHeight.value = 0;
+  processedSnapshot.value = '';
+  processedNotice.value = '';
   gridTiles.value = [];
   void nextTick(() => { restoringState = false; });
 }
@@ -958,6 +991,8 @@ function saveImageState(imageId: string | null): void {
     processedTab: processedTab.value,
     processedWidth: processedWidth.value,
     processedHeight: processedHeight.value,
+    processedSnapshot: processedSnapshot.value,
+    processedNotice: processedNotice.value,
     gridTiles: gridTiles.value,
   };
 }
@@ -993,6 +1028,8 @@ function loadImageState(image: StudioImage): void {
   redoStack.value = cloneMaskHistory(state.redoStack);
   processedWidth.value = state.processedWidth;
   processedHeight.value = state.processedHeight;
+  processedSnapshot.value = state.processedSnapshot || '';
+  processedNotice.value = state.processedNotice || '';
   gridTiles.value = state.gridTiles;
   void nextTick(() => { restoringState = false; });
 }
@@ -2254,9 +2291,22 @@ function renderCurrentCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
+function flattenOnWhite(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const flattened = document.createElement('canvas');
+  flattened.width = canvas.width;
+  flattened.height = canvas.height;
+  const context = flattened.getContext('2d');
+  if (!context) return canvas;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, flattened.width, flattened.height);
+  context.drawImage(canvas, 0, 0);
+  return flattened;
+}
+
 function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality = 0.92): Promise<Blob> {
+  const source = mime === 'image/jpeg' ? flattenOnWhite(canvas) : canvas;
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('图片导出失败')), mime, quality);
+    source.toBlob((blob) => blob ? resolve(blob) : reject(new Error('图片导出失败')), mime, quality);
   });
 }
 
@@ -2273,30 +2323,56 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: header.match(/data:(.*?);/)?.[1] || 'image/jpeg' });
 }
 
-async function compressToTarget(canvas: HTMLCanvasElement, targetBytes: number): Promise<Blob> {
-  const initialDataUrl = canvas.toDataURL('image/jpeg', 0.95);
-  if (dataUrlBytes(initialDataUrl) <= targetBytes) return dataUrlToBlob(initialDataUrl);
-  let lowerQuality = 0.1;
-  let upperQuality = 0.95;
-  let bestDataUrl = canvas.toDataURL('image/jpeg', lowerQuality);
-  for (let iteration = 0; iteration < 7; iteration += 1) {
-    const quality = (lowerQuality + upperQuality) / 2;
-    const dataUrl = canvas.toDataURL('image/jpeg', quality);
-    if (dataUrlBytes(dataUrl) <= targetBytes) {
-      bestDataUrl = dataUrl;
-      lowerQuality = quality;
-    } else upperQuality = quality;
+async function compressToTarget(canvas: HTMLCanvasElement, targetBytes: number): Promise<{ blob: Blob; width: number; height: number; metTarget: boolean }> {
+  let working = flattenOnWhite(canvas);
+  for (let round = 0; round < 8; round += 1) {
+    const initialDataUrl = working.toDataURL('image/jpeg', 0.95);
+    if (dataUrlBytes(initialDataUrl) <= targetBytes) {
+      return { blob: dataUrlToBlob(initialDataUrl), width: working.width, height: working.height, metTarget: true };
+    }
+    let lowerQuality = 0.1;
+    let upperQuality = 0.95;
+    let bestDataUrl = working.toDataURL('image/jpeg', lowerQuality);
+    for (let iteration = 0; iteration < 7; iteration += 1) {
+      const quality = (lowerQuality + upperQuality) / 2;
+      const dataUrl = working.toDataURL('image/jpeg', quality);
+      if (dataUrlBytes(dataUrl) <= targetBytes) {
+        bestDataUrl = dataUrl;
+        lowerQuality = quality;
+      } else upperQuality = quality;
+    }
+    const bestBytes = dataUrlBytes(bestDataUrl);
+    if (bestBytes <= targetBytes) {
+      return { blob: dataUrlToBlob(bestDataUrl), width: working.width, height: working.height, metTarget: true };
+    }
+    const longest = Math.max(working.width, working.height);
+    if (longest <= 320) {
+      return { blob: dataUrlToBlob(bestDataUrl), width: working.width, height: working.height, metTarget: false };
+    }
+    const factor = Math.max(0.5, Math.min(0.9, Math.sqrt(targetBytes / bestBytes) * 0.95));
+    const scaled = document.createElement('canvas');
+    scaled.width = Math.max(1, Math.round(working.width * factor));
+    scaled.height = Math.max(1, Math.round(working.height * factor));
+    const scaledContext = scaled.getContext('2d');
+    if (!scaledContext) return { blob: dataUrlToBlob(bestDataUrl), width: working.width, height: working.height, metTarget: false };
+    scaledContext.imageSmoothingEnabled = true;
+    scaledContext.imageSmoothingQuality = 'high';
+    scaledContext.drawImage(working, 0, 0, scaled.width, scaled.height);
+    working = scaled;
   }
-  return dataUrlToBlob(bestDataUrl);
+  const finalDataUrl = working.toDataURL('image/jpeg', 0.1);
+  return { blob: dataUrlToBlob(finalDataUrl), width: working.width, height: working.height, metTarget: dataUrlBytes(finalDataUrl) <= targetBytes };
 }
 
-function setProcessed(blob: Blob, width: number, height: number): void {
+function setProcessed(blob: Blob, width: number, height: number, notice = ''): void {
   if (processedUrl.value) URL.revokeObjectURL(processedUrl.value);
   processedBlob.value = blob;
   processedUrl.value = URL.createObjectURL(blob);
   processedWidth.value = width;
   processedHeight.value = height;
   processedTab.value = activeTab.value;
+  processedSnapshot.value = paramsSnapshot();
+  processedNotice.value = notice;
   viewMode.value = 'processed';
   saveImageState(selectedId.value);
 }
@@ -2437,17 +2513,29 @@ async function processCurrent(): Promise<void> {
   const image = currentImage.value;
   if (!image) return;
   let blob: Blob;
+  let resultWidth = canvas.width;
+  let resultHeight = canvas.height;
+  let notice = '';
   const mime = activeTab.value === 'convert' ? outputFormat.value : 'image/jpeg';
   if (activeTab.value === 'compress') {
-    blob = await compressToTarget(canvas, Math.max(10, Number(targetKB.value) || 200) * 1024);
+    const targetKb = Math.max(10, Number(targetKB.value) || 200);
+    const compressed = await compressToTarget(canvas, targetKb * 1024);
+    blob = compressed.blob;
+    resultWidth = compressed.width;
+    resultHeight = compressed.height;
+    if (!compressed.metTarget) {
+      notice = `未能压到 ${targetKb} KB，当前 ${Math.ceil(blob.size / 1024)} KB（已降至最低质量/尺寸）`;
+    } else if (compressed.width !== canvas.width || compressed.height !== canvas.height) {
+      notice = `已自动缩小尺寸至 ${compressed.width} × ${compressed.height} 以达到目标大小`;
+    }
   } else if (activeTab.value === 'convert' && mime === 'image/jpeg' && exifPolicy.value !== 'strip') {
-    const dataUrl = await applyExifPolicy(canvas.toDataURL('image/jpeg', outputQuality.value), image.file);
+    const dataUrl = await applyExifPolicy(flattenOnWhite(canvas).toDataURL('image/jpeg', outputQuality.value), image.file);
     blob = dataUrlToBlob(dataUrl);
   } else {
     blob = await canvasToBlob(canvas, mime, outputQuality.value);
   }
-  setProcessed(blob, canvas.width, canvas.height);
-  setStatus(`已生成 ${formatBytes(blob.size)} 处理结果`);
+  setProcessed(blob, resultWidth, resultHeight, notice);
+  setStatus(notice || `已生成 ${formatBytes(blob.size)} 处理结果`);
 }
 
 async function composeImages(): Promise<void> {

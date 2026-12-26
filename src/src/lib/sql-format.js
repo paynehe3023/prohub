@@ -3,11 +3,12 @@ const KEYWORDS = new Set(('select from where and or not null as on join inner le
 const CLAUSE = [
   ['group', 'by'], ['order', 'by'], ['insert', 'into'], ['delete', 'from'],
 ];
-const CLAUSE1 = new Set(['select', 'from', 'where', 'having', 'limit', 'offset', 'union', 'values', 'set', 'join', 'inner', 'left', 'right', 'full', 'cross']);
+const CLAUSE1 = new Set(['select', 'from', 'where', 'having', 'limit', 'offset', 'union', 'values', 'set']);
+const JOIN_STARTERS = new Set(['join', 'inner', 'left', 'right', 'full', 'cross']);
 
 function tokenize(sql) {
   const tokens = [];
-  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|`[^`]*`)|([A-Za-z_][A-Za-z0-9_$]*)|(\d+(?:\.\d+)?)|(\s+)|(.)/g;
+  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.|'')*'|\"(?:[^\"\\]|\\.|\"\")*\"|`[^`]*`)|([A-Za-z_][A-Za-z0-9_$]*)|(\d+(?:\.\d+)?)|(\s+)|(->>|->|::|>=|<=|<>|!=|\|\||:=)|(.)/g;
   let m;
   while ((m = re.exec(sql))) {
     if (m[1]) tokens.push({ t: 'comment', v: m[1] });
@@ -15,7 +16,8 @@ function tokenize(sql) {
     else if (m[3]) tokens.push({ t: 'word', v: m[3] });
     else if (m[4]) tokens.push({ t: 'num', v: m[4] });
     else if (m[5]) continue;
-    else tokens.push({ t: 'sym', v: m[6] });
+    else if (m[6]) tokens.push({ t: 'op', v: m[6] });
+    else tokens.push({ t: 'sym', v: m[7] });
   }
   return tokens;
 }
@@ -24,16 +26,25 @@ export function formatSql(sql, { uppercase = true } = {}) {
   const tokens = tokenize(sql.trim().replace(/;+\s*$/, ''));
   if (!tokens.length) return '';
   const lines = [];
-  let cur = '', paren = 0;
+  let cur = '', paren = 0, betweenPending = 0;
   const flush = () => { if (cur.trim()) lines.push(cur); cur = ''; };
   const kw = (w) => (uppercase ? w.toUpperCase() : w.toLowerCase());
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
     const lower = tok.t === 'word' ? tok.v.toLowerCase() : '';
     const next = tokens[i + 1]?.t === 'word' ? tokens[i + 1].v.toLowerCase() : '';
+    const prev = tokens[i - 1]?.t === 'word' ? tokens[i - 1].v.toLowerCase() : '';
     const isClause2 = CLAUSE.some(([a, b]) => lower === a && next === b);
-    if (paren === 0 && (isClause2 || CLAUSE1.has(lower)) && cur.trim()) flush();
-    if (paren === 0 && (lower === 'and' || lower === 'or') && cur.trim()) { flush(); cur = ' '; }
+    const isClause2Second = CLAUSE.some(([a, b]) => prev === a && lower === b);
+    const next2 = tokens[i + 2]?.t === 'word' ? tokens[i + 2].v.toLowerCase() : '';
+    const isJoinPhrase = JOIN_STARTERS.has(lower) && (lower === 'join' || next === 'join' || (next === 'outer' && next2 === 'join'));
+    const isJoinContinuation = JOIN_STARTERS.has(prev) || (prev === 'outer' && JOIN_STARTERS.has(tokens[i - 2]?.v?.toLowerCase() || ''));
+    if (paren === 0 && !isClause2Second && !isJoinContinuation && (isClause2 || isJoinPhrase || CLAUSE1.has(lower)) && cur.trim()) flush();
+    if (lower === 'between') betweenPending++;
+    if (paren === 0 && (lower === 'and' || lower === 'or') && cur.trim()) {
+      if (lower === 'and' && betweenPending > 0) betweenPending--;
+      else { flush(); cur = ' '; }
+    }
     let piece = tok.v;
     if (tok.t === 'word' && KEYWORDS.has(lower)) piece = kw(lower);
     if (tok.v === '(') paren++;
@@ -44,6 +55,8 @@ export function formatSql(sql, { uppercase = true } = {}) {
     else if (tok.v === '(' && tokens[i - 1]?.t === 'word' && !CLAUSE1.has(tokens[i - 1].v.toLowerCase())) cur += piece;
     else if (tok.v === '.') cur += piece;
     else if (cur.endsWith('.')) cur += piece;
+    else if (tok.v === '::') cur += piece;
+    else if (cur.endsWith('::')) cur += piece;
     else cur += ' ' + piece;
     if (tok.t === 'comment') flush();
   }
@@ -53,9 +66,12 @@ export function formatSql(sql, { uppercase = true } = {}) {
 
 export function minifySql(sql) {
   return tokenize(sql.trim())
+    .filter((t) => !(t.t === 'comment' && (t.v.startsWith('--') || t.v.startsWith('#'))))
     .map((t) => t.v)
     .join(' ')
+    .replace(/\s*::\s*/g, '::')
     .replace(/\s+([,);.])/g, '$1')
+    .replace(/(\w)\.\s+(\w)/g, '$1.$2')
     .replace(/([(])\s+/g, '$1')
     .replace(/\s+\(/g, (m, off, s) => (/[A-Za-z0-9_]$/.test(s.slice(0, off)) ? '(' : ' ('))
     .trim();

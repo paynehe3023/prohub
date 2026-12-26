@@ -7,7 +7,7 @@
         <div>
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
             <IconVideo class="w-4 h-4 text-ios-blue" />
-            本地预览 · 多任务提取 · 实时进度
+            需上传服务器 · 不保留任何数据 · 实时进度
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-[-0.03em] text-glass">视频提取工作台</h1>
           <p class="mt-2 text-sm text-zinc-400 text-glass-sm">选择视频后可立即在本地预览，再按需提取字幕、转录文本与背景音乐。</p>
@@ -122,13 +122,13 @@ interface Task { id: TaskId; label: string; description: string; icon: unknown }
 interface LogEntry { time: string; message: string; type?: 'info' | 'success' | 'error' }
 interface TrackInfo { title?: string; title_zh?: string; artist?: string; artist_zh?: string; album?: string; source?: 'netease' | 'qq' | 'shazam'; source_url?: string; status?: string }
 interface ExtractionResult { id: string; kind: ResultKind; title: string; meta: string; content: string; url?: string; filename?: string; track?: TrackInfo; sourceUrl?: string }
-interface WorkerResult { kind?: ResultKind; type?: ResultKind; title?: string; content?: string; text?: string; data?: string; url?: string; meta?: string; filename?: string; format?: string; audio?: { url?: string; filename?: string; format?: string }; segments?: SegmentInfo[]; srt?: string; subtitles?: WorkerResult; transcript?: WorkerResult; bgm?: WorkerResult; bgm_separation?: WorkerResult; identification?: TrackInfo; track?: TrackInfo; source_url?: string }
+interface WorkerResult { kind?: ResultKind; type?: ResultKind; title?: string; content?: string; text?: string; data?: string; url?: string; meta?: string; filename?: string; format?: string; audio?: { url?: string; filename?: string; format?: string }; segments?: SegmentInfo[]; srt?: string; subtitle?: WorkerResult | string; subtitles?: WorkerResult; transcript?: WorkerResult; bgm?: WorkerResult; bgm_separation?: WorkerResult; identification?: TrackInfo; track?: TrackInfo; source_url?: string }
 interface WorkerEvent { type?: string; progress?: number; message?: string; task?: TaskId; done?: boolean; status?: string; result?: WorkerResult | WorkerResult[]; results?: WorkerResult[]; output?: WorkerResult | WorkerResult[]; subtitle_srt?: string; srt?: string; transcript?: string; bgm_segments?: unknown[] }
 
 const tasks: Task[] = [
-  { id: 'subtitle', label: '字幕提取', description: '识别并导出 SRT / VTT 字幕文件', icon: IconFileText },
-  { id: 'transcript', label: '语音转录', description: '生成可编辑的纯文本转录稿', icon: IconFileText },
-  { id: 'bgm', label: 'BGM 提取', description: '快速提取视频音频并下载为 MP3', icon: IconVideo },
+  { id: 'subtitle', label: '字幕提取', description: '识别并导出 SRT 字幕文件', icon: IconFileText },
+  { id: 'transcript', label: '语音转录', description: '生成纯文本转录稿', icon: IconFileText },
+  { id: 'bgm', label: 'BGM 提取', description: '识别背景音乐并分段下载 MP3', icon: IconVideo },
   { id: 'bgm_separation', label: '人声/BGM 分离', description: '使用 Demucs 分离人声与背景音乐', icon: IconVideo },
 ];
 const videoFile = ref<File | null>(null);
@@ -223,7 +223,8 @@ function handleWorkerEvent(data: WorkerEvent) { if (data.type === 'heartbeat') r
 function formatWorkerContent(kind: ResultKind, item: WorkerResult) { if (kind === 'subtitle') return item.srt || item.content || item.text || ''; if (kind === 'transcript') return item.text || item.content || ''; return item.content || item.text || ''; }
 function applyWorkerResults(incoming: WorkerResult | WorkerResult[]) {
   const source = Array.isArray(incoming) ? incoming : [incoming];
-  const items = source.flatMap(item => item.subtitles || item.transcript || item.bgm || item.bgm_separation ? ([item.subtitles ? { ...item.subtitles, kind: 'subtitle' as const } : null, item.transcript ? { ...item.transcript, kind: 'transcript' as const } : null, item.bgm ? { ...item.bgm, kind: 'bgm' as const } : null, item.bgm_separation ? { ...item.bgm_separation, kind: 'bgm_separation' as const } : null].filter(Boolean) as WorkerResult[]) : [item]);
+  const asResult = (value: WorkerResult | string | undefined, kind: ResultKind): WorkerResult | null => !value ? null : typeof value === 'string' ? { kind, content: value, text: value, srt: kind === 'subtitle' ? value : undefined } : { ...value, kind };
+  const items = source.flatMap(item => item.subtitle || item.subtitles || item.transcript || item.bgm || item.bgm_separation ? ([asResult(item.subtitle || item.subtitles, 'subtitle'), asResult(item.transcript, 'transcript'), asResult(item.bgm, 'bgm'), asResult(item.bgm_separation, 'bgm_separation')].filter(Boolean) as WorkerResult[]) : [item]);
   const mapped = items.map((item, index) => { const kind = item.kind || item.type || selectedTasks.value[index] || 'transcript'; const audio = item.audio; const identification = item.identification || item.track; return { id: `${kind}-${Date.now()}-${index}`, kind, title: item.title || ({ subtitle: '字幕文件', transcript: '转录文本', bgm: '背景音乐', bgm_separation: '人声/BGM 分离' }[kind]), meta: item.meta || (kind === 'bgm' || kind === 'bgm_separation' ? `${audio?.format?.toUpperCase() || 'MP3'} · 音频与识别结果` : kind === 'subtitle' ? 'SRT · UTF-8' : 'TXT · UTF-8'), content: formatWorkerContent(kind, item), url: audio?.url || item.url, filename: audio?.filename || item.filename, track: identification, segments: item.segments, sourceUrl: item.source_url || identification?.source_url }; });
   results.value = [...results.value.filter(result => !mapped.some(item => item.kind === result.kind)), ...mapped];
 }

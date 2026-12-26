@@ -71,6 +71,11 @@ const PALETTES = {
   gradient: { bg: '#1c1e26', bar: '#262933', plain: '#e6e6e6', comment: '#7a8194', string: '#a7d38a', number: '#e8b26a', keyword: '#7ab5f5', title: '#9aa0b0', lineNo: '#565d70' },
 };
 
+function roundRectPath(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') { ctx.roundRect(x, y, w, h, r); return; }
+  ctx.rect(x, y, w, h);
+}
+
 function draw() {
   const canvas = canvasEl.value;
   if (!canvas) return;
@@ -80,9 +85,9 @@ function draw() {
   const measure = document.createElement('canvas').getContext('2d');
   measure.font = font;
   const charW = measure.measureText('M').width;
-  const maxChars = Math.max(...lines.map((l) => l.length), 20);
+  const maxLineW = Math.max(...lines.map((l) => measure.measureText(l).width), charW * 20);
   const lineNoW = lineNumbers.value ? charW * (String(lines.length).length + 2) : 0;
-  const winW = Math.ceil(pad * 2 + lineNoW + maxChars * charW);
+  const winW = Math.ceil(pad * 2 + lineNoW + maxLineW);
   const winH = barH + pad + lines.length * lineHeight + pad - 6;
   const outer = theme.value === 'gradient' ? 56 : 0;
   const scale = 2;
@@ -100,13 +105,13 @@ function draw() {
   const ox = outer, oy = outer;
   const r = 14;
   ctx.beginPath();
-  ctx.roundRect(ox, oy, winW, winH, r);
+  roundRectPath(ctx, ox, oy, winW, winH, r);
   ctx.fillStyle = p.bg;
   ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = theme.value === 'gradient' ? 32 : 0; ctx.shadowOffsetY = 10;
   ctx.fill();
   ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.save();
-  ctx.beginPath(); ctx.roundRect(ox, oy, winW, barH, [r, r, 0, 0]); ctx.clip();
+  ctx.beginPath(); roundRectPath(ctx, ox, oy, winW, barH, [r, r, 0, 0]); ctx.clip();
   ctx.fillStyle = p.bar; ctx.fillRect(ox, oy, winW, barH);
   ctx.restore();
   ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
@@ -118,7 +123,12 @@ function draw() {
     ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
     ctx.fillStyle = p.title;
     ctx.textAlign = 'center';
-    ctx.fillText(title.value, ox + winW / 2, oy + barH / 2 + 4.5);
+    let displayTitle = title.value;
+    const maxTitleW = Math.max(40, winW - 170);
+    while (displayTitle.length > 1 && ctx.measureText(displayTitle).width > maxTitleW) {
+      displayTitle = displayTitle.slice(0, -2).trimEnd() + '…';
+    }
+    ctx.fillText(displayTitle, ox + winW / 2, oy + barH / 2 + 4.5);
     ctx.textAlign = 'left';
   }
   ctx.font = font;

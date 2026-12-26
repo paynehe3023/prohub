@@ -167,10 +167,11 @@ async function parseDouyin(url, sharedCaption = '') {
       }
 
       // 5. 提取数据
-      const apiData = targetApiData || lastApiData;
+      const apiData = targetApiData; // 只认目标视频，推荐流 lastApiData 兜底会串到别的视频
       if (apiData?.aweme_detail) {
         const result = extractDouyinData({ awemeDetail: apiData.aweme_detail }, page);
         if (result && result.media.length > 0) {
+          result.aweme_id = videoId;
           return applySharedCaption(result, sharedCaption);
         }
       }
@@ -198,10 +199,11 @@ async function parseDouyin(url, sharedCaption = '') {
         return null;
       }).catch(() => null);
 
-      if (scriptData) {
+      if (scriptData && JSON.stringify(scriptData).includes(videoId)) {
         console.log('[Douyin] 从 DOM script 提取到数据');
         const result = extractDouyinData(scriptData, page);
         if (result && result.media.length > 0) {
+          result.aweme_id = videoId;
           return applySharedCaption(result, sharedCaption);
         }
       }

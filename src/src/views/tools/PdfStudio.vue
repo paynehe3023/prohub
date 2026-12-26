@@ -43,7 +43,7 @@
         </div>
       </div>
       <div v-if="tab === 'watermark' && files.length" class="space-y-2">
-        <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">水印文字（英文/数字效果最佳，中文会被替换为拼音占位请用英文）</label>
+        <label class="block text-[0.8125rem] font-medium text-zinc-300 text-glass-sm">水印文字（仅支持英文/数字，中文会被忽略并提示）</label>
         <input v-model="watermarkText" class="w-full px-4 py-3 rounded-[16px] liquid-glass-inset text-white placeholder:text-zinc-500 outline-none"
           placeholder="例如 CONFIDENTIAL / DRAFT / 2026" />
       </div>
@@ -140,7 +140,8 @@ async function saveResult() {
 }
 function parseRange(text, total) {
   const pages = new Set();
-  for (const part of text.split(/[,，\s]+/).filter(Boolean)) {
+  const normalized = String(text).replace(/[–—～~]/g, '-').replace(/\s*-\s*/g, '-');
+  for (const part of normalized.split(/[,，\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d+)(?:-(\d+))?$/);
     if (!m) throw new Error(`页码格式不对：${part}`);
     const a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
@@ -171,6 +172,12 @@ async function run() {
         setResult(await doc.save(), `${base}-trimmed.pdf`);
         done.value = `已删除 ${idx.length} 页，剩余 ${doc.getPageCount()} 页`;
       } else {
+        let watermarkNotice = '';
+        if (tab.value === 'watermark') {
+          const rawText = watermarkText.value || 'CONFIDENTIAL';
+          if (/[^\x20-\x7E]/.test(rawText)) watermarkNotice = '（水印暂不支持中文，已忽略中文字符）';
+          if (!rawText.replace(/[^\x20-\x7E]/g, '').trim()) throw new Error('水印文字需包含英文或数字（内置字体不支持中文）');
+        }
         const font = await doc.embedFont(StandardFonts.HelveticaBold);
         const pages = doc.getPages();
         pages.forEach((page, i) => {
@@ -194,7 +201,7 @@ async function run() {
           }
         });
         setResult(await doc.save(), tab.value === 'watermark' ? `${base}-watermarked.pdf` : `${base}-pagenum.pdf`);
-        done.value = tab.value === 'watermark' ? `已给 ${pages.length} 页添加水印` : `已给 ${pages.length} 页添加页码`;
+        done.value = tab.value === 'watermark' ? `已给 ${pages.length} 页添加水印${watermarkNotice}` : `已给 ${pages.length} 页添加页码`;
       }
     } else if (tab.value === 'merge') {
       if (files.value.length < 2) throw new Error('合并至少需要 2 个 PDF');
@@ -206,7 +213,7 @@ async function run() {
       setResult(await out.save(), 'merged.pdf');
       done.value = `已合并 ${files.value.length} 个文件，共 ${out.getPageCount()} 页`;
     } else if (tab.value === 'split') {
-      let count = 0;
+      const outputs = [];
       for (const f of files.value) {
         const src = await PDFDocument.load(await f.file.arrayBuffer());
         const base = f.name.replace(/\.pdf$/i, '');
@@ -214,22 +221,35 @@ async function run() {
           const idx = parseRange(pageRange.value, src.getPageCount());
           const out = await PDFDocument.create();
           (await out.copyPages(src, idx)).forEach((p) => out.addPage(p));
-          setResult(await out.save(), `${base}-extract.pdf`);
-          count += 1;
+          outputs.push({ name: `${base}-extract.pdf`, bytes: await out.save() });
         } else {
-          const JSZip = (await import('jszip')).default;
-          const zip = new JSZip();
-          for (let i = 0; i < src.getPageCount(); i++) {
+          const total = src.getPageCount();
+          const padWidth = String(total).length;
+          for (let i = 0; i < total; i++) {
             const out = await PDFDocument.create();
             const [pg] = await out.copyPages(src, [i]);
             out.addPage(pg);
-            zip.file(`${base}-p${i + 1}.pdf`, await out.save());
-            count += 1;
+            outputs.push({ name: `${base}-p${String(i + 1).padStart(padWidth, '0')}.pdf`, bytes: await out.save() });
           }
-          setResult(await zip.generateAsync({ type: 'uint8array' }), `${base}-split.zip`, 'application/zip');
         }
       }
-      done.value = `已生成 ${count} 个 PDF 文件，点下方「保存文件」下载`;
+      if (outputs.length === 1) {
+        setResult(outputs[0].bytes, outputs[0].name);
+        done.value = '已生成 1 个 PDF 文件，点下方「保存文件」下载';
+      } else {
+        const JSZip = (await import('jszip')).default;
+        const zip = new JSZip();
+        const usedNames = new Set();
+        for (const item of outputs) {
+          let name = item.name;
+          let suffix = 2;
+          while (usedNames.has(name)) name = item.name.replace(/\.pdf$/i, `-${suffix++}.pdf`);
+          usedNames.add(name);
+          zip.file(name, item.bytes);
+        }
+        setResult(await zip.generateAsync({ type: 'uint8array' }), 'split-pdfs.zip', 'application/zip');
+        done.value = `已生成 ${outputs.length} 个 PDF 文件，已打包为 ZIP，点下方「保存文件」下载`;
+      }
     } else {
       const out = await PDFDocument.create();
       for (const f of files.value) {
@@ -246,8 +266,15 @@ async function run() {
           const png = await new Promise((r) => c.toBlob(r, 'image/png'));
           img = await out.embedPng(await png.arrayBuffer());
         }
-        const page = out.addPage([img.width, img.height]);
-        page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+        const landscape = img.width > img.height;
+        const pageW = landscape ? 841.89 : 595.28;
+        const pageH = landscape ? 595.28 : 841.89;
+        const margin = 36;
+        const scale = Math.min((pageW - margin * 2) / img.width, (pageH - margin * 2) / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const page = out.addPage([pageW, pageH]);
+        page.drawImage(img, { x: (pageW - drawW) / 2, y: (pageH - drawH) / 2, width: drawW, height: drawH });
       }
       setResult(await out.save(), 'images.pdf');
       done.value = `已生成 PDF，共 ${out.getPageCount()} 页`;

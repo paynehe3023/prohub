@@ -874,6 +874,48 @@ function extractDouyinSharedCaption(text) {
   return caption.slice(0, 200000);
 }
 
+// ==================== 解析结果完整性校验 ====================
+// 各平台解析器在失败时常返回兜底文案 + 空媒体（如小红书登录墙时
+// title="来自小红书的内容", images=[], video=""），绝不能当成功返回：
+// 用户看到空卡片还以为解析成功，也不会触发失败反馈。
+const FALLBACK_TITLES = new Set(['', '抖音', '抖音视频', '微博', '小红书', '网页']);
+function isFallbackTitle(title) {
+  const t = String(title || '').trim();
+  return FALLBACK_TITLES.has(t) || /^来自.+的内容$/.test(t);
+}
+function extractDouyinTargetId(...urls) {
+  for (const u of urls) {
+    const m = String(u || '').match(/\/(?:video|share\/video|note)\/(\d+)/)
+      || String(u || '').match(/[?&](?:item_id|aweme_id)=(\d+)/);
+    if (m) return m[1];
+  }
+  return '';
+}
+// 返回错误文案字符串表示校验不通过，null 表示通过
+function validateParseResult(platform, result, finalImages, finalVideo, finalMedia, url, finalUrl) {
+  const hasMedia = (finalImages || []).some(Boolean)
+    || Boolean(finalVideo)
+    || (finalMedia || []).some((m) => m && m.url);
+  if (!hasMedia) {
+    return '未能解析到媒体内容，链接可能已失效或需要登录，可点下方反馈告诉我们';
+  }
+  // 有媒体但标题是兜底文案且无作者：大概率抓到的是推荐流/兜底页而非目标作品
+  if (isFallbackTitle(result.title) && !String(result.author || '').trim()) {
+    return '未能解析到媒体内容，链接可能已失效或需要登录，可点下方反馈告诉我们';
+  }
+  // 抖音串内容防护：目标 ID（短链重定向 URL）与结果 ID 不一致时宁可报错。
+  // 当前 parseDouyin 结果不带 ID 字段，此校验在结果带 id/aweme_id 时生效；
+  // 根源修复在 parsers/douyin.js 的 lastApiData 兜底（见审查报告）。
+  if (platform === 'douyin') {
+    const targetId = extractDouyinTargetId(finalUrl, url);
+    const resultId = String(result.aweme_id || result.awemeId || result.item_id || result.id || '');
+    if (targetId && resultId && targetId !== resultId) {
+      return '解析到的内容与链接不一致，已拦截，请重试或点下方反馈告诉我们';
+    }
+  }
+  return null;
+}
+
 // ==================== Express Router ====================
 const router = require('express').Router();
 
@@ -903,6 +945,13 @@ router.post('/parse', async (req, res) => {
       });
     }
     const platform = detectPlatform(url);
+    if (platform === 'unknown') {
+      return res.status(400).json({
+        code: 400,
+        success: false,
+        error: '暂不支持该平台，目前支持抖音/小红书/微博',
+      });
+    }
     const sharedCaption = platform === 'douyin' ? extractDouyinSharedCaption(bodyStr) : '';
     console.log(`[Parse] ${url.slice(0, 100)} | Platform: ${platform}`);
 
@@ -922,7 +971,7 @@ router.post('/parse', async (req, res) => {
         result = await parseDouyin(url, sharedCaption);
         break;
       
-            default:           result = parseGeneric(html);
+            default:           result = { title: '', description: '', author: '', cover: '', video: '', images: [], type: 'unknown', media: [], noWatermark: false };
     }
 
     // 兼容旧格式：确保 media 存在
@@ -948,6 +997,18 @@ router.post('/parse', async (req, res) => {
         return m.type === 'video' ? !isWatermarkedVideoUrl(m.url) : !isWatermarkedImageUrl(m.url);
       }) : (finalImages.length > 0 || finalVideo))
       && Boolean(result.noWatermark !== false);
+
+    const invalidReason = validateParseResult(platform, result, finalImages, finalVideo, finalMedia, url, finalUrl);
+    if (invalidReason) {
+      console.log(`[Parse] 结果校验不通过 platform=${platform} title=${JSON.stringify(result.title)} images=${finalImages.length} video=${Boolean(finalVideo)}`);
+      return res.status(502).json({
+        code: 502,
+        success: false,
+        platform,
+        url,
+        error: invalidReason,
+      });
+    }
 
     // 构建响应：包含平台专用字段 (cover, video, images, type)
     res.json({
