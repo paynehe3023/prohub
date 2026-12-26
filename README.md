@@ -33,7 +33,7 @@
 | [视频提取工作台](https://prohub.paynehe.me/tools/video-extractor-studio) | 本地预览视频并提取字幕、语音转录稿和背景音乐 |
 | [全能极速图片处理工作台](https://prohub.paynehe.me/tools/image-studio) | 纯前端图片压缩、裁剪、水印、格式转换、拼长图与九宫格 |
 | [表情包制作](https://prohub.paynehe.me/tools/meme-maker) | 图片加字幕文字，斗图白条模式，本地生成 |
-| [音视频转换](https://prohub.paynehe.me/tools/media-convert) | 视频转 GIF、视频压缩、音频格式互转 |
+| [音视频转换](https://prohub.paynehe.me/tools/media-convert) | 视频裁剪变速、倒放、画面调整加水印、转 GIF、抽帧拼图、压缩、音频格式互转 |
 | [图片文字识别 OCR](https://prohub.paynehe.me/tools/ocr-tool) | 截图拍照提取文字，中英文识别，可粘贴 |
 | [二维码识别](https://prohub.paynehe.me/tools/qr-decode) | 上传二维码图片解出链接文字，纯前端 |
 | [截图隐私打码](https://prohub.paynehe.me/tools/privacy-mask) | 自动识别手机号/身份证/银行卡/车牌并马赛克遮挡，本地识别不上传（可选服务器识别），也可手动框选涂抹 |

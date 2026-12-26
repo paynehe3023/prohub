@@ -21,6 +21,9 @@ UPLOAD_DIR = Path(os.getenv("VIDEO_WORKER_DATA", BASE_DIR / "data"))
 UPLOAD_STAGING_DIR = Path(os.getenv("VIDEO_WORKER_UPLOAD_STAGING", UPLOAD_DIR / "staging"))
 UPLOAD_STAGING_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = int(os.getenv("VIDEO_WORKER_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))
+VALID_TASKS = {"subtitle", "transcript", "bgm", "bgm_separation", "gif", "compress",
+               "edit", "reverse", "transform", "contact",
+               "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"}
 manager = JobManager(str(UPLOAD_DIR))
 app = FastAPI(title="ProHub Video Worker", version="1.0.0")
 CORS_ORIGINS = [origin.strip() for origin in os.getenv("VIDEO_WORKER_CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()]
@@ -86,7 +89,7 @@ async def complete_upload(payload: dict = Body(...)) -> dict:
     requested_tasks = payload.get("tasks", [])
     if not isinstance(requested_tasks, list):
         raise HTTPException(400, "tasks 必须是 JSON 数组。")
-    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"}}
+    selected_tasks = {task for task in requested_tasks if task in VALID_TASKS}
     if not selected_tasks:
         raise HTTPException(400, "至少选择一个有效任务。")
     job_id = uuid.uuid4().hex
@@ -105,6 +108,7 @@ async def create_job(
     video: UploadFile = File(...),
     tasks: str = Form("[\"subtitle\", \"transcript\", \"bgm\"]"),
     whisper_model: str = Form("small"),
+    options: str = Form("{}"),
 ) -> dict:
     suffix = Path(video.filename or "video.mp4").suffix.lower() or ".mp4"
     if suffix not in {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}:
@@ -133,13 +137,19 @@ async def create_job(
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(400, "tasks 必须是 JSON 数组。") from exc
-    selected_tasks = {task for task in requested_tasks if task in {"subtitle", "transcript", "bgm", "bgm_separation", "gif", "compress", "audio_mp3", "audio_wav", "audio_m4a", "audio_ogg", "audio_flac"}}
+    selected_tasks = {task for task in requested_tasks if task in VALID_TASKS}
     if not selected_tasks:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(400, "至少选择一个有效任务。")
+    try:
+        parsed_options = json.loads(options)
+        if not isinstance(parsed_options, dict):
+            raise ValueError
+    except (TypeError, ValueError, json.JSONDecodeError):
+        parsed_options = {}
     job = Job(id=job_id, video_path=str(video_path), filename=video.filename or video_path.name)
     manager.create(job)
-    asyncio.create_task(manager.run(job, whisper_model, selected_tasks))
+    asyncio.create_task(manager.run(job, whisper_model, selected_tasks, parsed_options))
     return job.public()
 
 
