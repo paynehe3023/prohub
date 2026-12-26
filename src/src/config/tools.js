@@ -387,6 +387,18 @@ export const tools = [
     isNew: true,
     keywords: ['打码', '马赛克', '隐私', '截图', '遮挡', '手机号', '身份证', '银行卡', '车牌'],
   },
+  {
+    id: 'mermaid',
+    mode: 'local',
+    title: '图表绘制',
+    desc: 'Mermaid 文本画流程图、时序图、甘特图、ER 图、思维导图，实时预览，导出 PNG/SVG，分享链接还原，本地渲染不上传',
+    category: '开发运维',
+    icon: 'IconSitemap',
+    route: '/tools/mermaid',
+    status: 'online',
+    isNew: true,
+    keywords: ['mermaid', '流程图', '时序图', '甘特图', '思维导图', 'ER图', '类图', '状态图', '架构图', '在线画流程图', 'mermaid在线编辑器'],
+  },
 ];
 
 /**

@@ -342,6 +342,12 @@ const routes = [
     meta: { title: '截图隐私打码 - proHub', description: '截图隐私打码工具：自动识别手机号、身份证、银行卡、邮箱、车牌并马赛克遮挡，手动框选涂抹，本地识别不上传图片。', keywords: '截图打码,隐私打码,马赛克,遮挡手机号,图片打码,信息遮盖' },
   },
   {
+    path: '/tools/mermaid',
+    name: 'MermaidStudio',
+    component: () => import('../views/tools/MermaidStudio.vue'),
+    meta: { title: '图表绘制 - Mermaid 流程图/时序图/甘特图在线编辑器 - proHub', description: '在线 Mermaid 图表编辑器：文本画流程图、时序图、甘特图、ER 图、思维导图，中文模板、实时预览、导出 PNG/SVG、分享链接，纯前端本地渲染不上传。', keywords: 'mermaid在线编辑器,流程图在线,时序图,甘特图,思维导图,ER图,架构图' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),
