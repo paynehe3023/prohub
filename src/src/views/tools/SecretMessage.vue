@@ -113,6 +113,7 @@
         <div class="rounded-[16px] bg-ios-orange/10 border border-ios-orange/25 p-4 text-[0.8125rem] text-zinc-300 leading-relaxed space-y-1">
           <p>⚠️ 谁先点开谁看：链接在到达对方前被截获，截获者就能看（但你会发现链接已失效）。重要秘密建议设口令，并通过电话/当面等另一渠道告诉对方。</p>
           <p>服务器只存加密后的乱码，看不懂内容；但它防不了对方看完截图转发。</p>
+          <p>本工具仅供合法用途，禁止传输违法违规内容。内容在浏览器端加密，运营者无法解密或审查；如收到违法举报，运营者有权删除相关密信并配合有关部门处理。</p>
         </div>
 
         <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
