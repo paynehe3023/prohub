@@ -304,10 +304,22 @@ registerClipboardRealtime(app, server);
 // ---- Static files (production frontend build) ----
 const publicDir = path.join(__dirname, 'public');
 app.use(seoPrerender);
-app.use(express.static(publicDir));
+app.use(express.static(publicDir, {
+  setHeaders(res, filePath) {
+    // index.html 不缓存：部署后旧 index 指向已删除的 chunk 会白屏
+    if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+    // 带哈希的 assets 可长缓存
+    else if (filePath.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  },
+}));
 
 // ---- SPA fallback ----
 app.get(/^(?!\/api).*/, (req, res) => {
+  // 静态资源缺失必须真 404，返回 index.html 冒充 JS 会让浏览器解析失败白屏
+  if (req.path.startsWith('/assets/') || /\.[a-z0-9]+$/i.test(req.path)) {
+    return res.status(404).send('Not Found');
+  }
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
