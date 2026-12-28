@@ -19,6 +19,7 @@
         </button>
       </div>
       <p v-if="error" class="text-[0.875rem] text-ios-red">{{ error }}</p>
+      <p class="text-[0.75rem] text-zinc-500 leading-relaxed">仅供合法用途，禁止用于钓鱼、诈骗等违法活动；仿冒官方品牌的域名会被拒绝。接到举报的短链将被删除并配合有关部门处理。</p>
 
       <div v-if="result" class="rounded-[16px] liquid-glass-inset p-4 space-y-4">
         <div class="flex flex-wrap items-center gap-3">

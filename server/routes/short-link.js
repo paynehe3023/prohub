@@ -77,6 +77,20 @@ function validateShortUrl(input) {
   if (url.hostname.toLowerCase() === 'prohub.paynehe.me' && /^\/s\/[A-Za-z0-9]+\/?$/.test(url.pathname)) {
     return { error: '不能对本站短链再次缩短' };
   }
+  // 防钓鱼仿冒：域名含支付/银行/平台品牌词但不是其官方域名，一律拒绝
+  const host = url.hostname.toLowerCase();
+  const brands = [
+    ['alipay', ['alipay.com', 'alipay.cn']], ['taobao', ['taobao.com']],
+    ['tmall', ['tmall.com']], ['wechat', ['wechat.com', 'weixin.qq.com']],
+    ['icbc', ['icbc.com.cn']], ['ccb', ['ccb.com']], ['abchina', ['abchina.com']],
+    ['bankcomm', ['bankcomm.com']], ['cmbchina', ['cmbchina.com']],
+    ['paypal', ['paypal.com']], ['appleid', ['apple.com']],
+  ];
+  for (const [kw, officials] of brands) {
+    if (host.includes(kw) && !officials.some((d) => host === d || host.endsWith('.' + d))) {
+      return { error: '该链接域名疑似仿冒官方品牌，为防钓鱼已拒绝缩短' };
+    }
+  }
   return { url };
 }
 
@@ -116,5 +130,19 @@ function redirectHandler(req, res) {
   persistStore();
   res.redirect(302, entry.url);
 }
+
+// 运营者处置通道：接到举报时凭管理员密码删除指定短链
+router.delete('/short/:id/admin', (req, res) => {
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  if (!password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
+  const given = Buffer.from(String(req.headers['x-admin-password'] || ''));
+  const expected = Buffer.from(password);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return res.status(403).json({ ok: false, error: '管理员密码不正确' });
+  }
+  if (!store.delete(req.params.id)) return res.status(404).json({ ok: false, error: '短链不存在或已失效' });
+  persistStore();
+  res.json({ ok: true });
+});
 
 module.exports = { router, redirectHandler, _test: { validateShortUrl } };
