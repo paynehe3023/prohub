@@ -29,7 +29,8 @@
 
         <div ref="wheelWrap" class="relative mx-auto w-full max-w-[420px] aspect-square select-none" data-testid="wheel-wrap">
           <div class="absolute left-1/2 -translate-x-1/2 -top-1 z-10 w-0 h-0 border-l-[14px] border-r-[14px] border-t-[22px] border-l-transparent border-r-transparent border-t-[#ff453a] drop-shadow"></div>
-          <svg viewBox="0 0 200 200" class="w-full h-full" :style="wheelStyle" data-testid="wheel-svg"
+          <svg viewBox="0 0 200 200" class="w-full h-full cursor-pointer" :style="wheelStyle" data-testid="wheel-svg"
+            role="button" aria-label="点击转盘开始抽奖" @click="spin"
             :data-rotation="rotation" :data-result="lastResult">
             <g v-for="(seg, i) in segments" :key="i">
               <path :d="seg.path" :fill="colors[i % colors.length]" stroke="rgba(255,255,255,.85)" stroke-width="1" />
@@ -44,6 +45,11 @@
             @click="spin">{{ spinning ? '…' : '抽奖' }}</button>
         </div>
 
+        <div class="flex justify-center">
+          <button type="button" data-testid="spin-btn-big" :disabled="spinning || options.length < 2"
+            class="px-10 min-h-[52px] rounded-full bg-ios-blue text-white font-bold text-[1.0625rem] shadow-lg disabled:opacity-50"
+            @click="spin">{{ spinning ? '转动中…' : '🎡 开始抽奖' }}</button>
+        </div>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer">
             <input v-model="removeAfterWin" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 抽中后移除
@@ -210,7 +216,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { IconGift } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import {
-  weightedPickIndex, segmentAngles, targetRotation, parseNames, groupNames, encodeShare, decodeShare,
+  weightedPickIndex, segmentAngles, targetRotation, spinRotationAt, parseNames, groupNames, encodeShare, decodeShare,
 } from '../../lib/lottery.js';
 import { copyText } from '../../lib/clipboard-copy.js';
 import { saveBlob } from '../../lib/download.ts';
@@ -245,6 +251,7 @@ const wheelMsgOk = ref(true);
 const wheelWrap = ref(null);
 let spinTimer = null;
 let tickTimer = null;
+let spinRaf = null;
 
 const validOptions = computed(() => options.value.filter((o) => o.label.trim() && Number(o.weight) > 0));
 const segments = computed(() => segmentAngles(validOptions.value.length >= 2 ? validOptions.value : options.value).map((seg) => {
@@ -258,13 +265,16 @@ const segments = computed(() => segmentAngles(validOptions.value.length >= 2 ? v
   const am = ((seg.center - 90) * Math.PI) / 180;
   return { ...seg, path, tx: cx + 68 * Math.cos(am), ty: cy + 68 * Math.sin(am) };
 }));
+// 动画由 JS 逐帧改 rotation，不用 CSS transition：
+// 全局 prefers-reduced-motion 规则会把 transition 压到 0.01ms，
+// 关了系统动画的用户会看到转盘纹丝不动、4 秒后直接弹结果。
 const wheelStyle = computed(() => ({
   transform: `rotate(${rotation.value}deg)`,
-  transition: spinning.value ? 'transform 4.2s cubic-bezier(0.12, 0.8, 0.08, 1)' : 'none',
 }));
 
 function shortLabel(s) { return s.length > 6 ? `${s.slice(0, 6)}…` : s; }
 function applyTemplate(tpl) {
+  if (spinning.value) return;
   options.value = tpl.options.map((label) => ({ label, weight: 1 }));
   rotation.value = 0; lastResult.value = '';
 }
@@ -295,13 +305,25 @@ function spin() {
     wheelMsg.value = '选项需要 2-100 个且权重为正数'; wheelMsgOk.value = false; return;
   }
   wheelMsg.value = '';
+  winLabel.value = '';
   // 先用 crypto 随机定结果，再算动画落点，落点必然指向结果
   const idx = weightedPickIndex(opts);
   const winner = opts[idx];
   spinning.value = true;
-  rotation.value = targetRotation(opts, idx, rotation.value);
+  const startRotation = rotation.value;
+  const endRotation = targetRotation(opts, idx, startRotation);
+  const duration = 4200;
+  const startAt = performance.now();
+  const step = (now) => {
+    const progress = (now - startAt) / duration;
+    rotation.value = spinRotationAt(startRotation, endRotation, progress);
+    if (progress < 1 && spinning.value) spinRaf = requestAnimationFrame(step);
+  };
+  spinRaf = requestAnimationFrame(step);
   if (soundOn.value) tickTimer = setInterval(tick, 120);
   spinTimer = setTimeout(() => {
+    if (spinRaf) cancelAnimationFrame(spinRaf);
+    rotation.value = endRotation; // 后台标签 rAF 被节流时也保证停在落点
     spinning.value = false;
     if (tickTimer) clearInterval(tickTimer);
     lastResult.value = winner.label;
@@ -527,6 +549,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stopPolling();
+  if (spinRaf) cancelAnimationFrame(spinRaf);
   if (spinTimer) clearTimeout(spinTimer);
   if (tickTimer) clearInterval(tickTimer);
 });

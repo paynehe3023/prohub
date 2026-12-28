@@ -53,6 +53,14 @@ export function targetRotation(options, targetIdx, currentRotation, rand = crypt
   return currentRotation + 360 * 5 + delta;
 }
 
+// 转盘动画进度（JS 逐帧驱动，不依赖 CSS transition——
+// 全局 prefers-reduced-motion 会把 transition 压到 0.01ms，导致转盘看起来不动）
+export function spinRotationAt(start, end, progress) {
+  const t = Math.min(1, Math.max(0, progress));
+  const eased = 1 - Math.pow(1 - t, 4); // easeOutQuart：先快后慢停稳
+  return start + (end - start) * eased;
+}
+
 // 名单解析：换行/逗号/顿号/分号/空格分隔，去空、去重并报告重复数
 export function parseNames(text) {
   const raw = String(text || '').split(/[\n,，、;；\t ]+/).map((s) => s.trim()).filter(Boolean);
