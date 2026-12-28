@@ -38,7 +38,7 @@
             <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
           </span>
-          <span class="text-zinc-400">{{ strength }}</span>
+          <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('strength', -1, 1, 20)">−</button><span class="w-6 text-center text-zinc-200">{{ strength }}</span><button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('strength', 1, 1, 20)">+</button>
         </label>
         <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
@@ -50,7 +50,7 @@
             <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
           </span>
-          <span class="text-zinc-400">{{ threshold.toFixed(2) }}</span>
+          <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('threshold', -0.05, 0.1, 0.9)">−</button><span class="w-10 text-center text-zinc-200">{{ threshold.toFixed(2) }}</span><button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('threshold', 0.05, 0.1, 0.9)">+</button>
         </label>
         <span class="text-[0.8125rem] text-zinc-500">灵敏度越低检出越多、误检也越多；调低可找回小脸/侧脸</span>
       </div>
@@ -303,7 +303,7 @@ function makeThumb(canvas) {
 function detectFacesTiled(det, canvas) {
   const W = canvas.width, H = canvas.height;
   const regions = [{ x: 0, y: 0, w: W, h: H }];
-  const grids = Math.max(W, H) > 2400 ? [2, 3] : [2];
+  const grids = Math.max(W, H) > 1600 ? [2, 3, 4] : [2, 3];
   for (const g of grids) {
     const tw = W / g, th = H / g, ox = tw * 0.25, oy = th * 0.25;
     for (let i = 0; i < g; i++) for (let j = 0; j < g; j++) {
