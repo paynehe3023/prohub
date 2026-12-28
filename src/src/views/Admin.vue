@@ -5,13 +5,40 @@
     <p v-if="error" class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{{ error }}</p>
     <p v-if="notice" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">{{ notice }}</p>
 
-    <section v-if="!authed" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
+    <section v-if="isResetPage" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white">重置管理员密码</h2>
+      <p v-if="resetState === 'checking'" class="mt-2 text-sm text-slate-500 dark:text-zinc-400">正在校验重置链接…</p>
+      <template v-else-if="resetState === 'invalid'">
+        <p class="mt-2 text-sm text-slate-500 dark:text-zinc-400">{{ resetError }}</p>
+        <a href="/admin" class="btn-ios btn-ios-primary mt-5 justify-center">返回登录重新发送</a>
+      </template>
+      <template v-else-if="resetState === 'done'">
+        <p class="mt-2 text-sm text-slate-500 dark:text-zinc-400">密码已重置，所有已登录会话已失效，请用新密码登录。</p>
+        <a href="/admin" class="btn-ios btn-ios-primary mt-5 justify-center">去登录</a>
+      </template>
+      <form v-else class="mt-5 grid gap-4" @submit.prevent="resetPassword">
+        <p class="text-[0.8125rem] text-slate-500 dark:text-zinc-400">链接有效，设置新密码（至少 10 位、含字母和数字）。重置后所有已登录会话失效。</p>
+        <input v-model="resetPw.next" required type="password" placeholder="新密码（至少 10 位，含字母和数字）" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="new-password" />
+        <input v-model="resetPw.confirm" required type="password" placeholder="再次输入新密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="new-password" />
+        <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '重置中…' : '确认重置' }}</button>
+      </form>
+    </section>
+
+    <section v-else-if="!authed" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
       <h2 class="text-lg font-semibold text-slate-900 dark:text-white">管理员登录</h2>
       <p class="mt-1 text-[0.8125rem] text-slate-500 dark:text-zinc-400">登录一次即可管理统计、内容、通知与系统健康。</p>
-      <form class="mt-5 grid gap-4" @submit.prevent="login">
+      <form v-if="!showForgot" class="mt-5 grid gap-4" @submit.prevent="login">
         <input v-model="cred.username" placeholder="管理员账号" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="username" />
         <input v-model="cred.password" required type="password" placeholder="管理员密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="current-password" />
         <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '登录中…' : '登录' }}</button>
+        <button type="button" class="text-sm text-ios-blue" @click="showForgot = true">忘记密码？用绑定邮箱重置</button>
+      </form>
+      <form v-else class="mt-5 grid gap-4" @submit.prevent="forgotPassword">
+        <p class="text-[0.8125rem] text-slate-500 dark:text-zinc-400">输入管理员绑定邮箱，重置链接会发到该邮箱（30 分钟内有效，只能用一次）。</p>
+        <input v-model="forgotEmail" required type="email" placeholder="绑定邮箱" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="email" />
+        <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '发送中…' : '发送重置链接' }}</button>
+        <button type="button" class="text-sm text-ios-blue" @click="showForgot = false">返回登录</button>
+        <p class="text-[0.75rem] text-zinc-400">收不到邮件时，可在服务器上删除数据卷中的 admin-auth.json 并重启容器，恢复为环境变量里配置的密码。</p>
       </form>
     </section>
 
@@ -142,7 +169,10 @@
           <input v-model="pw.confirm" required type="password" placeholder="再次输入新密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="new-password" />
           <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '修改中…' : '确认修改' }}</button>
         </form>
-        <p class="mt-4 text-[0.75rem] text-zinc-400">忘记新密码时，可在服务器上删除数据卷中的 admin-auth.json 并重启容器，即恢复为环境变量里配置的密码。</p>
+        <p class="mt-4 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
+          绑定邮箱：{{ account.boundEmail || '未绑定' }} · 发信通道：{{ account.mailConfigured ? '已配置，忘记密码可邮件重置' : '未配置' }}
+        </p>
+        <p class="mt-1 text-[0.75rem] text-zinc-400">绑定邮箱由服务器环境变量配置，不能在线修改（防盗号改绑）。忘记密码也可在服务器上删除数据卷中的 admin-auth.json 并重启容器，恢复为环境变量里配置的密码。</p>
       </section>
 
       <!-- 通知管理 -->
@@ -175,6 +205,14 @@ const error = ref('');
 const notice = ref('');
 const cred = ref({ username: '', password: '' });
 const pw = ref({ current: '', next: '', confirm: '' });
+const account = ref({ boundEmail: '', mailConfigured: false });
+const showForgot = ref(false);
+const forgotEmail = ref('');
+const isResetPage = window.location.pathname === '/admin/reset';
+const resetToken = new URLSearchParams(window.location.search).get('token') || '';
+const resetState = ref('checking'); // checking | invalid | form | done
+const resetError = ref('');
+const resetPw = ref({ next: '', confirm: '' });
 const route = useRoute();
 const router = useRouter();
 function tabFromRoute() {
@@ -217,11 +255,12 @@ async function api(path, options = {}) {
 async function loadAll() {
   error.value = '';
   try {
-    const [s, c, h, a] = await Promise.all([
+    const [s, c, h, a, me] = await Promise.all([
       api('/api/admin/stats'), api('/api/admin/content'),
-      api('/api/admin/health'), api('/api/admin/audit'),
+      api('/api/admin/health'), api('/api/admin/audit'), api('/api/admin/me'),
     ]);
     stats.value = s; content.value = c; health.value = h; audit.value = a.records || [];
+    account.value = { boundEmail: me.boundEmail || '', mailConfigured: Boolean(me.mailConfigured) };
   } catch (e) {
     if (authed.value) error.value = e.message;
   }
@@ -237,6 +276,28 @@ async function login() {
   } catch (e) {
     error.value = e.message;
   } finally { busy.value = false; }
+}
+
+async function forgotPassword() {
+  busy.value = true; error.value = ''; notice.value = '';
+  try {
+    const data = await api('/api/admin/forgot-password', {
+      method: 'POST', body: JSON.stringify({ email: forgotEmail.value }),
+    });
+    notice.value = data.message || '如邮箱正确，重置链接已发送，请查收';
+  } catch (e) { error.value = e.message; } finally { busy.value = false; }
+}
+
+async function resetPassword() {
+  error.value = ''; notice.value = '';
+  if (resetPw.value.next !== resetPw.value.confirm) { error.value = '两次输入的新密码不一致'; return; }
+  busy.value = true;
+  try {
+    await api('/api/admin/reset-password', {
+      method: 'POST', body: JSON.stringify({ token: resetToken, newPassword: resetPw.value.next }),
+    });
+    resetState.value = 'done';
+  } catch (e) { error.value = e.message; } finally { busy.value = false; }
 }
 
 async function changePassword() {
@@ -313,11 +374,30 @@ function fmtUptime(sec) {
 const actionLabel = (a) => ({
   login: '管理员登录', 'delete-short': '删除短链', 'close-poll': '关闭投票',
   'delete-poll': '删除投票', 'delete-secret': '删除密信', 'close-room': '关闭剪贴板房间', 'change-password': '修改管理员密码',
+  'forgot-password-sent': '发送密码重置邮件', 'forgot-password-mail-failed': '重置邮件发送失败',
+  'forgot-password-rate-limited': '忘记密码请求限流', 'reset-password': '邮箱重置管理员密码',
 }[a] || a);
 
 onMounted(async () => {
+  if (isResetPage) {
+    try {
+      const data = await api(`/api/admin/reset-token?token=${encodeURIComponent(resetToken)}`);
+      if (data.valid) resetState.value = 'form';
+      else {
+        resetState.value = 'invalid';
+        resetError.value = data.reason === 'expired' ? '重置链接已过期，请返回登录页重新发送。'
+          : data.reason === 'used' ? '重置链接已使用，请返回登录页重新发送。'
+          : '重置链接无效，请返回登录页重新发送。';
+      }
+    } catch {
+      resetState.value = 'invalid';
+      resetError.value = '校验重置链接失败，请稍后再试。';
+    }
+    return;
+  }
   try {
-    await api('/api/admin/me');
+    const me = await api('/api/admin/me');
+    account.value = { boundEmail: me.boundEmail || '', mailConfigured: Boolean(me.mailConfigured) };
     authed.value = true;
     await loadAll();
   } catch { authed.value = false; }

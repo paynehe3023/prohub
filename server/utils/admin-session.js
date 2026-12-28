@@ -39,6 +39,10 @@ function destroySession(req) {
   if (token) sessions.delete(token);
 }
 
+function destroyAllSessions() {
+  sessions.clear();
+}
+
 function destroyOtherSessions(req) {
   const keep = parseCookies(req)[SESSION_COOKIE];
   for (const token of [...sessions.keys()]) if (token !== keep) sessions.delete(token);
@@ -67,6 +71,6 @@ function clearSessionCookie(res) {
 
 module.exports = {
   SESSION_COOKIE, SESSION_TTL, parseCookies,
-  createSession, getSession, destroySession, destroyOtherSessions,
+  createSession, getSession, destroySession, destroyOtherSessions, destroyAllSessions,
   setSessionCookie, clearSessionCookie,
 };
