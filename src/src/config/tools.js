@@ -435,6 +435,18 @@ export const tools = [
     isNew: true,
     keywords: ['键盘测试', '鼠标测试', '屏幕坏点检测', '漏光测试', '刷新率测试', '摄像头测试', '麦克风测试', '扬声器测试', '硬件检测'],
   },
+  {
+    id: 'lottery',
+    mode: 'local',
+    title: '抽奖转盘 / 随机分组 / 投票',
+    desc: '转盘抽奖可设权重、全屏投屏，名单随机分组，投票生成链接二维码分享',
+    category: '协作同步',
+    icon: 'IconGift',
+    route: '/tools/lottery',
+    status: 'online',
+    isNew: true,
+    keywords: ['抽奖转盘', '随机抽奖', '年会抽奖', '随机分组', '在线投票', '投票链接', '今天吃什么', '随机点名'],
+  },
 ];
 
 /**
