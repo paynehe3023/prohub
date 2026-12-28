@@ -1,0 +1,286 @@
+<template>
+  <div class="theme-page mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-ios-blue">proHub Administration</p>
+        <h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">管理后台</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">使用统计 · 内容处置 · 系统健康</p>
+      </div>
+      <div v-if="authed" class="flex gap-2">
+        <a href="/admin/notifications" class="btn-ios btn-ios-glass">通知管理</a>
+        <button type="button" class="btn-ios btn-ios-glass" @click="logout">退出登录</button>
+      </div>
+    </div>
+
+    <p v-if="error" class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{{ error }}</p>
+    <p v-if="notice" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">{{ notice }}</p>
+
+    <section v-if="!authed" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white">管理员登录</h2>
+      <p class="mt-1 text-[0.8125rem] text-slate-500 dark:text-zinc-400">与通知管理同一套管理员账号密码。</p>
+      <form class="mt-5 grid gap-4" @submit.prevent="login">
+        <input v-model="cred.username" placeholder="管理员账号" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="username" />
+        <input v-model="cred.password" required type="password" placeholder="管理员密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="current-password" />
+        <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '登录中…' : '登录' }}</button>
+      </form>
+    </section>
+
+    <template v-else>
+      <div class="mb-5 flex gap-2 overflow-x-auto pb-1">
+        <button v-for="t in tabs" :key="t.id" type="button"
+          class="shrink-0 rounded-full px-4 py-2 text-sm font-medium"
+          :class="tab === t.id ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-slate-600 dark:text-zinc-300'"
+          @click="tab = t.id">{{ t.label }}</button>
+        <button type="button" class="ml-auto shrink-0 rounded-full px-4 py-2 text-sm liquid-glass-inset text-slate-600 dark:text-zinc-300" @click="loadAll">刷新</button>
+      </div>
+
+      <!-- 统计 -->
+      <section v-if="tab === 'stats'" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div v-for="c in statCards" :key="c.label" class="liquid-glass p-4">
+            <p class="text-[0.75rem] text-slate-500 dark:text-zinc-400">{{ c.label }}</p>
+            <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{{ c.value }}</p>
+          </div>
+        </div>
+        <div class="liquid-glass p-5">
+          <h2 class="font-semibold text-slate-900 dark:text-white">近 30 天打开量</h2>
+          <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">按日统计自 {{ stats.since || '—' }} 起积累，此前只有累计数；只记工具打开次数，不记任何个人信息。</p>
+          <div class="mt-4 flex h-28 items-end gap-[3px]">
+            <div v-for="d in stats.series30" :key="d.date" class="group relative flex h-full flex-1 items-end" :title="`${d.date}：${d.total} 次`">
+              <div class="w-full rounded-t bg-ios-blue/80" :style="{ height: barH(d.total) }"></div>
+            </div>
+          </div>
+          <div class="mt-1 flex justify-between text-[0.6875rem] text-zinc-400">
+            <span>{{ stats.series30[0]?.date }}</span><span>{{ stats.series30[stats.series30.length - 1]?.date }}</span>
+          </div>
+        </div>
+        <div class="liquid-glass p-5">
+          <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">工具打开排行（累计）</h2>
+          <div class="space-y-2">
+            <div v-for="tool in statRows" :key="tool.id" class="flex items-center gap-3">
+              <span class="w-36 shrink-0 truncate text-[0.8125rem] text-slate-700 dark:text-zinc-200">{{ tool.title }}</span>
+              <div class="h-4 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div class="h-full rounded-full bg-ios-blue" :style="{ width: rankW(tool.count) }"></div>
+              </div>
+              <span class="w-14 shrink-0 text-right font-mono text-[0.8125rem] text-slate-600 dark:text-zinc-300">{{ tool.count }}</span>
+            </div>
+            <p v-if="!statRows.length" class="py-6 text-center text-sm text-zinc-500">暂无数据</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 内容 -->
+      <section v-else-if="tab === 'content'" class="space-y-4">
+        <div class="liquid-glass p-5">
+          <h2 class="font-semibold text-slate-900 dark:text-white">短链接（{{ content.shortLinks.length }}）</h2>
+          <div class="mt-3 space-y-2">
+            <div v-for="s in content.shortLinks" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+              <span class="font-mono font-semibold text-slate-800 dark:text-zinc-100">/s/{{ s.id }}</span>
+              <span class="max-w-[16rem] truncate text-slate-500 dark:text-zinc-400" :title="s.url">{{ s.host }}</span>
+              <span class="text-zinc-400">{{ fmtTime(s.createdAt) }} · {{ s.clicks }} 次点击</span>
+              <button type="button" class="ml-auto text-red-500" @click="act('删除短链', `/api/admin/short/${s.id}`, 'DELETE')">删除</button>
+            </div>
+            <p v-if="!content.shortLinks.length" class="text-sm text-zinc-500">暂无短链</p>
+          </div>
+        </div>
+
+        <div class="liquid-glass p-5">
+          <h2 class="font-semibold text-slate-900 dark:text-white">投票（{{ content.polls.length }}）</h2>
+          <div class="mt-3 space-y-2">
+            <div v-for="p in content.polls" :key="p.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+              <span class="max-w-[16rem] truncate font-medium text-slate-800 dark:text-zinc-100" :title="p.title">{{ p.title }}</span>
+              <span class="text-zinc-400">{{ p.optionCount }} 选项 · {{ p.totalVotes }} 票 · {{ p.closed ? '已关闭' : '进行中' }} · 截止 {{ fmtTime(p.expiresAt) }}</span>
+              <span class="ml-auto flex gap-3">
+                <button v-if="!p.closed" type="button" class="text-ios-orange" @click="act('关闭投票', `/api/admin/poll/${p.id}/close`, 'POST')">关闭</button>
+                <button type="button" class="text-red-500" @click="act('删除投票', `/api/admin/poll/${p.id}`, 'DELETE')">删除</button>
+              </span>
+            </div>
+            <p v-if="!content.polls.length" class="text-sm text-zinc-500">暂无投票</p>
+          </div>
+        </div>
+
+        <div class="liquid-glass p-5">
+          <h2 class="font-semibold text-slate-900 dark:text-white">加密密信（{{ content.secrets.length }}）</h2>
+          <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">只显示元数据，内容加密存储，后台也看不到。</p>
+          <div class="mt-3 space-y-2">
+            <div v-for="s in content.secrets" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+              <span class="font-mono text-slate-800 dark:text-zinc-100">{{ s.idPrefix }}…</span>
+              <span class="text-zinc-400">{{ fmtTime(s.createdAt) }} · 过期 {{ fmtTime(s.expiresAt) }} · {{ fmtBytes(s.size) }} · {{ s.oneTime ? '一次性' : '多次' }}{{ s.hasPassword ? ' · 带口令' : '' }}</span>
+              <button type="button" class="ml-auto text-red-500" @click="act('删除密信', `/api/admin/secret/${s.id}`, 'DELETE')">删除</button>
+            </div>
+            <p v-if="!content.secrets.length" class="text-sm text-zinc-500">暂无密信</p>
+          </div>
+        </div>
+
+        <div class="liquid-glass p-5">
+          <h2 class="font-semibold text-slate-900 dark:text-white">剪贴板房间（{{ content.rooms.length }}）</h2>
+          <div class="mt-3 space-y-2">
+            <div v-for="r in content.rooms" :key="r.roomId" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+              <span class="font-mono font-semibold text-slate-800 dark:text-zinc-100">{{ r.roomId }}</span>
+              <span class="text-zinc-400">{{ r.clientCount }} 设备 · {{ r.clipCount }} 条内容 · 最近活动 {{ fmtTime(r.lastActivityAt) }}</span>
+              <button type="button" class="ml-auto text-red-500" @click="act('关闭房间', `/api/admin/room/${encodeURIComponent(r.roomId)}/close`, 'POST')">强制关闭</button>
+            </div>
+            <p v-if="!content.rooms.length" class="text-sm text-zinc-500">当前无房间</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 健康 -->
+      <section v-else-if="tab === 'health'" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div v-for="c in healthCards" :key="c.label" class="liquid-glass p-4">
+            <p class="text-[0.75rem] text-slate-500 dark:text-zinc-400">{{ c.label }}</p>
+            <p class="mt-1 truncate text-lg font-bold text-slate-900 dark:text-white" :title="String(c.value)">{{ c.value }}</p>
+          </div>
+        </div>
+        <div class="liquid-glass p-5 text-[0.8125rem] text-slate-600 dark:text-zinc-300">
+          <h2 class="mb-3 font-semibold text-slate-900 dark:text-white">数据存储</h2>
+          <p>短链接：{{ health.counts?.shortLinks ?? '—' }} 条，文件 {{ fmtBytes(health.storage?.shortLinks?.bytes) }}</p>
+          <p class="mt-1">密信：{{ health.counts?.secrets ?? '—' }} 封，{{ health.storage?.secrets?.files ?? '—' }} 个文件共 {{ fmtBytes(health.storage?.secrets?.bytes) }}</p>
+          <p class="mt-1">投票：{{ health.counts?.polls ?? '—' }} 个，{{ health.storage?.polls?.files ?? '—' }} 个文件共 {{ fmtBytes(health.storage?.polls?.bytes) }}</p>
+          <p class="mt-1">剪贴板房间：{{ health.counts?.rooms ?? '—' }} 个（内存中，重启清空）</p>
+        </div>
+      </section>
+
+      <!-- 审计 -->
+      <section v-else class="liquid-glass p-5">
+        <h2 class="mb-3 font-semibold text-slate-900 dark:text-white">操作审计（最近 100 条）</h2>
+        <div class="space-y-1.5 text-[0.8125rem]">
+          <p v-for="(r, i) in audit" :key="i" class="text-slate-600 dark:text-zinc-300">
+            <span class="font-mono text-zinc-400">{{ fmtTime(r.time) }}</span> {{ actionLabel(r.action) }} <span class="font-mono">{{ r.target }}</span>
+          </p>
+          <p v-if="!audit.length" class="text-sm text-zinc-500">暂无记录</p>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { tools } from '../config/tools';
+
+const authed = ref(false);
+const busy = ref(false);
+const error = ref('');
+const notice = ref('');
+const cred = ref({ username: '', password: '' });
+const tab = ref('stats');
+const tabs = [
+  { id: 'stats', label: '使用统计' },
+  { id: 'content', label: '内容管理' },
+  { id: 'health', label: '系统健康' },
+  { id: 'audit', label: '操作审计' },
+];
+const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '' });
+const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [] });
+const health = ref({});
+const audit = ref([]);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Request': '1', ...(options.headers || {}) },
+    ...options,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/admin/login') authed.value = false;
+  if (!res.ok) throw new Error(data.error || `请求失败（${res.status}）`);
+  return data;
+}
+
+async function loadAll() {
+  error.value = '';
+  try {
+    const [s, c, h, a] = await Promise.all([
+      api('/api/admin/stats'), api('/api/admin/content'),
+      api('/api/admin/health'), api('/api/admin/audit'),
+    ]);
+    stats.value = s; content.value = c; health.value = h; audit.value = a.records || [];
+  } catch (e) {
+    if (authed.value) error.value = e.message;
+  }
+}
+
+async function login() {
+  busy.value = true; error.value = '';
+  try {
+    await api('/api/admin/login', { method: 'POST', body: JSON.stringify(cred.value) });
+    authed.value = true;
+    cred.value.password = '';
+    await loadAll();
+  } catch (e) {
+    error.value = e.message;
+  } finally { busy.value = false; }
+}
+
+async function logout() {
+  try { await api('/api/admin/logout', { method: 'POST' }); } catch { /* 本地也退出 */ }
+  authed.value = false;
+}
+
+async function act(label, path, method) {
+  if (!window.confirm(`确定要${label}吗？此操作不可恢复。`)) return;
+  error.value = ''; notice.value = '';
+  try {
+    await api(path, { method });
+    notice.value = `${label}已完成`;
+    await loadAll();
+  } catch (e) { error.value = e.message; }
+}
+
+const statCards = computed(() => [
+  { label: '今日打开', value: stats.value.today },
+  { label: '近 7 天', value: stats.value.last7 },
+  { label: '近 30 天', value: stats.value.last30 },
+  { label: '累计打开', value: stats.value.total },
+]);
+const titleOf = (id) => tools.find((t) => t.id === id)?.title || id;
+const statRows = computed(() => {
+  const seen = new Set((stats.value.tools || []).map((t) => t.id));
+  const all = [...(stats.value.tools || [])];
+  for (const t of tools) if (!seen.has(t.id)) all.push({ id: t.id, count: 0 });
+  return all.map((t) => ({ ...t, title: titleOf(t.id) })).sort((a, b) => b.count - a.count);
+});
+const maxCount = computed(() => Math.max(1, ...statRows.value.map((r) => r.count)));
+const rankW = (c) => `${Math.max(1, Math.round((c / maxCount.value) * 100))}%`;
+const maxDay = computed(() => Math.max(1, ...(stats.value.series30 || []).map((d) => d.total)));
+const barH = (v) => `${Math.max(3, Math.round((v / maxDay.value) * 100))}%`;
+
+const healthCards = computed(() => [
+  { label: '视频 Worker', value: health.value.worker ? '正常' : '不可用' },
+  { label: '进程运行时长', value: fmtUptime(health.value.uptimeSec) },
+  { label: '内存占用', value: health.value.memoryMB ? `${health.value.memoryMB} MB` : '—' },
+  { label: 'Node / 版本', value: `${health.value.node || '—'} / v${health.value.version || '—'}` },
+  { label: '构建 Commit', value: health.value.commit || '—' },
+]);
+
+function fmtTime(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('zh-CN', { hour12: false });
+}
+function fmtBytes(n) {
+  if (!Number.isFinite(n)) return '—';
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(1)} MB`;
+}
+function fmtUptime(sec) {
+  if (!Number.isFinite(sec)) return '—';
+  const d = Math.floor(sec / 86400); const h = Math.floor((sec % 86400) / 3600); const m = Math.floor((sec % 3600) / 60);
+  return d ? `${d} 天 ${h} 小时` : h ? `${h} 小时 ${m} 分` : `${m} 分钟`;
+}
+const actionLabel = (a) => ({
+  login: '管理员登录', 'delete-short': '删除短链', 'close-poll': '关闭投票',
+  'delete-poll': '删除投票', 'delete-secret': '删除密信', 'close-room': '关闭剪贴板房间',
+}[a] || a);
+
+onMounted(async () => {
+  try {
+    await api('/api/admin/me');
+    authed.value = true;
+    await loadAll();
+  } catch { authed.value = false; }
+});
+</script>

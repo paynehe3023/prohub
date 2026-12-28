@@ -1094,8 +1094,21 @@ function registerClipboardRealtime(app, httpServer) {
   });
 }
 
+function listRooms() {
+  return [...rooms.values()].map((room) => ({
+    roomId: room.roomId, mode: room.mode, clipCount: room.clips.length,
+    clientCount: room.devices.size || room.clients.size + room.socketClients.size,
+    lastActivityAt: room.lastActivityAt, expiresAt: room.expiresAt,
+  })).sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+}
+function closeRoomAdmin(roomId) {
+  return destroyRoom(roomId, '管理员已关闭该房间');
+}
+
 module.exports = {
   registerClipboardRealtime,
   normalizeRoomId,
   parseTtlMinutes,
+  listRooms,
+  closeRoomAdmin,
 };

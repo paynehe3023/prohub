@@ -116,6 +116,10 @@ module.exports = function seoPrerender(req, res, next) {
   if (!BOT_RE.test(ua) || req.method !== 'GET') return next();
   res.set('Vary', 'User-Agent');
   const path = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    return res.status(404).type('html').send('<!DOCTYPE html><html><head><meta name="robots" content="noindex, nofollow"><title>Not Found</title></head><body>Not Found</body></html>');
+  }
   if (path === '/' || path === '') {
     return res.type('html').send(homePage());
   }
