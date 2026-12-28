@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import Home from '../views/Home.vue';
 import Notifications from '../views/Notifications.vue';
-import AdminNotifications from '../views/AdminNotifications.vue';
 
 const routes = [
   {
@@ -59,11 +58,12 @@ const routes = [
   {
     path: '/admin/notifications',
     name: 'AdminNotifications',
-    component: AdminNotifications,
+    component: () => import('../views/Admin.vue'),
     meta: {
       title: '通知管理 - proHub',
       description: 'proHub 通知管理页面。',
-      keywords: '通知管理,proHub',
+      noindex: true,
+      noPreload: true,
     },
   },
   {

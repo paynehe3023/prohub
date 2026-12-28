@@ -4,26 +4,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { verifyAdminPassword, setAdminPassword, adminConfigured, hasCustomPassword, passwordStrengthError } = require('../utils/admin-auth');
 const { createResetToken, checkResetToken, consumeResetToken, boundEmail, maskEmail, mailConfigured, sendResetMail } = require('../utils/admin-reset');
+const adminSession = require('../utils/admin-session');
 
 // 管理后台 MVP：统计看板 + 内容处置 + 系统健康。
 // 复用现有管理员账号（ADMIN_USERNAME / ADMIN_PASSWORD，与通知管理、
 // 短链/密信/投票管理员删除通道同一套），不新设密码。
 // 会话：随机令牌存服务端内存，httpOnly cookie；重启后需重新登录。
-const SESSION_COOKIE = 'prohub_admin_session';
-const SESSION_TTL = 8 * 60 * 60 * 1000;
 const AUDIT_FILE = process.env.ADMIN_AUDIT_FILE || path.join(__dirname, '..', 'data', 'admin-audit.jsonl');
-const sessions = new Map();
 const loginFails = new Map(); // ip -> { count, lockedUntil }
-
-function parseCookies(req) {
-  return Object.fromEntries(String(req.headers.cookie || '').split(';').filter(Boolean).map((part) => {
-    const i = part.indexOf('=');
-    if (i < 0) return [part.trim(), ''];
-    const key = part.slice(0, i).trim();
-    const raw = part.slice(i + 1).trim();
-    try { return [key, decodeURIComponent(raw)]; } catch { return [key, raw]; }
-  }));
-}
 
 function timingEqual(given, expected) {
   const a = Buffer.from(String(given || ''));
@@ -74,17 +62,15 @@ function createAdminRouter(deps) {
   const router = express.Router();
 
   function requireAdmin(req, res, next) {
-    const token = parseCookies(req)[SESSION_COOKIE];
-    const session = token && sessions.get(token);
-    if (!session || session.expiresAt <= Date.now()) {
-      if (token) sessions.delete(token);
+    const session = adminSession.getSession(req);
+    if (!session) {
       return res.status(401).json({ ok: false, error: '需要管理员登录' });
     }
     // CSRF 双保险：SameSite=Strict 之外，写操作必须带自定义头（跨站表单带不了）
     if (req.method !== 'GET' && req.headers['x-admin-request'] !== '1') {
       return res.status(403).json({ ok: false, error: '请求来源校验失败' });
     }
-    session.expiresAt = Date.now() + SESSION_TTL;
+    req.admin = { username: session.username };
     return next();
   }
 
@@ -107,21 +93,15 @@ function createAdminRouter(deps) {
       return res.status(401).json({ ok: false, error: '账号或密码错误' });
     }
     loginFails.delete(ip);
-    const token = crypto.randomBytes(32).toString('hex');
-    sessions.set(token, { expiresAt: Date.now() + SESSION_TTL });
-    const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https';
-    res.setHeader('Set-Cookie', [
-      `${SESSION_COOKIE}=${token}`, 'HttpOnly', 'SameSite=Strict', 'Path=/api/admin',
-      `Max-Age=${Math.floor(SESSION_TTL / 1000)}`, ...(secure ? ['Secure'] : []),
-    ].join('; '));
+    const token = adminSession.createSession(username);
+    adminSession.setSessionCookie(res, req, token);
     audit('login', ip);
     res.json({ ok: true });
   });
 
   router.post('/admin/logout', requireAdmin, (req, res) => {
-    const token = parseCookies(req)[SESSION_COOKIE];
-    if (token) sessions.delete(token);
-    res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=0`);
+    adminSession.destroySession(req);
+    adminSession.clearSessionCookie(res);
     res.json({ ok: true });
   });
 
@@ -195,7 +175,7 @@ function createAdminRouter(deps) {
     }
     consumeResetToken(token);
     resetFails.delete(ip);
-    sessions.clear(); // 全部会话失效
+    adminSession.destroyAllSessions(); // 全部会话失效
     audit('reset-password', ip);
     res.json({ ok: true });
   });
@@ -229,8 +209,7 @@ function createAdminRouter(deps) {
     }
     changeFails.delete(ip);
     // 其它会话失效，当前会话保留
-    const keep = parseCookies(req)[SESSION_COOKIE];
-    for (const token of [...sessions.keys()]) if (token !== keep) sessions.delete(token);
+    adminSession.destroyOtherSessions(req);
     audit('change-password', ip);
     res.json({ ok: true });
   });
