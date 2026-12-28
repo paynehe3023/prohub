@@ -423,18 +423,6 @@ export const tools = [
     isNew: true,
     keywords: ['流程图', '拖拽画图', '在线画流程图', '架构图', '组织架构图', 'mermaid', '时序图', '甘特图', '思维导图', 'ER图', 'mermaid在线编辑器'],
   },
-  {
-    id: 'hardware-test',
-    mode: 'local',
-    title: '硬件检测套件',
-    desc: '键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传',
-    category: '开发运维',
-    icon: 'IconKeyboard',
-    route: '/tools/hardware-test',
-    status: 'online',
-    isNew: true,
-    keywords: ['键盘测试', '鼠标测试', '屏幕坏点检测', '漏光测试', '刷新率测试', '摄像头测试', '麦克风测试', '扬声器测试', '硬件检测'],
-  },
 ];
 
 /**
@@ -442,9 +430,9 @@ export const tools = [
  */
 export const categories = [
   { id: 'all',       label: '全部' },
-  { id: '协作同步',   label: '协作同步' },
-  { id: '媒体/去水印', label: '媒体/去水印' },
-  { id: '开发运维',   label: '开发运维' },
+  { id: '协作同步',   label: '文件与同步' },
+  { id: '媒体/去水印', label: '图片视频' },
+  { id: '开发运维',   label: '开发与运维' },
   { id: '文本处理',   label: '文本处理' },
   { id: '实用计算',   label: '实用计算' },
 ];

@@ -25,6 +25,13 @@
           <IconBrandGithub class="w-4 h-4" /> GitHub
         </a>
       </div>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <span class="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />热门</span>
+        <router-link v-for="tool in hotTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
+          class="px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-[0.8125rem] font-semibold shadow-sm active:scale-[0.96] transition">
+          {{ tool.short }}
+        </router-link>
+      </div>
     </div>
   </section>
 
@@ -91,9 +98,9 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useHead } from '@vueuse/head';
-import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile } from '@tabler/icons-vue';
+import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
 import ToolCard from '../components/ToolCard.vue';
 useHead({ title: 'proHub - 全能在线工具箱' });
@@ -108,7 +115,30 @@ function selectCategory(id, event) {
     row.scrollTo({ left: btn.offsetLeft - (row.clientWidth - btn.clientWidth) / 2, behavior: 'smooth' });
   }
 }
-const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
+const HOT_TOOLS = [
+  { id: 'media-downloader', short: '无水印解析' },
+  { id: 'photo-bg-changer', short: '证件照' },
+  { id: 'privacy-mask', short: '截图打码' },
+  { id: 'realtime-clipboard', short: '极速剪贴板' },
+];
+const hotTools = computed(() => HOT_TOOLS.map((h) => { const t = tools.find((x) => x.id === h.id); return t && { ...t, short: h.short }; }).filter(Boolean));
+// 工具墙按使用量排序（/api/stats），无数据时保持配置顺序
+const usageCounts = ref({});
+onMounted(async () => {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    if (data?.ok && Array.isArray(data.tools)) {
+      usageCounts.value = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
+    }
+  } catch {}
+});
+const filteredTools = computed(() => {
+  const list = getToolsByCategory(activeCategory.value);
+  const counts = usageCounts.value;
+  if (!Object.keys(counts).length) return list;
+  return [...list].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+});
 const RECENT_KEY = 'prohub-recent-tools';
 const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
 const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));
