@@ -89,8 +89,7 @@
       <!-- 内容 -->
       <section v-else-if="tab === 'content'" class="space-y-4">
         <div class="liquid-glass p-5">
-          <h2 class="font-semibold text-slate-900 dark:text-white">短链接（{{ content.shortLinks.length }}）</h2>
-          <p v-if="content.truncated?.shortLinks" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.shortLinks }} 条，仅显示最近 200 条（已截断）</p>
+          <h2 class="font-semibold text-slate-900 dark:text-white">短链接（{{ content.totals?.shortLinks ?? content.shortLinks.length }}）</h2>
           <div class="mt-3 space-y-2">
             <div v-for="s in content.shortLinks" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span class="font-mono font-semibold text-slate-800 dark:text-zinc-100">/s/{{ s.id }}</span>
@@ -100,11 +99,15 @@
             </div>
             <p v-if="!content.shortLinks.length" class="text-sm text-zinc-500">暂无短链</p>
           </div>
+          <div v-if="content.pagination?.shortLinks" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page <= 1" @click="changeContentPage('shortLinks', -1)">上一页</button>
+            <span>第 { content.pagination.shortLinks.page } / { content.pagination.shortLinks.totalPages } 页 · 共 { content.pagination.shortLinks.total } 条</span>
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page >= content.pagination.shortLinks.totalPages" @click="changeContentPage('shortLinks', 1)">下一页</button>
+          </div>
         </div>
 
         <div class="liquid-glass p-5">
-          <h2 class="font-semibold text-slate-900 dark:text-white">投票（{{ content.polls.length }}）</h2>
-          <p v-if="content.truncated?.polls" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.polls }} 条，仅显示最近 200 条（已截断）</p>
+          <h2 class="font-semibold text-slate-900 dark:text-white">投票（{{ content.totals?.polls ?? content.polls.length }}）</h2>
           <div class="mt-3 space-y-2">
             <div v-for="p in content.polls" :key="p.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span class="max-w-[16rem] truncate font-medium text-slate-800 dark:text-zinc-100" :title="p.title">{{ p.title }}</span>
@@ -116,11 +119,15 @@
             </div>
             <p v-if="!content.polls.length" class="text-sm text-zinc-500">暂无投票</p>
           </div>
+          <div v-if="content.pagination?.polls" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page <= 1" @click="changeContentPage('polls', -1)">上一页</button>
+            <span>第 { content.pagination.polls.page } / { content.pagination.polls.totalPages } 页 · 共 { content.pagination.polls.total } 条</span>
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page >= content.pagination.polls.totalPages" @click="changeContentPage('polls', 1)">下一页</button>
+          </div>
         </div>
 
         <div class="liquid-glass p-5">
-          <h2 class="font-semibold text-slate-900 dark:text-white">加密密信（{{ content.secrets.length }}）</h2>
-          <p v-if="content.truncated?.secrets" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.secrets }} 条，仅显示最近 200 条（已截断）</p>
+          <h2 class="font-semibold text-slate-900 dark:text-white">加密密信（{{ content.totals?.secrets ?? content.secrets.length }}）</h2>
           <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">只显示元数据，内容加密存储，后台也看不到。</p>
           <div class="mt-3 space-y-2">
             <div v-for="s in content.secrets" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
@@ -129,6 +136,11 @@
               <button type="button" class="ml-auto text-red-500" @click="act('删除密信', `/api/admin/secret/${s.id}`, 'DELETE')">删除</button>
             </div>
             <p v-if="!content.secrets.length" class="text-sm text-zinc-500">暂无密信</p>
+          </div>
+          <div v-if="content.pagination?.secrets" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page <= 1" @click="changeContentPage('secrets', -1)">上一页</button>
+            <span>第 { content.pagination.secrets.page } / { content.pagination.secrets.totalPages } 页 · 共 { content.pagination.secrets.total } 条</span>
+            <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page >= content.pagination.secrets.totalPages" @click="changeContentPage('secrets', 1)">下一页</button>
           </div>
         </div>
 
@@ -245,7 +257,9 @@ const tabs = [
   { id: 'account', label: '修改密码' },
 ];
 const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '' });
-const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [] });
+const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [], totals: {}, pagination: null });
+const contentPages = ref({ shortLinks: 1, polls: 1, secrets: 1 });
+const CONTENT_PAGE_SIZE = 50;
 const health = ref({});
 const audit = ref([]);
 
@@ -261,11 +275,35 @@ async function api(path, options = {}) {
   return data;
 }
 
+async function loadContent() {
+  const q = new URLSearchParams({
+    pageSize: String(CONTENT_PAGE_SIZE),
+    shortLinksPage: String(contentPages.value.shortLinks),
+    pollsPage: String(contentPages.value.polls),
+    secretsPage: String(contentPages.value.secrets),
+  });
+  const c = await api(`/api/admin/content?${q}`);
+  content.value = c;
+  // 后端会把越界页码夹回最后一页，同步本地页码（删空最后一页时自动回退）
+  if (c.pagination) {
+    for (const key of Object.keys(contentPages.value)) {
+      if (c.pagination[key]) contentPages.value[key] = c.pagination[key].page;
+    }
+  }
+  return c;
+}
+
+async function changeContentPage(key, delta) {
+  contentPages.value[key] = Math.max(1, contentPages.value[key] + delta);
+  error.value = '';
+  try { await loadContent(); } catch (e) { if (authed.value) error.value = e.message; }
+}
+
 async function loadAll() {
   error.value = '';
   try {
     const [s, c, h, a, me] = await Promise.all([
-      api('/api/admin/stats'), api('/api/admin/content'),
+      api('/api/admin/stats'), loadContent(),
       api('/api/admin/health'), api('/api/admin/audit'), api('/api/admin/me'),
     ]);
     stats.value = s; content.value = c; health.value = h; audit.value = a.records || [];

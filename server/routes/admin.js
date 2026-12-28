@@ -259,21 +259,36 @@ function createAdminRouter(deps) {
     });
   });
 
-  router.get('/admin/content', requireAdmin, (_req, res) => {
-    const allShort = deps.shortLink.listEntries();
-    const allPolls = deps.poll.listEntries();
-    const allSecrets = deps.secret.listMeta();
+  router.get('/admin/content', requireAdmin, (req, res) => {
+    // 分页：page/pageSize 为三类列表的默认值（pageSize 默认 50、上限 200），
+    // 也可按类覆盖，如 shortLinksPage / pollsPage / secretsPage（及对应 PageSize），
+    // 前端三类列表各自翻页互不影响。
+    const clampInt = (v, fallback, min, max) => {
+      const n = Number.parseInt(v, 10);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+    };
+    const paginate = (all, pageParam, sizeParam) => {
+      const pageSize = clampInt(req.query[sizeParam] ?? req.query.pageSize, 50, 1, 200);
+      const total = all.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const page = Math.min(clampInt(req.query[pageParam] ?? req.query.page, 1, 1, Number.MAX_SAFE_INTEGER), totalPages);
+      const start = (page - 1) * pageSize;
+      return { items: all.slice(start, start + pageSize), page, pageSize, total, totalPages };
+    };
+    const shortLinks = paginate(deps.shortLink.listEntries(), 'shortLinksPage', 'shortLinksPageSize');
+    const polls = paginate(deps.poll.listEntries(), 'pollsPage', 'pollsPageSize');
+    const secrets = paginate(deps.secret.listMeta(), 'secretsPage', 'secretsPageSize');
     res.json({
       ok: true,
-      shortLinks: allShort.slice(0, 200),
-      polls: allPolls.slice(0, 200),
-      secrets: allSecrets.slice(0, 200),
-      truncated: {
-        shortLinks: allShort.length > 200,
-        polls: allPolls.length > 200,
-        secrets: allSecrets.length > 200,
+      shortLinks: shortLinks.items,
+      polls: polls.items,
+      secrets: secrets.items,
+      totals: { shortLinks: shortLinks.total, polls: polls.total, secrets: secrets.total },
+      pagination: {
+        shortLinks: { page: shortLinks.page, pageSize: shortLinks.pageSize, total: shortLinks.total, totalPages: shortLinks.totalPages },
+        polls: { page: polls.page, pageSize: polls.pageSize, total: polls.total, totalPages: polls.totalPages },
+        secrets: { page: secrets.page, pageSize: secrets.pageSize, total: secrets.total, totalPages: secrets.totalPages },
       },
-      totals: { shortLinks: allShort.length, polls: allPolls.length, secrets: allSecrets.length },
       rooms: deps.clipboard.listRooms(),
     });
   });

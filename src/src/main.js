@@ -1,4 +1,4 @@
-import { createApp } from 'vue';
+import { createApp, watch, nextTick } from 'vue';
 import { createHead } from '@vueuse/head';
 import App from './App.vue';
 import router from './router';
@@ -17,5 +17,10 @@ const head = createHead();
 app.use(router);
 app.use(head);
 app.mount('#app');
-import('./lib/dom-translate').then((m) => m.applyDomTranslation());
-router.afterEach(() => { import('./lib/dom-translate').then((m) => setTimeout(() => m.applyDomTranslation(), 50)); });
+import { lang } from './lib/i18n';
+document.documentElement.lang = lang.value === 'zh' ? 'zh-CN' : 'en';
+const syncTranslation = () => import('./lib/dom-translate').then((m) => m.syncDomTranslation());
+syncTranslation();
+// 语言响应式切换：等 Vue 用新语言重渲染框架文案后，再启停 DOM 翻译，不刷新页面
+watch(lang, () => nextTick(() => setTimeout(syncTranslation, 0)));
+router.afterEach(() => { setTimeout(syncTranslation, 50); });

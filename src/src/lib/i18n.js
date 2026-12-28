@@ -4,8 +4,8 @@ export const lang = ref((() => { try { return localStorage.getItem('prohub-lang'
 export function toggleLang() {
   lang.value = lang.value === 'zh' ? 'en' : 'zh';
   try { localStorage.setItem('prohub-lang', lang.value); } catch {}
-  // 切换语言后刷新页面，确保全站文案干净切换
-  window.location.reload();
+  // 不刷新页面：main.js watch lang 后启停 DOM 翻译，工具页状态保留
+  document.documentElement.lang = lang.value === 'zh' ? 'zh-CN' : 'en';
 }
 const UI = {
   searchPlaceholder: ['找不到？点击搜一搜', 'Search tools (Ctrl+K)'],
