@@ -27,10 +27,10 @@
             @click="emoji = e">{{ e }}</button>
         </template>
       </div>
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div class="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2">
         <label v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
-          <span class="relative inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
+          <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
             :aria-valuemin="1" :aria-valuemax="20" :aria-valuenow="strength"
             @pointerdown="startSlider($event, 'strength', 1, 20, 1)"
             @keydown.left.prevent="nudgeSlider('strength', -1, 1, 20)" @keydown.right.prevent="nudgeSlider('strength', 1, 1, 20)">
@@ -42,7 +42,7 @@
         </label>
         <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
-          <span class="relative inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
+          <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
             :aria-valuemin="0.1" :aria-valuemax="0.9" :aria-valuenow="threshold"
             @pointerdown="startSlider($event, 'threshold', 0.1, 0.9, 0.05)"
             @keydown.left.prevent="nudgeSlider('threshold', -0.05, 0.1, 0.9)" @keydown.right.prevent="nudgeSlider('threshold', 0.05, 0.1, 0.9)">
@@ -166,7 +166,7 @@ const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
 const emoji = ref('🙈');
 const strength = ref(10);
-const threshold = ref(0.35);
+const threshold = ref(0.25);
 // 自定义滑杆：原生 range 在部分环境鼠标拖拽失效，改 pointer 事件自绘
 const sliderRefs = { strength, threshold };
 function setSlider(name, value, min, max, step) {
@@ -232,9 +232,9 @@ async function ensureDetector() {
       const vision = await import('@mediapipe/tasks-vision');
       const fileset = await vision.FilesetResolver.forVisionTasks('/mediapipe/wasm');
       const opts = (delegate) => ({
-        baseOptions: { modelAssetPath: '/mediapipe/blaze_face_full_range.tflite', delegate },
+        baseOptions: { modelAssetPath: '/mediapipe/blaze_face_short_range.tflite', delegate },
         runningMode: 'IMAGE',
-        minDetectionConfidence: 0.1,
+        minDetectionConfidence: 0.15,
       });
       try {
         detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU'));
