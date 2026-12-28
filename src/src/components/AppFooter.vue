@@ -18,7 +18,7 @@
         </div>
         <div>
           <h4 class="font-semibold text-[0.75rem] text-slate-700 dark:text-zinc-300 mb-2 text-glass-sm">免责声明</h4>
-          <p class="text-[0.6875rem] text-slate-500 dark:text-zinc-500 leading-relaxed text-glass-sm">仅供学习交流使用，请勿用于商业或侵权用途。</p>
+          <p class="text-[0.6875rem] text-slate-500 dark:text-zinc-500 leading-relaxed text-glass-sm">本站工具仅供合法用途，请勿用于商业、侵权或违法活动；上传文件请确保你有权处理。服务器不保留上传内容。发现违法或侵权内容，请通过站内反馈举报，核实后将及时删除并配合有关部门处理。</p>
         </div>
       </div>
       <div class="mt-5 pt-4 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
