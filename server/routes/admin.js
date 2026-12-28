@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { verifyAdminPassword, setAdminPassword, adminConfigured, hasCustomPassword, passwordStrengthError } = require('../utils/admin-auth');
 
 // 管理后台 MVP：统计看板 + 内容处置 + 系统健康。
 // 复用现有管理员账号（ADMIN_USERNAME / ADMIN_PASSWORD，与通知管理、
@@ -88,15 +89,14 @@ function createAdminRouter(deps) {
 
   router.post('/admin/login', async (req, res) => {
     const username = String(process.env.ADMIN_USERNAME || '').trim();
-    const password = String(process.env.ADMIN_PASSWORD || '');
-    if (!password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
+    if (!adminConfigured()) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
     const ip = clientIp(req);
     const fail = loginFails.get(ip);
     if (fail && fail.lockedUntil > Date.now()) {
       return res.status(429).json({ ok: false, error: '登录失败次数过多，请 10 分钟后再试' });
     }
     const userOk = !username || timingEqual(String(req.body?.username || '').trim(), username);
-    const passOk = timingEqual(req.body?.password, password);
+    const passOk = verifyAdminPassword(req.body?.password);
     if (!userOk || !passOk) {
       const rec = fail && fail.lockedUntil <= Date.now() ? fail : { count: 0, lockedUntil: 0 };
       rec.count += 1;
@@ -124,7 +124,42 @@ function createAdminRouter(deps) {
     res.json({ ok: true });
   });
 
-  router.get('/admin/me', requireAdmin, (_req, res) => res.json({ ok: true }));
+  router.get('/admin/me', requireAdmin, (_req, res) => res.json({ ok: true, customPassword: hasCustomPassword() }));
+
+  // 修改密码：新密码 scrypt 哈希存数据卷，登录优先校验哈希；
+  // 忘记新密码时删数据卷 admin-auth.json 重启即恢复环境变量密码。
+  const changeFails = new Map();
+  router.post('/admin/change-password', requireAdmin, async (req, res) => {
+    const ip = clientIp(req);
+    const fail = changeFails.get(ip);
+    if (fail && fail.lockedUntil > Date.now()) {
+      return res.status(429).json({ ok: false, error: '尝试次数过多，请 10 分钟后再试' });
+    }
+    const current = String(req.body?.currentPassword ?? '');
+    const next = String(req.body?.newPassword ?? '');
+    if (!verifyAdminPassword(current)) {
+      const rec = fail && fail.lockedUntil <= Date.now() ? fail : { count: 0, lockedUntil: 0 };
+      rec.count += 1;
+      if (rec.count >= 5) { rec.lockedUntil = Date.now() + 10 * 60 * 1000; rec.count = 0; }
+      changeFails.set(ip, rec);
+      await new Promise((r) => setTimeout(r, 500));
+      return res.status(401).json({ ok: false, error: '当前密码不正确' });
+    }
+    const strengthError = passwordStrengthError(next);
+    if (strengthError) return res.status(400).json({ ok: false, error: strengthError });
+    if (next === current) return res.status(400).json({ ok: false, error: '新密码不能与当前密码相同' });
+    try {
+      setAdminPassword(next);
+    } catch {
+      return res.status(500).json({ ok: false, error: '保存新密码失败，请稍后再试' });
+    }
+    changeFails.delete(ip);
+    // 其它会话失效，当前会话保留
+    const keep = parseCookies(req)[SESSION_COOKIE];
+    for (const token of [...sessions.keys()]) if (token !== keep) sessions.delete(token);
+    audit('change-password', ip);
+    res.json({ ok: true });
+  });
 
   router.get('/admin/stats', requireAdmin, (_req, res) => {
     const stats = deps.stats.getStats();

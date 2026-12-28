@@ -142,6 +142,19 @@
         </div>
       </section>
 
+      <!-- 修改密码 -->
+      <section v-else-if="tab === 'account'" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">修改管理员密码</h2>
+        <p class="mt-1 text-[0.8125rem] text-slate-500 dark:text-zinc-400">新密码至少 10 位、含字母和数字；与通知管理共用同一密码，改完同步生效。修改后其它登录会话失效，当前会话保留。</p>
+        <form class="mt-5 grid gap-4" @submit.prevent="changePassword">
+          <input v-model="pw.current" required type="password" placeholder="当前密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="current-password" />
+          <input v-model="pw.next" required type="password" placeholder="新密码（至少 10 位，含字母和数字）" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="new-password" />
+          <input v-model="pw.confirm" required type="password" placeholder="再次输入新密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="new-password" />
+          <button type="submit" :disabled="busy" class="btn-ios btn-ios-primary justify-center">{{ busy ? '修改中…' : '确认修改' }}</button>
+        </form>
+        <p class="mt-4 text-[0.75rem] text-zinc-400">忘记新密码时，可在服务器上删除数据卷中的 admin-auth.json 并重启容器，即恢复为环境变量里配置的密码。</p>
+      </section>
+
       <!-- 审计 -->
       <section v-else class="liquid-glass p-5">
         <h2 class="mb-3 font-semibold text-slate-900 dark:text-white">操作审计（最近 100 条）</h2>
@@ -165,12 +178,14 @@ const busy = ref(false);
 const error = ref('');
 const notice = ref('');
 const cred = ref({ username: '', password: '' });
+const pw = ref({ current: '', next: '', confirm: '' });
 const tab = ref('stats');
 const tabs = [
   { id: 'stats', label: '使用统计' },
   { id: 'content', label: '内容管理' },
   { id: 'health', label: '系统健康' },
   { id: 'audit', label: '操作审计' },
+  { id: 'account', label: '修改密码' },
 ];
 const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '' });
 const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [] });
@@ -212,6 +227,20 @@ async function login() {
   } catch (e) {
     error.value = e.message;
   } finally { busy.value = false; }
+}
+
+async function changePassword() {
+  error.value = ''; notice.value = '';
+  if (pw.value.next !== pw.value.confirm) { error.value = '两次输入的新密码不一致'; return; }
+  busy.value = true;
+  try {
+    await api('/api/admin/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword: pw.value.current, newPassword: pw.value.next }),
+    });
+    pw.value = { current: '', next: '', confirm: '' };
+    notice.value = '密码已修改，下次登录请用新密码（通知管理同步生效）';
+  } catch (e) { error.value = e.message; } finally { busy.value = false; }
 }
 
 async function logout() {
@@ -273,7 +302,7 @@ function fmtUptime(sec) {
 }
 const actionLabel = (a) => ({
   login: '管理员登录', 'delete-short': '删除短链', 'close-poll': '关闭投票',
-  'delete-poll': '删除投票', 'delete-secret': '删除密信', 'close-room': '关闭剪贴板房间',
+  'delete-poll': '删除投票', 'delete-secret': '删除密信', 'close-room': '关闭剪贴板房间', 'change-password': '修改管理员密码',
 }[a] || a);
 
 onMounted(async () => {

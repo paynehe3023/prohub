@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { verifyAdminPassword, adminConfigured } = require('../utils/admin-auth');
 
 const router = express.Router();
 const DATA_DIR = path.join(__dirname, '..', 'data');
@@ -85,14 +86,11 @@ function requireMaintainer(req, res, next) {
 
 router.post('/admin/notifications/login', (req, res) => {
   const username = String(process.env.ADMIN_USERNAME || '').trim();
-  const password = String(process.env.ADMIN_PASSWORD || '');
-  if (!username || !password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
+  if (!username || !adminConfigured()) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
   const givenUser = Buffer.from(String(req.body?.username || ''));
-  const givenPass = Buffer.from(String(req.body?.password || ''));
   const userBuf = Buffer.from(username);
-  const passBuf = Buffer.from(password);
   const userOk = givenUser.length === userBuf.length && crypto.timingSafeEqual(givenUser, userBuf);
-  const passOk = givenPass.length === passBuf.length && crypto.timingSafeEqual(givenPass, passBuf);
+  const passOk = verifyAdminPassword(req.body?.password);
   if (!userOk || !passOk) {
     return res.status(401).json({ ok: false, error: '账号或密码错误' });
   }

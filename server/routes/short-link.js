@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { verifyAdminPassword, adminConfigured } = require('../utils/admin-auth');
 
 const router = express.Router();
 
@@ -133,11 +134,8 @@ function redirectHandler(req, res) {
 
 // 运营者处置通道：接到举报时凭管理员密码删除指定短链
 router.delete('/short/:id/admin', (req, res) => {
-  const password = String(process.env.ADMIN_PASSWORD || '');
-  if (!password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
-  const given = Buffer.from(String(req.headers['x-admin-password'] || ''));
-  const expected = Buffer.from(password);
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+  if (!adminConfigured()) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
+  if (!verifyAdminPassword(req.headers['x-admin-password'])) {
     return res.status(403).json({ ok: false, error: '管理员密码不正确' });
   }
   if (!store.delete(req.params.id)) return res.status(404).json({ ok: false, error: '短链不存在或已失效' });
