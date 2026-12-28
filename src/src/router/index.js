@@ -366,6 +366,12 @@ const routes = [
     meta: { title: '硬件检测套件 - 键盘/鼠标/屏幕/摄像头在线测试 - proHub', description: '在线硬件检测：键盘连击与冲键、鼠标按键滚轮与点击速度、屏幕坏点漏光与刷新率实测、摄像头麦克风扬声器测试、系统信息报告，纯前端本地运行不上传。', keywords: '键盘测试,鼠标测试,屏幕坏点检测,漏光测试,刷新率测试,摄像头测试,麦克风测试,硬件检测' },
   },
   {
+    path: '/tools/lottery',
+    name: 'Lottery',
+    component: () => import('../views/tools/Lottery.vue'),
+    meta: { title: '抽奖转盘 / 随机分组 / 投票 - 年会抽奖在线工具 - proHub', description: '免费抽奖转盘：选项可设权重、全屏投屏、抽中移除、分享链接；名单随机分组复制导出；在线投票生成链接和二维码，实时看结果。', keywords: '抽奖转盘,随机抽奖,年会抽奖,随机分组,在线投票,今天吃什么' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),

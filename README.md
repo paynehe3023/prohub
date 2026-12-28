@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 36 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 37 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-36-green)
+![Tools](https://img.shields.io/badge/tools-37-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
