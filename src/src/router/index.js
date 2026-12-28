@@ -348,6 +348,12 @@ const routes = [
     meta: { title: '照片隐私清理 - EXIF 定位清除 - proHub', description: '查看照片 EXIF 里的 GPS 定位、拍摄时间与设备信息，无损清除元数据或仅清定位，批量打包导出并自动复检，纯前端本地处理不上传。', keywords: 'exif清除,照片定位清除,gps清除,exif查看,照片隐私,去除定位信息' },
   },
   {
+    path: '/tools/face-blur',
+    name: 'FaceBlur',
+    component: () => import('../views/tools/FaceBlur.vue'),
+    meta: { title: '人脸自动打码 - 合影批量马赛克 - proHub', description: '人脸自动打码工具：批量上传合影，浏览器本地检测人脸并马赛克/模糊/黑块/表情贴纸遮挡，漏检可手动补框，照片不上传，导出不带 EXIF 定位。', keywords: '人脸打码,人脸马赛克,合影打码,照片打码,人脸模糊,隐私打码' },
+  },
+  {
     path: '/tools/mermaid',
     name: 'MermaidStudio',
     component: () => import('../views/tools/MermaidStudio.vue'),

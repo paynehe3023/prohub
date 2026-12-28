@@ -43,7 +43,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { t, toolTitle, categoryName } from '../lib/i18n';
-import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar } from '@tabler/icons-vue';
+import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask } from '@tabler/icons-vue';
 const props = defineProps({ tool: { type: Object, required: true } });
 const FAV_KEY = 'prohub-favorite-tools';
 const favIds = ref((() => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } })());
@@ -56,7 +56,7 @@ function toggleFav(id) {
 window.addEventListener('prohub-favorites-changed', () => {
   try { favIds.value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch {}
 });
-const iconMap = { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar };
+const iconMap = { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask };
 const iconComp = computed(() => iconMap[props.tool.icon] || IconDownload);
 const iconBgClass = computed(() => ({ '协作同步':'bg-ios-blue/20', '图片':'bg-ios-blue/20', '视频音频':'bg-ios-red/20', '开发工具':'bg-ios-orange/20', '网络运维':'bg-ios-orange/20', '文本处理':'bg-ios-green/20', '实用计算':'bg-ios-purple/20' }[props.tool.category] || 'bg-white/10'));
 const iconColorClass = computed(() => ({ '协作同步':'text-ios-blue', '图片':'text-ios-blue', '视频音频':'text-ios-red', '开发工具':'text-ios-orange', '网络运维':'text-ios-orange', '文本处理':'text-ios-green', '实用计算':'text-ios-purple' }[props.tool.category] || 'text-slate-500 dark:text-white/70'));

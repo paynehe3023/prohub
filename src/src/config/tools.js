@@ -412,6 +412,18 @@ export const tools = [
     keywords: ['exif清除', '照片定位清除', 'gps清除', 'exif查看', '照片隐私', '清除照片信息', '去除定位信息'],
   },
   {
+    id: 'face-blur',
+    mode: 'local',
+    title: '人脸自动打码',
+    desc: '合影批量自动检测人脸，马赛克/模糊/黑块/表情贴纸打码，漏检手动补框，本地处理不上传',
+    category: '图片',
+    icon: 'IconFaceMask',
+    route: '/tools/face-blur',
+    status: 'online',
+    isNew: true,
+    keywords: ['人脸打码', '人脸马赛克', '合影打码', '照片打码', '人脸模糊', '打码', '马赛克'],
+  },
+  {
     id: 'mermaid',
     mode: 'local',
     title: '图表绘制',
