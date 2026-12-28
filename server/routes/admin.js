@@ -1,0 +1,247 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+// 管理后台 MVP：统计看板 + 内容处置 + 系统健康。
+// 复用现有管理员账号（ADMIN_USERNAME / ADMIN_PASSWORD，与通知管理、
+// 短链/密信/投票管理员删除通道同一套），不新设密码。
+// 会话：随机令牌存服务端内存，httpOnly cookie；重启后需重新登录。
+const SESSION_COOKIE = 'prohub_admin_session';
+const SESSION_TTL = 8 * 60 * 60 * 1000;
+const AUDIT_FILE = process.env.ADMIN_AUDIT_FILE || path.join(__dirname, '..', 'data', 'admin-audit.jsonl');
+const sessions = new Map();
+const loginFails = new Map(); // ip -> { count, lockedUntil }
+
+function parseCookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || '').split(';').filter(Boolean).map((part) => {
+    const i = part.indexOf('=');
+    if (i < 0) return [part.trim(), ''];
+    const key = part.slice(0, i).trim();
+    const raw = part.slice(i + 1).trim();
+    try { return [key, decodeURIComponent(raw)]; } catch { return [key, raw]; }
+  }));
+}
+
+function timingEqual(given, expected) {
+  const a = Buffer.from(String(given || ''));
+  const b = Buffer.from(String(expected || ''));
+  // 长度不同也做一次等长比较，避免时序泄露长度
+  if (a.length !== b.length) {
+    crypto.timingSafeEqual(b, b);
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
+}
+
+function clientIp(req) {
+  return req.headers['cf-connecting-ip'] || req.ip || 'unknown';
+}
+
+function audit(action, target) {
+  const line = JSON.stringify({ time: new Date().toISOString(), action, target: String(target || '') });
+  try {
+    fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+    fs.appendFileSync(AUDIT_FILE, line + '\n');
+  } catch { /* 审计写失败不阻断处置 */ }
+}
+
+function readAudit(limit = 100) {
+  try {
+    const lines = fs.readFileSync(AUDIT_FILE, 'utf8').trim().split('\n').filter(Boolean);
+    return lines.slice(-limit).reverse().map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  } catch { return []; }
+}
+
+function dirStats(target) {
+  try {
+    const st = fs.statSync(target);
+    if (!st.isDirectory()) return { files: 1, bytes: st.size };
+    let files = 0; let bytes = 0;
+    for (const name of fs.readdirSync(target)) {
+      try {
+        const s = fs.statSync(path.join(target, name));
+        if (s.isFile()) { files += 1; bytes += s.size; }
+      } catch { /* 跳过 */ }
+    }
+    return { files, bytes };
+  } catch { return { files: 0, bytes: 0 }; }
+}
+
+function createAdminRouter(deps) {
+  const router = express.Router();
+
+  function requireAdmin(req, res, next) {
+    const token = parseCookies(req)[SESSION_COOKIE];
+    const session = token && sessions.get(token);
+    if (!session || session.expiresAt <= Date.now()) {
+      if (token) sessions.delete(token);
+      return res.status(401).json({ ok: false, error: '需要管理员登录' });
+    }
+    // CSRF 双保险：SameSite=Strict 之外，写操作必须带自定义头（跨站表单带不了）
+    if (req.method !== 'GET' && req.headers['x-admin-request'] !== '1') {
+      return res.status(403).json({ ok: false, error: '请求来源校验失败' });
+    }
+    session.expiresAt = Date.now() + SESSION_TTL;
+    return next();
+  }
+
+  router.post('/admin/login', async (req, res) => {
+    const username = String(process.env.ADMIN_USERNAME || '').trim();
+    const password = String(process.env.ADMIN_PASSWORD || '');
+    if (!password) return res.status(503).json({ ok: false, error: '管理员账号未配置' });
+    const ip = clientIp(req);
+    const fail = loginFails.get(ip);
+    if (fail && fail.lockedUntil > Date.now()) {
+      return res.status(429).json({ ok: false, error: '登录失败次数过多，请 10 分钟后再试' });
+    }
+    const userOk = !username || timingEqual(String(req.body?.username || '').trim(), username);
+    const passOk = timingEqual(req.body?.password, password);
+    if (!userOk || !passOk) {
+      const rec = fail && fail.lockedUntil <= Date.now() ? fail : { count: 0, lockedUntil: 0 };
+      rec.count += 1;
+      if (rec.count >= 5) { rec.lockedUntil = Date.now() + 10 * 60 * 1000; rec.count = 0; }
+      loginFails.set(ip, rec);
+      await new Promise((r) => setTimeout(r, 500)); // 失败延迟，拖慢爆破
+      return res.status(401).json({ ok: false, error: '账号或密码错误' });
+    }
+    loginFails.delete(ip);
+    const token = crypto.randomBytes(32).toString('hex');
+    sessions.set(token, { expiresAt: Date.now() + SESSION_TTL });
+    const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https';
+    res.setHeader('Set-Cookie', [
+      `${SESSION_COOKIE}=${token}`, 'HttpOnly', 'SameSite=Strict', 'Path=/api/admin',
+      `Max-Age=${Math.floor(SESSION_TTL / 1000)}`, ...(secure ? ['Secure'] : []),
+    ].join('; '));
+    audit('login', ip);
+    res.json({ ok: true });
+  });
+
+  router.post('/admin/logout', requireAdmin, (req, res) => {
+    const token = parseCookies(req)[SESSION_COOKIE];
+    if (token) sessions.delete(token);
+    res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=0`);
+    res.json({ ok: true });
+  });
+
+  router.get('/admin/me', requireAdmin, (_req, res) => res.json({ ok: true }));
+
+  router.get('/admin/stats', requireAdmin, (_req, res) => {
+    const stats = deps.stats.getStats();
+    const series = (days) => {
+      const out = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const key = deps.stats.dayKey(d);
+        const dayMap = stats.daily[key] || {};
+        out.push({ date: key, total: Object.values(dayMap).reduce((s, c) => s + c, 0) });
+      }
+      return out;
+    };
+    const todayKey = deps.stats.dayKey();
+    const sumDays = (days) => series(days).reduce((s, d) => s + d.total, 0);
+    res.json({
+      ok: true,
+      since: stats.since,
+      total: stats.total,
+      tools: stats.tools,
+      today: Object.values(stats.daily[todayKey] || {}).reduce((s, c) => s + c, 0),
+      last7: sumDays(7),
+      last30: sumDays(30),
+      series30: series(30),
+    });
+  });
+
+  router.get('/admin/content', requireAdmin, (_req, res) => {
+    res.json({
+      ok: true,
+      shortLinks: deps.shortLink.listEntries().slice(0, 200),
+      polls: deps.poll.listEntries().slice(0, 200),
+      secrets: deps.secret.listMeta().slice(0, 200),
+      rooms: deps.clipboard.listRooms(),
+    });
+  });
+
+  router.delete('/admin/short/:id', requireAdmin, (req, res) => {
+    if (!deps.shortLink.deleteEntry(req.params.id)) {
+      return res.status(404).json({ ok: false, error: '短链不存在' });
+    }
+    audit('delete-short', req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.post('/admin/poll/:id/close', requireAdmin, (req, res) => {
+    if (!deps.poll.closeEntry(req.params.id)) {
+      return res.status(404).json({ ok: false, error: '投票不存在' });
+    }
+    audit('close-poll', req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.delete('/admin/poll/:id', requireAdmin, (req, res) => {
+    if (!deps.poll.deleteEntry(req.params.id)) {
+      return res.status(404).json({ ok: false, error: '投票不存在' });
+    }
+    audit('delete-poll', req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.delete('/admin/secret/:id', requireAdmin, (req, res) => {
+    if (!deps.secret.deleteEntry(req.params.id)) {
+      return res.status(404).json({ ok: false, error: '密信不存在' });
+    }
+    audit('delete-secret', req.params.id.slice(0, 8));
+    res.json({ ok: true });
+  });
+
+  router.post('/admin/room/:id/close', requireAdmin, (req, res) => {
+    if (!deps.clipboard.closeRoomAdmin(req.params.id)) {
+      return res.status(404).json({ ok: false, error: '房间不存在' });
+    }
+    audit('close-room', req.params.id);
+    res.json({ ok: true });
+  });
+
+  router.get('/admin/audit', requireAdmin, (_req, res) => {
+    res.json({ ok: true, records: readAudit(100) });
+  });
+
+  router.get('/admin/health', requireAdmin, async (_req, res) => {
+    const workerUrl = process.env.VIDEO_WORKER_URL || 'http://video-worker:8090';
+    let worker = false;
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const r = await fetch(`${workerUrl}/health`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      worker = r.ok;
+    } catch { worker = false; }
+    const mem = process.memoryUsage();
+    let version = '1.0.0';
+    try { version = require('../package.json').version; } catch { /* 忽略 */ }
+    res.json({
+      ok: true,
+      uptimeSec: Math.floor(process.uptime()),
+      memoryMB: Math.round(mem.rss / 1048576),
+      node: process.version,
+      version,
+      commit: process.env.GIT_COMMIT || process.env.APP_COMMIT || '未注入',
+      worker,
+      storage: {
+        shortLinks: dirStats(deps.shortLink.DATA_FILE),
+        secrets: dirStats(deps.secret.DATA_DIR),
+        polls: dirStats(deps.poll.DATA_DIR),
+      },
+      counts: {
+        shortLinks: deps.shortLink.listEntries().length,
+        secrets: deps.secret.listMeta().length,
+        polls: deps.poll.listEntries().length,
+        rooms: deps.clipboard.listRooms().length,
+      },
+    });
+  });
+
+  return router;
+}
+
+module.exports = { createAdminRouter, _test: { timingEqual, readAudit, dirStats } };

@@ -35,6 +35,17 @@ const routes = [
     },
   },
   {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('../views/Admin.vue'),
+    meta: {
+      title: '管理后台 - proHub',
+      description: 'proHub 管理后台。',
+      noindex: true,
+      noPreload: true,
+    },
+  },
+  {
     path: '/admin/notifications',
     name: 'AdminNotifications',
     component: AdminNotifications,
@@ -411,7 +422,7 @@ const router = createRouter({
 function preloadLazyRoutes() {
   for (const record of router.getRoutes()) {
     const comp = record.components && record.components.default;
-    if (typeof comp === 'function') {
+    if (typeof comp === 'function' && !record.meta?.noPreload) {
       Promise.resolve(comp()).catch(() => {});
     }
   }
@@ -450,6 +461,17 @@ router.afterEach((to) => {
   const descTag = document.querySelector('meta[name="description"]');
   if (descTag && to.meta.description) {
     descTag.setAttribute('content', to.meta.description);
+  }
+  let robotsTag = document.querySelector('meta[name="robots"]');
+  if (to.meta.noindex) {
+    if (!robotsTag) {
+      robotsTag = document.createElement('meta');
+      robotsTag.setAttribute('name', 'robots');
+      document.head.appendChild(robotsTag);
+    }
+    robotsTag.setAttribute('content', 'noindex, nofollow');
+  } else if (robotsTag) {
+    robotsTag.remove();
   }
   const kwTag = document.querySelector('meta[name="keywords"]');
   if (kwTag && to.meta.keywords) {

@@ -7,7 +7,8 @@ const path = require('path');
 const DATA_FILE = process.env.STATS_DATA_FILE || path.join(__dirname, '..', 'data', 'stats.json');
 const TOOL_ID_RE = /^[a-z0-9-]{1,64}$/;
 
-let store = { tools: {}, daily: {}, since: new Date().toISOString().slice(0, 10) };
+const dayKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(d);
+let store = { tools: {}, daily: {}, since: dayKey() };
 try {
   const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
   if (raw && typeof raw === 'object') store = { tools: {}, daily: {}, ...raw };
@@ -34,7 +35,7 @@ router.post('/stats/hit', (req, res) => {
   if (!TOOL_ID_RE.test(tool) || Object.keys(store.tools).length > 200) {
     return res.status(400).json({ ok: false });
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayKey();
   store.tools[tool] = (store.tools[tool] || 0) + 1;
   store.daily[today] = store.daily[today] || {};
   store.daily[today][tool] = (store.daily[today][tool] || 0) + 1;
@@ -45,17 +46,18 @@ router.post('/stats/hit', (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/stats', (_req, res) => {
+function getStats() {
   const tools = Object.entries(store.tools)
     .map(([id, count]) => ({ id, count }))
     .sort((a, b) => b.count - a.count);
-  res.json({
-    ok: true,
+  return {
     since: store.since,
     total: tools.reduce((sum, t) => sum + t.count, 0),
     tools,
     daily: store.daily,
-  });
-});
+  };
+}
 
-module.exports = router;
+router.get('/stats', (_req, res) => res.json({ ok: true, ...getStats() }));
+
+module.exports = { router, getStats, dayKey };

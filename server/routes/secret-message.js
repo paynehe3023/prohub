@@ -193,4 +193,12 @@ router.delete('/secret/:id/admin', (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = { router, _test: { validateCreate, purgeExpired, store, DATA_DIR } };
+function listMeta() {
+  purgeExpired();
+  return [...store.entries()].map(([id, e]) => ({
+    idPrefix: id.slice(0, 8), id, createdAt: e.createdAt, expiresAt: e.expiresAt,
+    size: e.size || 0, oneTime: e.oneTime, hasPassword: e.hasPassword,
+  })).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+module.exports = { router, listMeta, deleteEntry: removeEntry, DATA_DIR, _test: { validateCreate, purgeExpired, store, DATA_DIR } };

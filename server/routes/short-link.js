@@ -145,4 +145,12 @@ router.delete('/short/:id/admin', (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = { router, redirectHandler, _test: { validateShortUrl } };
+function listEntries() {
+  return [...store.entries()].map(([id, e]) => ({
+    id, url: e.url, host: (() => { try { return new URL(e.url).hostname; } catch { return ''; } })(),
+    createdAt: e.createdAt || null, clicks: e.clicks || 0,
+  })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+function deleteEntry(id) { const ok = store.delete(id); if (ok) persistStore(); return ok; }
+
+module.exports = { router, redirectHandler, listEntries, deleteEntry, DATA_FILE, _test: { validateShortUrl } };

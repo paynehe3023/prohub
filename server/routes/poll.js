@@ -211,4 +211,19 @@ router.delete('/poll/:id/admin', (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = { router, _test: { validateCreate, purgeExpired, store, DATA_DIR } };
+function listEntries() {
+  purgeExpired();
+  return [...store.values()].map((e) => ({
+    id: e.id, title: e.title, optionCount: e.options.length,
+    totalVotes: e.voters.size, createdAt: e.createdAt, expiresAt: e.expiresAt,
+    closed: e.closed || e.expiresAt <= Date.now(),
+  })).sort((a, b) => b.createdAt - a.createdAt);
+}
+function closeEntry(id) {
+  const e = store.get(id); if (!e) return false;
+  e.closed = true;
+  try { save({ ...e, voters: [...e.voters] }); } catch { /* 内存已关闭 */ }
+  return true;
+}
+
+module.exports = { router, listEntries, closeEntry, deleteEntry: removeEntry, DATA_DIR, _test: { validateCreate, purgeExpired, store, DATA_DIR } };
