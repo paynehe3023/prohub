@@ -1,23 +1,13 @@
 <template>
   <div class="theme-page mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6">
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-ios-blue">proHub Administration</p>
-        <h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">管理后台</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">使用统计 · 内容处置 · 系统健康</p>
-      </div>
-      <div v-if="authed" class="flex gap-2">
-        <a href="/admin/notifications" class="btn-ios btn-ios-glass">通知管理</a>
-        <button type="button" class="btn-ios btn-ios-glass" @click="logout">退出登录</button>
-      </div>
-    </div>
+    <AdminTopBar :current="currentTabLabel" subtitle="使用统计 · 内容处置 · 通知管理 · 系统健康" :authed="authed" @logout="logout" />
 
     <p v-if="error" class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{{ error }}</p>
     <p v-if="notice" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">{{ notice }}</p>
 
     <section v-if="!authed" class="liquid-glass mx-auto max-w-md p-5 sm:p-6">
       <h2 class="text-lg font-semibold text-slate-900 dark:text-white">管理员登录</h2>
-      <p class="mt-1 text-[0.8125rem] text-slate-500 dark:text-zinc-400">与通知管理同一套管理员账号密码。</p>
+      <p class="mt-1 text-[0.8125rem] text-slate-500 dark:text-zinc-400">登录一次即可管理统计、内容、通知与系统健康。</p>
       <form class="mt-5 grid gap-4" @submit.prevent="login">
         <input v-model="cred.username" placeholder="管理员账号" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="username" />
         <input v-model="cred.password" required type="password" placeholder="管理员密码" class="liquid-glass-inset w-full px-4 py-3 text-sm outline-none" autocomplete="current-password" />
@@ -30,7 +20,7 @@
         <button v-for="t in tabs" :key="t.id" type="button"
           class="shrink-0 rounded-full px-4 py-2 text-sm font-medium"
           :class="tab === t.id ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-slate-600 dark:text-zinc-300'"
-          @click="tab = t.id">{{ t.label }}</button>
+          @click="selectTab(t.id)">{{ t.label }}</button>
         <button type="button" class="ml-auto shrink-0 rounded-full px-4 py-2 text-sm liquid-glass-inset text-slate-600 dark:text-zinc-300" @click="loadAll">刷新</button>
       </div>
 
@@ -155,6 +145,9 @@
         <p class="mt-4 text-[0.75rem] text-zinc-400">忘记新密码时，可在服务器上删除数据卷中的 admin-auth.json 并重启容器，即恢复为环境变量里配置的密码。</p>
       </section>
 
+      <!-- 通知管理 -->
+      <AdminNotifications v-else-if="tab === 'notifications'" @unauthorized="authed = false" />
+
       <!-- 审计 -->
       <section v-else class="liquid-glass p-5">
         <h2 class="mb-3 font-semibold text-slate-900 dark:text-white">操作审计（最近 100 条）</h2>
@@ -170,7 +163,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import AdminTopBar from '../components/AdminTopBar.vue';
+import AdminNotifications from './AdminNotifications.vue';
 import { tools } from '../config/tools';
 
 const authed = ref(false);
@@ -179,10 +175,24 @@ const error = ref('');
 const notice = ref('');
 const cred = ref({ username: '', password: '' });
 const pw = ref({ current: '', next: '', confirm: '' });
-const tab = ref('stats');
+const route = useRoute();
+const router = useRouter();
+function tabFromRoute() {
+  if (route.path === '/admin/notifications') return 'notifications';
+  const q = String(route.query.tab || '');
+  return ['stats', 'content', 'notifications', 'health', 'audit', 'account'].includes(q) ? q : 'stats';
+}
+const tab = ref(tabFromRoute());
+const currentTabLabel = computed(() => tabs.find((t) => t.id === tab.value)?.label || '');
+function selectTab(id) {
+  tab.value = id;
+  router.replace({ path: id === 'notifications' ? '/admin/notifications' : '/admin', query: id === 'stats' || id === 'notifications' ? {} : { tab: id } });
+}
+watch(() => route.fullPath, () => { tab.value = tabFromRoute(); });
 const tabs = [
   { id: 'stats', label: '使用统计' },
   { id: 'content', label: '内容管理' },
+  { id: 'notifications', label: '通知管理' },
   { id: 'health', label: '系统健康' },
   { id: 'audit', label: '操作审计' },
   { id: 'account', label: '修改密码' },

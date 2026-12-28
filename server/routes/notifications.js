@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { verifyAdminPassword, adminConfigured } = require('../utils/admin-auth');
+const adminSession = require('../utils/admin-session');
 
 const router = express.Router();
 const DATA_DIR = path.join(__dirname, '..', 'data');
@@ -55,31 +56,15 @@ function getPublicNotifications() {
   return activeNotifications;
 }
 
-const sessions = new Map();
-const SESSION_COOKIE = 'notify_admin_session';
-const SESSION_TTL = 8 * 60 * 60 * 1000;
-
-function parseCookies(req) {
-  return Object.fromEntries(String(req.headers.cookie || '').split(';').filter(Boolean).map((part) => {
-    const index = part.indexOf('=');
-    const key = part.slice(0, index).trim();
-    const rawValue = part.slice(index + 1).trim();
-    try {
-      return [key, decodeURIComponent(rawValue)];
-    } catch {
-      return [key, rawValue];
-    }
-  }));
-}
-
+// 与管理后台共用同一登录会话：在 /admin 登录后这里直接可用。
 function requireMaintainer(req, res, next) {
-  const token = parseCookies(req)[SESSION_COOKIE];
-  const session = token && sessions.get(token);
-  if (!session || session.expiresAt <= Date.now()) {
-    if (token) sessions.delete(token);
+  const session = adminSession.getSession(req);
+  if (!session) {
     return res.status(401).json({ ok: false, error: '需要管理员登录' });
   }
-  session.expiresAt = Date.now() + SESSION_TTL;
+  if (req.method !== 'GET' && req.headers['x-admin-request'] !== '1') {
+    return res.status(403).json({ ok: false, error: '请求来源校验失败' });
+  }
   req.admin = { username: session.username };
   return next();
 }
@@ -94,20 +79,14 @@ router.post('/admin/notifications/login', (req, res) => {
   if (!userOk || !passOk) {
     return res.status(401).json({ ok: false, error: '账号或密码错误' });
   }
-  const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { username, expiresAt: Date.now() + SESSION_TTL });
-  const cookieParts = [`${SESSION_COOKIE}=${encodeURIComponent(token)}`, 'HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${Math.floor(SESSION_TTL / 1000)}`];
-  if (process.env.NODE_ENV === 'production') cookieParts.push('Secure');
-  res.setHeader('Set-Cookie', cookieParts.join('; '));
+  const token = adminSession.createSession(username);
+  adminSession.setSessionCookie(res, req, token);
   return res.json({ ok: true, username });
 });
 
 router.post('/admin/notifications/logout', (req, res) => {
-  const token = parseCookies(req)[SESSION_COOKIE];
-  if (token) sessions.delete(token);
-  const cookieParts = [`${SESSION_COOKIE}=`, 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=0'];
-  if (process.env.NODE_ENV === 'production') cookieParts.push('Secure');
-  res.setHeader('Set-Cookie', cookieParts.join('; '));
+  adminSession.destroySession(req);
+  adminSession.clearSessionCookie(res);
   return res.json({ ok: true });
 });
 
