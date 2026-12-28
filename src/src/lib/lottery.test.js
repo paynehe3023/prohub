@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  weightedPickIndex, landedIndex, targetRotation, parseNames, groupNames, encodeShare, decodeShare,
+  weightedPickIndex, landedIndex, targetRotation, spinRotationAt, parseNames, groupNames, encodeShare, decodeShare,
 } from './lottery.js';
 
 const opts = [
@@ -8,6 +8,20 @@ const opts = [
 ];
 
 describe('lottery', () => {
+  it('JS 逐帧动画：起点/终点/单调递增（reduced-motion 下 CSS transition 失效的回归）', () => {
+    expect(spinRotationAt(0, 1800, 0)).toBe(0);
+    expect(spinRotationAt(0, 1800, 1)).toBe(1800);
+    expect(spinRotationAt(100, 1900, 2)).toBe(1900); // 超出钳制
+    let prev = -Infinity;
+    for (let p = 0; p <= 1.001; p += 0.05) {
+      const v = spinRotationAt(0, 1800, p);
+      expect(v).toBeGreaterThan(prev);
+      prev = v;
+    }
+    // 前半程走完大半路程（先快后慢）
+    expect(spinRotationAt(0, 1800, 0.5)).toBeGreaterThan(1800 * 0.8);
+  });
+
   it('权重抽取边界', () => {
     expect(weightedPickIndex(opts, () => 0)).toBe(0);
     expect(weightedPickIndex(opts, () => 0.15)).toBe(1); // 1.5/10 落在 B(1-4)
