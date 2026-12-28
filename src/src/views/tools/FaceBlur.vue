@@ -166,7 +166,7 @@ const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
 const emoji = ref('🙈');
 const strength = ref(10);
-const threshold = ref(0.25);
+const threshold = ref(0.18);
 // 自定义滑杆：原生 range 在部分环境鼠标拖拽失效，改 pointer 事件自绘
 const sliderRefs = { strength, threshold };
 function setSlider(name, value, min, max, step) {
