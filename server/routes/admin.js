@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { verifyAdminPassword, setAdminPassword, adminConfigured, hasCustomPassword, passwordStrengthError } = require('../utils/admin-auth');
+const { createResetToken, checkResetToken, consumeResetToken, boundEmail, maskEmail, mailConfigured, sendResetMail } = require('../utils/admin-reset');
 
 // 管理后台 MVP：统计看板 + 内容处置 + 系统健康。
 // 复用现有管理员账号（ADMIN_USERNAME / ADMIN_PASSWORD，与通知管理、
@@ -124,7 +125,80 @@ function createAdminRouter(deps) {
     res.json({ ok: true });
   });
 
-  router.get('/admin/me', requireAdmin, (_req, res) => res.json({ ok: true, customPassword: hasCustomPassword() }));
+  router.get('/admin/me', requireAdmin, (_req, res) => res.json({
+    ok: true,
+    customPassword: hasCustomPassword(),
+    boundEmail: maskEmail(boundEmail()),
+    mailConfigured: mailConfigured(),
+  }));
+
+  // 忘记密码：绑定邮箱以环境变量 ADMIN_EMAIL 为准，不做在线改绑。
+  // 无论邮箱对不对都回统一文案防枚举；同 IP / 同邮箱每小时各最多 3 次。
+  const forgotHits = new Map(); // key -> timestamps[]
+  function forgotAllowed(key) {
+    const now = Date.now();
+    const list = (forgotHits.get(key) || []).filter((t) => now - t < 3600000);
+    if (list.length >= 3) { forgotHits.set(key, list); return false; }
+    list.push(now);
+    forgotHits.set(key, list);
+    if (forgotHits.size > 5000) forgotHits.clear();
+    return true;
+  }
+  router.post('/admin/forgot-password', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const ip = clientIp(req);
+    const ipOk = forgotAllowed(`ip:${ip}`);
+    const emailOk = forgotAllowed(`email:${email || 'empty'}`);
+    // 先回统一文案再发信，响应时间不泄露邮箱是否正确
+    res.json({ ok: true, message: '如邮箱正确，重置链接已发送，请查收（30 分钟内有效）' });
+    if (!ipOk || !emailOk) { audit('forgot-password-rate-limited', ip); return; }
+    if (!mailConfigured() || !email || email !== boundEmail()) return;
+    const token = createResetToken();
+    const baseUrl = String(process.env.PUBLIC_BASE_URL || 'https://prohub.paynehe.me').replace(/\/$/, '');
+    sendResetMail(token, baseUrl)
+      .then(() => audit('forgot-password-sent', ip))
+      .catch((e) => { console.error('[admin] reset mail failed:', e.message); audit('forgot-password-mail-failed', ip); });
+  });
+
+  router.get('/admin/reset-token', (req, res) => {
+    const check = checkResetToken(String(req.query.token || ''));
+    res.json({ ok: true, valid: check.valid, reason: check.reason || '' });
+  });
+
+  const resetFails = new Map();
+  router.post('/admin/reset-password', async (req, res) => {
+    const ip = clientIp(req);
+    const fail = resetFails.get(ip);
+    if (fail && fail.lockedUntil > Date.now()) {
+      return res.status(429).json({ ok: false, error: '尝试次数过多，请 10 分钟后再试' });
+    }
+    const token = String(req.body?.token || '');
+    const next = String(req.body?.newPassword ?? '');
+    const strengthError = passwordStrengthError(next);
+    if (strengthError) return res.status(400).json({ ok: false, error: strengthError });
+    const check = checkResetToken(token);
+    if (!check.valid) {
+      const rec = fail && fail.lockedUntil <= Date.now() ? fail : { count: 0, lockedUntil: 0 };
+      rec.count += 1;
+      if (rec.count >= 5) { rec.lockedUntil = Date.now() + 10 * 60 * 1000; rec.count = 0; }
+      resetFails.set(ip, rec);
+      await new Promise((r) => setTimeout(r, 500));
+      const msg = check.reason === 'expired' ? '重置链接已过期，请重新发送'
+        : check.reason === 'used' ? '重置链接已使用，请重新发送'
+        : '重置链接无效，请重新发送';
+      return res.status(400).json({ ok: false, error: msg });
+    }
+    try {
+      setAdminPassword(next);
+    } catch {
+      return res.status(500).json({ ok: false, error: '保存新密码失败，请稍后再试' });
+    }
+    consumeResetToken(token);
+    resetFails.delete(ip);
+    sessions.clear(); // 全部会话失效
+    audit('reset-password', ip);
+    res.json({ ok: true });
+  });
 
   // 修改密码：新密码 scrypt 哈希存数据卷，登录优先校验哈希；
   // 忘记新密码时删数据卷 admin-auth.json 重启即恢复环境变量密码。
