@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 35 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 36 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-35-green)
+![Tools](https://img.shields.io/badge/tools-36-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
@@ -70,6 +70,7 @@
 | [开发小工具](https://prohub.paynehe.me/tools/dev-toolbox) | 正则、JWT、UUID、模拟数据、TOTP、状态码/UA、HMAC、XML↔JSON、JSON 转 TS、URL 解析、Git 速查、日志信息提取 |
 | [代码转图片](https://prohub.paynehe.me/tools/code-shot) | 代码生成带窗口边框的漂亮截图 |
 | [图表绘制](https://prohub.paynehe.me/tools/mermaid) | 拖拽画流程图/架构图/组织架构（形状库、连线、模板、导出 PNG/SVG/工程文件），或 Mermaid 代码画时序图/甘特图/思维导图，本地绘制 |
+| [硬件检测套件](https://prohub.paynehe.me/tools/hardware-test) | 键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传 |
 
 ## 技术栈
 

@@ -360,6 +360,12 @@ const routes = [
     meta: { title: '一次性加密密信 - 阅后即焚发密码 - proHub', description: '把密码、密钥加密成阅后即焚链接：浏览器端 AES-GCM 加密，解密钥匙只在链接 # 后不经过服务器，服务器只存密文，对方查看后即销毁，可设口令与过期时间。', keywords: '加密密信,阅后即焚,一次性链接,发密码,秘密分享,端到端加密' },
   },
   {
+    path: '/tools/hardware-test',
+    name: 'HardwareTest',
+    component: () => import('../views/tools/HardwareTest.vue'),
+    meta: { title: '硬件检测套件 - 键盘/鼠标/屏幕/摄像头在线测试 - proHub', description: '在线硬件检测：键盘连击与冲键、鼠标按键滚轮与点击速度、屏幕坏点漏光与刷新率实测、摄像头麦克风扬声器测试、系统信息报告，纯前端本地运行不上传。', keywords: '键盘测试,鼠标测试,屏幕坏点检测,漏光测试,刷新率测试,摄像头测试,麦克风测试,硬件检测' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),
