@@ -423,6 +423,18 @@ export const tools = [
     isNew: true,
     keywords: ['流程图', '拖拽画图', '在线画流程图', '架构图', '组织架构图', 'mermaid', '时序图', '甘特图', '思维导图', 'ER图', 'mermaid在线编辑器'],
   },
+  {
+    id: 'hardware-test',
+    mode: 'local',
+    title: '硬件检测套件',
+    desc: '键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传',
+    category: '开发运维',
+    icon: 'IconKeyboard',
+    route: '/tools/hardware-test',
+    status: 'online',
+    isNew: true,
+    keywords: ['键盘测试', '鼠标测试', '屏幕坏点检测', '漏光测试', '刷新率测试', '摄像头测试', '麦克风测试', '扬声器测试', '硬件检测'],
+  },
 ];
 
 /**
