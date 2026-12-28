@@ -4,7 +4,7 @@
     <div class="liquid-glass p-5 sm:p-6 space-y-4">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
-          <IconScanText class="w-4 h-4 text-ios-orange" /> 需上传服务器 · 不保留任何数据
+          <IconTextScan2 class="w-4 h-4 text-ios-orange" /> 需上传服务器 · 不保留任何数据
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">图片文字识别 OCR</h1>
         <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">截图、拍照、扫描件提取文字，中英文识别。也可以直接 Ctrl+V 粘贴图片。</p>
@@ -54,7 +54,7 @@
 <script setup>
 import { copyText } from '../../lib/clipboard-copy';
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { IconScanText, IconUpload } from '@tabler/icons-vue';
+import { IconTextScan2, IconUpload } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { saveBlob } from '../../lib/download';
 

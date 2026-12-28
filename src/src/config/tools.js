@@ -357,7 +357,7 @@ export const tools = [
     title: '图片文字识别 OCR',
     desc: '截图拍照提取文字，中英文识别，可粘贴',
     category: '媒体/去水印',
-    icon: 'IconScanText',
+    icon: 'IconTextScan2',
     route: '/tools/ocr-tool',
     status: 'online',
     isNew: true,
