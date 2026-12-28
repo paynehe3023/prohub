@@ -1,5 +1,9 @@
 <template>
-  <div class="app-root relative isolate">
+  <!-- 管理后台：纯后台界面，不渲染任何前台外壳（壁纸/顶栏/搜索/页脚/悬浮件） -->
+  <div v-if="isAdmin" class="min-h-screen bg-slate-100 dark:bg-zinc-950">
+    <router-view />
+  </div>
+  <div v-else class="app-root relative isolate">
     <!-- 壁纸层：固定视口尺寸（100vw×100vh），按手机屏幕比例 cover 居中裁剪，滚动时保持静止。 -->
     <div class="app-page-background fixed inset-0 -z-10 h-screen w-full overflow-hidden pointer-events-none select-none" aria-hidden="true">
       <div class="app-bg-canvas"></div>
@@ -21,7 +25,11 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount } from 'vue';
+import { computed, onMounted, onBeforeUnmount } from 'vue';
+import { useRoute } from 'vue-router';
+
+const route = useRoute();
+const isAdmin = computed(() => route.path === '/admin' || route.path.startsWith('/admin/'));
 import AppHeader from './components/AppHeader.vue';
 import AppFooter from './components/AppFooter.vue';
 import FloatingToolbar from './components/FloatingToolbar.vue';

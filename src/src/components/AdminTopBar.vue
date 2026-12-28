@@ -1,7 +1,7 @@
 <template>
   <div class="mb-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <!-- 点图标/名称回管理后台首页，保持后台语境；去前台用右侧「返回网站」 -->
+      <!-- 点图标/名称回管理后台首页，后台就是后台，不跳前台 -->
       <router-link to="/admin" class="flex items-center gap-2.5 shrink-0" title="管理后台首页">
         <div class="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 shadow-md">
           <svg class="h-6 w-6" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -11,10 +11,7 @@
         <span class="text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white">proHub</span>
         <span class="rounded-full bg-ios-blue/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-ios-blue">管理后台</span>
       </router-link>
-      <div class="flex gap-2">
-        <router-link to="/" class="btn-ios btn-ios-glass">← 返回网站</router-link>
-        <button v-if="authed" type="button" class="btn-ios btn-ios-glass" @click="$emit('logout')">退出登录</button>
-      </div>
+      <button v-if="authed" type="button" class="btn-ios btn-ios-glass" @click="$emit('logout')">退出登录</button>
     </div>
     <!-- 面包屑：管理后台 / 当前分区，一键回后台首页 -->
     <nav class="mt-4 flex items-center gap-1.5 text-[0.8125rem] text-slate-500 dark:text-zinc-400" aria-label="面包屑">
