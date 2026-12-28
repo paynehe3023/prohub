@@ -123,13 +123,16 @@ const HOT_TOOLS = [
 ];
 const hotTools = computed(() => HOT_TOOLS.map((h) => { const t = tools.find((x) => x.id === h.id); return t && { ...t, short: h.short }; }).filter(Boolean));
 // 工具墙按使用量排序（/api/stats），无数据时保持配置顺序
-const usageCounts = ref({});
+const usageCounts = ref((() => { try { return JSON.parse(sessionStorage.getItem('prohub-usage-counts') || '{}'); } catch { return {}; } })());
 onMounted(async () => {
   try {
     const res = await fetch('/api/stats');
     const data = await res.json();
     if (data?.ok && Array.isArray(data.tools)) {
-      usageCounts.value = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
+      const counts = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
+      // 只在首次（无缓存）时应用排序；会话内返回首页保持原顺序，避免卡片跳动
+      if (!Object.keys(usageCounts.value).length) usageCounts.value = counts;
+      try { sessionStorage.setItem('prohub-usage-counts', JSON.stringify(counts)); } catch {}
     }
   } catch {}
 });
