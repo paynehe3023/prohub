@@ -1,11 +1,8 @@
 <template>
+  <div class="relative h-full">
   <router-link :to="tool.route"
     class="tool-card-link group relative flex h-full flex-col p-4 sm:p-5 rounded-[24px] sm:rounded-[28px] motion-interactive liquid-glass hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(15,23,42,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ios-blue/25 dark:hover:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
     :class="{ 'opacity-50 hover:opacity-65 border-dashed': tool.status === 'coming_soon' }">
-    <button type="button" @click.prevent.stop="toggleFav(tool.id)" :aria-label="t('fav')" :title="t('fav')"
-      class="absolute bottom-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset active:scale-90 transition">
-      <IconStar class="w-4 h-4" :class="isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-400'" />
-    </button>
     <span v-if="tool.isNew"
       class="absolute top-3 right-3 px-2.5 py-0.5 text-[0.625rem] font-semibold tracking-wider rounded-full bg-ios-blue/20 text-ios-blue border border-ios-blue/30">
       {{ t('newTool') }}
@@ -36,6 +33,11 @@
       </span>
     </div>
   </router-link>
+    <button type="button" @click.prevent.stop="toggleFav(tool.id)" :aria-label="t('fav')" :title="t('fav')"
+      class="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset active:scale-90 transition">
+      <IconStar class="w-4 h-4" :class="isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-400'" />
+    </button>
+  </div>
 </template>
 
 <script setup>
