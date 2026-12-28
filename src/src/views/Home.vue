@@ -1,32 +1,32 @@
 <template>
   <div class="theme-page">
-  <section class="relative pt-6 pb-7 md:pt-14 md:pb-14">
+  <section class="relative pt-6 pb-7 md:pt-8 md:pb-8">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-[1]">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium hero-text-soft mb-4 md:mb-6 tracking-[-0.01em]">
-        <IconSparkles class="w-3.5 h-3.5 text-ios-blue" /> 免费 · 开源 · 安全
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium hero-text-soft mb-4 md:mb-4 tracking-[-0.01em]">
+        <IconSparkles class="w-3.5 h-3.5 text-ios-blue" /> {{ t('heroBadge') }}
       </div>
-      <h1 class="text-[2rem] md:text-6xl lg:text-7xl font-extrabold hero-text leading-[1.05] tracking-[-0.03em]">
-        你的<span class="text-ios-blue">全能工具箱</span>
+      <h1 class="text-[2rem] md:text-5xl lg:text-6xl font-extrabold hero-text leading-[1.05] tracking-[-0.03em]">
+        {{ t('heroTitleA') }}<span class="text-ios-blue">{{ t('heroTitleB') }}</span>
       </h1>
-      <p class="mt-3 md:mt-5 text-[0.9375rem] md:text-lg font-medium hero-text-soft leading-relaxed tracking-[-0.01em] max-w-xl mx-auto">
-        社交媒体无水印解析 · 开发运维 · 图片工具 · 文本与实用计算<br/>
-        一站解决，无需安装，即开即用
+      <p class="mt-3 md:mt-4 text-[0.9375rem] md:text-lg font-medium hero-text-soft leading-relaxed tracking-[-0.01em] max-w-xl mx-auto">
+        {{ t('heroSub') }}<br/>
+        {{ t('heroSub2') }}
       </p>
 
-      <div class="mt-6 flex items-center justify-center gap-3">
+      <div class="mt-5 flex items-center justify-center gap-3">
         <button
           type="button"
           @click="openAbout"
           class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-500 active:scale-95"
         >
-          关于
+          {{ t('about') }}
         </button>
         <a href="https://github.com/paynehe3023/prohub" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40">
           <IconBrandGithub class="w-4 h-4" /> GitHub
         </a>
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <span class="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />热门</span>
+        <span class="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
         <router-link v-for="tool in hotTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
           class="px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-[0.8125rem] font-semibold shadow-sm active:scale-[0.96] transition">
           {{ tool.short }}
@@ -37,7 +37,7 @@
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
     <div v-if="recentTools.length" :class="{ invisible: activeCategory !== 'all' }" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-      <span class="shrink-0 text-[0.8125rem] font-medium hero-text-soft">最近使用</span>
+      <span class="shrink-0 text-[0.8125rem] font-medium hero-text-soft">{{ t('recent') }}</span>
       <router-link v-for="tool in recentTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
         class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 active:scale-[0.96] transition text-glass-sm">
         {{ tool.title }}
@@ -49,7 +49,7 @@
         :class="activeCategory === cat.id
           ? 'bg-ios-blue text-white shadow-md shadow-ios-blue/20'
           : 'liquid-glass-inset text-slate-600 dark:text-zinc-300'">
-        {{ cat.label }}
+        {{ categoryLabel(cat) }}
       </button>
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
@@ -57,7 +57,7 @@
     </div>
     <div v-if="filteredTools.length === 0" class="text-center py-20">
       <IconMoodEmpty class="w-14 h-14 mx-auto text-slate-300 dark:text-white/20 mb-3" />
-      <p class="text-sm text-slate-500 dark:text-zinc-400 text-glass-sm">该分类下暂无工具</p>
+      <p class="text-sm text-slate-500 dark:text-zinc-400 text-glass-sm">{{ t('emptyCat') }}</p>
     </div>
   </section>
 
@@ -103,6 +103,7 @@ import { useHead } from '@vueuse/head';
 import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
 import ToolCard from '../components/ToolCard.vue';
+import { t, categoryLabel } from '../lib/i18n';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const activeCategory = ref('all');
 const catRow = ref(null);
@@ -142,7 +143,15 @@ const hotTools = computed(() => {
   return ids.map((id) => { const t = tools.find((x) => x.id === id); return t && { ...t, short: HOT_SHORT[id] || t.title }; }).filter(Boolean);
 });
 // 工具墙固定配置顺序，不随使用量变化
-const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
+const favIds = ref((() => { try { return JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch { return []; } })());
+window.addEventListener('prohub-favorites-changed', () => {
+  try { favIds.value = JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch {}
+});
+const filteredTools = computed(() => {
+  const list = getToolsByCategory(activeCategory.value);
+  if (!favIds.value.length) return list;
+  return [...list].sort((a, b) => (favIds.value.includes(b.id) ? 1 : 0) - (favIds.value.includes(a.id) ? 1 : 0));
+});
 const RECENT_KEY = 'prohub-recent-tools';
 const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
 const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));

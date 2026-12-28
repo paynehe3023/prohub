@@ -17,26 +17,26 @@
         <div class="flex items-center gap-6 shrink-0 pl-5 md:pl-0">
           <div class="relative hidden md:block md:ml-6">
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input v-model="searchQuery" type="search" placeholder="找不到？点击搜一搜" aria-label="搜索功能" class="w-52 rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-4 text-sm text-slate-800 outline-none focus:border-ios-blue dark:border-slate-700 dark:bg-slate-800/70 dark:text-white" />
+            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-4 text-sm text-slate-800 outline-none focus:border-ios-blue dark:border-slate-700 dark:bg-slate-800/70 dark:text-white" />
             <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''">
-                <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ tool.title }}</span>
+                <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                 <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
               </router-link>
-              <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">未找到相关功能</p>
+              <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
             </div>
           </div>
           <Transition name="mobile-search">
             <div v-if="searchOpen" data-mobile-search class="relative w-[min(58vw,220px)] md:hidden">
               <div class="relative">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus placeholder="搜工具，如：二维码" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
                 <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
-                    <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ tool.title }}</span>
+                    <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                     <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
                   </router-link>
-                  <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">未找到相关功能</p>
+                  <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
                 </div>
               </div>
             </div>
@@ -48,6 +48,7 @@
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
+          <button @click="toggleLang" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
           <button @click="cycleTheme" class="w-10 h-10 rounded-full liquid-glass-inset flex items-center justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前主题：${themeMode}`">
             <IconSun v-if="isDark" class="w-3.5 h-3.5 text-yellow-500" />
@@ -159,15 +160,41 @@ import { useHideOnScroll } from '../composables/useHideOnScroll';
 import { tools } from '../config/tools';
 import { apiConfig, apiFetch } from '../config/api';
 import { IconSun, IconMoon, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
+import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
+import { useRouter } from 'vue-router';
 
 const { isDark, themeMode, cycleTheme } = useTheme();
 const searchQuery = ref('');
 const searchOpen = ref(false);
+const SYNONYMS = {
+  '去水印': 'media-downloader', '下载视频': 'media-downloader', '抖音下载': 'media-downloader', '小红书下载': 'media-downloader',
+  '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-mask', '人脸': 'face-mask',
+  '互传': 'realtime-clipboard', '传文件': 'realtime-clipboard', '传密码': 'secret-message', '阅后即焚': 'secret-message',
+  '缩短链接': 'short-link', '房贷': 'finance-tools', '个税': 'finance-tools', '工资': 'finance-tools',
+  '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery',
+  '键盘测试': 'hardware-test', '坏点': 'hardware-test', '流程图': 'mermaid', '画图': 'mermaid',
+  '识别文字': 'ocr-tool', '提取文字': 'ocr-tool', '扫码': 'qr-decode', '表情包': 'meme-maker',
+  '压缩图片': 'image-compress', '图片压缩': 'image-compress', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
+};
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase();
   if (!query) return [];
-  return tools.filter((tool) => [tool.title, tool.desc, tool.category, ...(tool.keywords || [])].join(' ').toLocaleLowerCase().includes(query));
+  const synonymId = SYNONYMS[query];
+  const matched = tools.filter((tool) => [tool.title, tool.desc, tool.category, toolTitle(tool), ...(tool.keywords || [])].join(' ').toLocaleLowerCase().includes(query));
+  if (synonymId && !matched.some((x) => x.id === synonymId)) {
+    const t0 = tools.find((x) => x.id === synonymId);
+    if (t0) matched.unshift(t0);
+  }
+  return matched;
 });
+const router = useRouter();
+const desktopSearchInput = ref(null);
+const activeIndex = ref(0);
+function moveActive(d) { activeIndex.value = Math.max(0, Math.min(searchResults.value.length - 1, activeIndex.value + d)); }
+function goFirstResult() {
+  const target = searchResults.value[activeIndex.value] || searchResults.value[0];
+  if (target) { router.push(target.route); searchQuery.value = ''; searchOpen.value = false; }
+}
 
 const hasUnreadNotifications = ref(false);
 const notificationItems = ref([]);
@@ -233,6 +260,12 @@ async function toggleMobileSearch() {
 }
 
 function handleKeydown(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    if (window.innerWidth >= 768) desktopSearchInput.value?.focus();
+    else if (!searchOpen.value) toggleMobileSearch();
+    return;
+  }
   if (event.key !== 'Escape') return;
   aboutOpen.value = false;
   searchOpen.value = false;
