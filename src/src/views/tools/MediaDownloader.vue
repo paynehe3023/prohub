@@ -30,6 +30,7 @@
         <span class="text-[0.6875rem] px-2 py-0.5 rounded-full bg-ios-blue/20 text-ios-blue font-medium">抖音</span>
         <span class="text-[0.6875rem] px-2 py-0.5 rounded-full bg-ios-orange/20 text-ios-orange font-medium">微博</span>
       </div>
+      <p class="mt-3 text-[0.75rem] text-zinc-500 leading-relaxed">仅供个人学习与备份自己发布的内容，请勿用于商业用途或转载他人作品；解析结果的版权归原作者与平台所有。如涉及侵权，请通过页脚联系方式通知站长，将及时处理。</p>
     </div>
 
     <div v-if="error" class="mb-6 p-4 rounded-[20px] bg-ios-red/20 border border-ios-red/30 text-[0.875rem] text-ios-red text-glass-sm">
