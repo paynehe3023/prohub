@@ -17,3 +17,5 @@ const head = createHead();
 app.use(router);
 app.use(head);
 app.mount('#app');
+import('./lib/dom-translate').then((m) => m.applyDomTranslation());
+router.afterEach(() => { import('./lib/dom-translate').then((m) => setTimeout(() => m.applyDomTranslation(), 50)); });
