@@ -95,7 +95,7 @@ async def face_detect(file: UploadFile = File(...)) -> dict:
             if max(sw, sh) > 3200 or min(sw, sh) < 64:
                 continue
             resized = cv2.resize(img, (sw, sh)) if scale != 1.0 else img
-            det = cv2.FaceDetectorYN.create(model, "", (sw, sh), 0.3, 0.3, 5000)
+            det = cv2.FaceDetectorYN.create(model, "", (sw, sh), 0.6, 0.3, 300)
             _, dets = det.detect(resized)
             if dets is None:
                 continue
@@ -114,7 +114,7 @@ async def face_detect(file: UploadFile = File(...)) -> dict:
                 iy = max(0, min(k["y"] + k["height"], f["y"] + f["height"]) - max(k["y"], f["y"]))
                 inter = ix * iy
                 union = k["width"] * k["height"] + f["width"] * f["height"] - inter
-                if union > 0 and inter / union > 0.4:
+                if union > 0 and (inter / union > 0.3 or inter / min(k["width"] * k["height"], f["width"] * f["height"]) > 0.6):
                     dup = True
                     break
             if not dup:
