@@ -27,6 +27,16 @@
             @click="emoji = e">{{ e }}</button>
         </template>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[0.875rem] text-zinc-300">检测模式</span>
+        <button type="button" class="px-3.5 min-h-[40px] rounded-full text-[0.875rem] transition active:scale-[0.97]"
+          :class="mode === 'local' ? 'bg-ios-blue text-white font-medium' : 'liquid-glass-inset text-zinc-200 hover:text-white'"
+          @click="mode = 'local'">本地检测 · 不上传</button>
+        <button type="button" class="px-3.5 min-h-[40px] rounded-full text-[0.875rem] transition active:scale-[0.97]"
+          :class="mode === 'server' ? 'bg-ios-blue text-white font-medium' : 'liquid-glass-inset text-zinc-200 hover:text-white'"
+          @click="mode = 'server'">精准模式 · 上传检测</button>
+        <span class="text-[0.8125rem] text-zinc-500">{{ mode === 'server' ? '照片上传服务器检测小脸/大合影更准，服务器不保留任何数据' : '照片不离开你的设备，大合影小脸可能漏检' }}</span>
+      </div>
       <div class="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2">
         <label v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
@@ -164,6 +174,8 @@ const styles = [
 ];
 const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
+const mode = ref(localStorage.getItem('prohub-face-mode') || 'local');
+watch(mode, (v) => localStorage.setItem('prohub-face-mode', v));
 const emoji = ref('🙈');
 const strength = ref(10);
 const threshold = ref(0.18);
@@ -349,6 +361,22 @@ function detectFacesTiled(det, canvas) {
   }));
 }
 
+async function detectFacesServer(canvas) {
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
+  const form = new FormData();
+  form.append('file', blob, 'photo.jpg');
+  const res = await fetch('/video-worker/face-detect', { method: 'POST', body: form });
+  if (!res.ok) throw new Error('精准检测服务暂时不可用，可切换本地检测重试');
+  const data = await res.json();
+  return (data.faces || []).map((f) => ({
+    id: nextId++,
+    ...expandBox(f, canvas.width, canvas.height),
+    score: f.score,
+    enabled: true,
+    manual: false,
+  })).sort((a, b) => b.score - a.score);
+}
+
 async function addFiles(fileList) {
   const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
   if (!files.length) {
@@ -377,9 +405,9 @@ async function addFiles(fileList) {
   items.value.push(...newItems);
   if (!currentId.value && newItems.length) currentId.value = newItems[0].id;
 
-  let det;
+  let det = null;
   try {
-    det = await ensureDetector();
+    if (mode.value === 'local') det = await ensureDetector();
   } catch {
     globalError.value = '人脸检测引擎加载失败，请检查网络后重新添加照片（首次需下载约 9MB 引擎）。';
     for (const item of newItems) { item.status = 'error'; item.error = '检测引擎未加载'; }
@@ -396,7 +424,7 @@ async function addFiles(fileList) {
       item.canvas = markRaw(canvas);
       item.thumb = makeThumb(canvas);
       item.dimsLabel = `${canvas.width}×${canvas.height}${item.format === 'heic' ? ' · HEIC 导出转 JPG' : ''}`;
-      item.faces = detectFacesTiled(det, canvas);
+      item.faces = mode.value === 'server' ? await detectFacesServer(canvas) : detectFacesTiled(det, canvas);
       item.status = 'done';
     } catch (e) {
       item.status = 'error';
