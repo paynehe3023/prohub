@@ -415,7 +415,7 @@
           <div v-else-if="activeTab === 'qrcode'" class="space-y-4">
             <div>
               <h2 class="text-sm font-semibold text-white text-glass">二维码合并</h2>
-              <p class="text-[0.6875rem] text-zinc-500 mt-1">上传微信与支付宝收款码，合并为一个双通道二维码。</p>
+              <p class="text-[0.6875rem] text-zinc-500 mt-1">上传微信与支付宝收款码，合并为一个双通道二维码。仅合并你自己的收款码，使用前请扫码核对收款方无误；禁止冒用他人收款码。</p>
             </div>
             <div class="rounded-xl liquid-glass-inset p-3 text-[0.6875rem] text-zinc-400 space-y-1.5">
               <p class="text-zinc-300">使用方式</p>
