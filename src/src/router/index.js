@@ -46,6 +46,17 @@ const routes = [
     },
   },
   {
+    path: '/admin/reset',
+    name: 'AdminReset',
+    component: () => import('../views/Admin.vue'),
+    meta: {
+      title: '重置管理员密码 - proHub',
+      description: 'proHub 管理后台密码重置。',
+      noindex: true,
+      noPreload: true,
+    },
+  },
+  {
     path: '/admin/notifications',
     name: 'AdminNotifications',
     component: AdminNotifications,

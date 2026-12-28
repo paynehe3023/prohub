@@ -55,6 +55,8 @@ services:
       - REMBG_MODEL=isnet-general-use
       - ADMIN_USERNAME=${ADMIN_USERNAME:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://prohub.paynehe.me}
     restart: unless-stopped
     depends_on:
       - rembg
