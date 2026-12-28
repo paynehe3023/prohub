@@ -38,7 +38,7 @@
         <span class="text-[0.8125rem] text-zinc-500">{{ mode === 'server' ? '照片上传服务器检测小脸/大合影更准，服务器不保留任何数据' : '照片不离开你的设备，大合影小脸可能漏检' }}</span>
       </div>
       <div class="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
+        <div v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
           <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
             :aria-valuemin="1" :aria-valuemax="20" :aria-valuenow="strength"
@@ -49,8 +49,8 @@
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
           </span>
           <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('strength', -1, 1, 20)">−</button><span class="w-6 text-center text-zinc-200">{{ strength }}</span><button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('strength', 1, 1, 20)">+</button>
-        </label>
-        <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
+        </div>
+        <div class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
           <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
             :aria-valuemin="0.1" :aria-valuemax="0.9" :aria-valuenow="threshold"
@@ -61,7 +61,7 @@
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
           </span>
           <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('threshold', -0.05, 0.1, 0.9)">−</button><span class="w-10 text-center text-zinc-200">{{ threshold.toFixed(2) }}</span><button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="nudgeSlider('threshold', 0.05, 0.1, 0.9)">+</button>
-        </label>
+        </div>
         <span class="text-[0.8125rem] text-zinc-500">灵敏度越低检出越多、误检也越多；调低可找回小脸/侧脸</span>
       </div>
 
