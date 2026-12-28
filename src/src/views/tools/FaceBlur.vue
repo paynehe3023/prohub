@@ -4,12 +4,12 @@
     <div class="liquid-glass p-5 sm:p-6 space-y-4">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
-          <IconFaceMask class="w-4 h-4 text-ios-blue" /> 纯前端 · 照片不上传
+          <IconFaceMask class="w-4 h-4 text-ios-blue" /> 双模式 · 本地不上传 / 精准上传不保留
         </div>
         <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">人脸自动打码</h1>
         <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">
-          合影发朋友圈、活动照片发群之前，一键把所有人脸打码。检测在你的浏览器本地运行，
-          照片不上传服务器；首次使用需下载约 9MB 检测引擎（之后浏览器缓存，不再重复下载）。
+          合影发朋友圈、活动照片发群之前，一键把所有人脸打码。本地检测在你的浏览器运行、照片不上传
+          （首次需下载约 9MB 引擎，之后缓存）；精准模式把照片上传服务器检测、更准，服务器只在内存处理、不保留任何数据。
         </p>
       </div>
 
@@ -36,14 +36,16 @@
           :class="mode === 'server' ? 'bg-ios-blue text-white font-medium' : 'liquid-glass-inset text-zinc-200 hover:text-white'"
           @click="mode = 'server'">精准模式 · 上传检测</button>
         <span class="text-[0.8125rem] text-zinc-500">{{ mode === 'server' ? '照片上传服务器检测小脸/大合影更准，服务器不保留任何数据' : '照片不离开你的设备，大合影小脸可能漏检' }}</span>
+        <button v-if="items.length" type="button" :disabled="redetecting" class="liquid-glass-inset px-3.5 min-h-[40px] rounded-full text-[0.875rem] text-zinc-200 hover:text-white disabled:opacity-50" @click="redetectAll">{{ redetecting ? '重新检测中…' : '按当前模式重新检测已有照片' }}</button>
+        <span v-if="modeNotice" class="text-[0.8125rem] text-ios-orange">{{ modeNotice }}</span>
       </div>
       <div class="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
           <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
-            :aria-valuemin="1" :aria-valuemax="20" :aria-valuenow="strength"
+            :aria-valuemin="1" :aria-valuemax="20" :aria-valuenow="strength" aria-label="打码强度"
             @pointerdown="startSlider($event, 'strength', 1, 20, 1)"
-            @keydown.left.prevent="nudgeSlider('strength', -1, 1, 20)" @keydown.right.prevent="nudgeSlider('strength', 1, 1, 20)">
+            @keydown.left.prevent="nudgeSlider('strength', -1, 1, 20)" @keydown.right.prevent="nudgeSlider('strength', 1, 1, 20)" @keydown.home.prevent="strength = 1" @keydown.end.prevent="strength = 20">
             <span class="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/20"></span>
             <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
@@ -53,9 +55,9 @@
         <div class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
           <span class="relative z-20 inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
-            :aria-valuemin="0.1" :aria-valuemax="0.9" :aria-valuenow="threshold"
+            :aria-valuemin="0.1" :aria-valuemax="0.9" :aria-valuenow="threshold" aria-label="检测灵敏度"
             @pointerdown="startSlider($event, 'threshold', 0.1, 0.9, 0.05)"
-            @keydown.left.prevent="nudgeSlider('threshold', -0.05, 0.1, 0.9)" @keydown.right.prevent="nudgeSlider('threshold', 0.05, 0.1, 0.9)">
+            @keydown.left.prevent="nudgeSlider('threshold', -0.05, 0.1, 0.9)" @keydown.right.prevent="nudgeSlider('threshold', 0.05, 0.1, 0.9)" @keydown.home.prevent="threshold = 0.1" @keydown.end.prevent="threshold = 0.9">
             <span class="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/20"></span>
             <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
             <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
@@ -75,7 +77,7 @@
         @drop.prevent="onDrop">
         <IconPhotoUp class="w-8 h-8 mx-auto text-zinc-400" />
         <p class="mt-2 text-[0.9375rem] text-zinc-200">点击选择、拖拽或粘贴照片（可多选，自动批量检测）</p>
-        <p class="mt-1 text-[0.8125rem] text-zinc-500">支持 JPG / PNG / WebP / HEIC，最多 20 张、单张 30MB，全部在本机处理</p>
+        <p class="mt-1 text-[0.8125rem] text-zinc-500">支持 JPG / PNG / WebP / HEIC，最多 20 张、单张 30MB；本地模式在本机处理，精准模式上传服务器检测不保留</p>
         <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple class="hidden" @change="onPick" />
       </div>
 
@@ -175,7 +177,12 @@ const styles = [
 const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
 const mode = ref(localStorage.getItem('prohub-face-mode') || 'local');
-watch(mode, (v) => localStorage.setItem('prohub-face-mode', v));
+const modeNotice = ref('');
+const redetecting = ref(false);
+watch(mode, (v) => {
+  localStorage.setItem('prohub-face-mode', v);
+  if (items.value.length) modeNotice.value = '已切换模式，已有照片仍是旧模式的检测结果，点「重新检测」按新模式重跑';
+});
 const emoji = ref('🙈');
 const strength = ref(10);
 const threshold = ref(0.18);
@@ -246,7 +253,7 @@ async function ensureDetector() {
       const opts = (delegate) => ({
         baseOptions: { modelAssetPath: '/mediapipe/blaze_face_short_range.tflite', delegate },
         runningMode: 'IMAGE',
-        minDetectionConfidence: 0.15,
+        minDetectionConfidence: 0.1,
       });
       try {
         detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU'));
@@ -365,7 +372,12 @@ async function detectFacesServer(canvas) {
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
   const form = new FormData();
   form.append('file', blob, 'photo.jpg');
-  const res = await fetch('/video-worker/face-detect', { method: 'POST', body: form });
+  let res;
+  try {
+    res = await fetch('/video-worker/face-detect', { method: 'POST', body: form, signal: AbortSignal.timeout(30000) });
+  } catch {
+    throw new Error('精准检测超时或网络异常，可切换到本地检测重试');
+  }
   if (!res.ok) throw new Error('精准检测服务暂时不可用，可切换本地检测重试');
   const data = await res.json();
   return (data.faces || []).map((f) => ({
@@ -375,6 +387,33 @@ async function detectFacesServer(canvas) {
     enabled: true,
     manual: false,
   })).sort((a, b) => b.score - a.score);
+}
+
+async function redetectAll() {
+  if (redetecting.value || !items.value.length) return;
+  redetecting.value = true;
+  modeNotice.value = '';
+  try {
+    let det = null;
+    if (mode.value === 'local') det = await ensureDetector();
+    let faces = 0; let failed = 0;
+    for (const item of items.value) {
+      if (!item.canvas) continue;
+      progressText.value = `正在重新检测：${item.name}`;
+      try {
+        const manual = item.faces.filter((f) => f.manual);
+        const found = mode.value === 'server' ? await detectFacesServer(item.canvas) : detectFacesTiled(det, item.canvas);
+        item.faces = [...found, ...manual];
+        item.status = 'done'; item.error = '';
+        faces += found.length;
+      } catch (e) { failed++; item.error = `重新检测失败：${e?.message || '未知错误'}`; }
+    }
+    batchNoteOk.value = failed === 0;
+    batchNote.value = `已按${mode.value === 'server' ? '精准' : '本地'}模式重新检测，共检出 ${faces} 张人脸${failed ? `，${failed} 张失败` : ''}（手动框已保留）。`;
+    renderPreview();
+  } catch {
+    globalError.value = '人脸检测引擎加载失败，请检查网络后重试。';
+  } finally { redetecting.value = false; progressText.value = ''; }
 }
 
 async function addFiles(fileList) {
@@ -450,6 +489,8 @@ function onDrop(e) {
   addFiles(e.dataTransfer.files);
 }
 function onPaste(e) {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   const files = [...(e.clipboardData?.files || [])];
   if (files.length) addFiles(files);
 }
@@ -488,6 +529,8 @@ function applyMask(ctx, source, face) {
     ctx.fillStyle = '#000';
     ctx.fillRect(x, y, w, h);
   } else if (style.value === 'emoji') {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(x, y, w, h);
     ctx.save();
     ctx.font = `${Math.round(h * 1.05)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
     ctx.textAlign = 'center';

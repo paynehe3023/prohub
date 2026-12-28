@@ -21,12 +21,12 @@
             <kbd v-if="!searchFocused" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-zinc-400">Ctrl K</kbd>
             <div v-if="searchFocused && !searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <p class="px-3 py-1.5 text-[0.6875rem] font-semibold text-slate-400">{{ t('hot') }}</p>
-              <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800">
+              <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''; searchFocused = false; desktopSearchInput?.blur()">
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
               </router-link>
             </div>
-            <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-              <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''">
+            <div v-if="searchFocused && searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <router-link v-for="(tool, idx) in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" :class="{ 'bg-ios-blue/10 ring-1 ring-ios-blue/40 dark:bg-ios-blue/20': idx === activeIndex }" @mouseenter="activeIndex = idx" @click="searchQuery = ''">
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                 <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
               </router-link>
@@ -161,7 +161,7 @@
 
 <script setup>
 import { copyText } from '../lib/clipboard-copy';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useTheme } from '../composables/useTheme';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
 import { tools } from '../config/tools';
@@ -174,10 +174,22 @@ const { isDark, themeMode, cycleTheme } = useTheme();
 const searchQuery = ref('');
 const searchOpen = ref(false);
 const searchFocused = ref(false);
-const hotSuggestions = computed(() => ['media-downloader','photo-bg-changer','privacy-mask','realtime-clipboard','secret-message'].map((id) => tools.find((x) => x.id === id)).filter(Boolean));
+const hotFallback = ['media-downloader','photo-bg-changer','privacy-mask','realtime-clipboard','secret-message'];
+const hotIds = ref(hotFallback);
+async function loadHotSuggestions() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    if (data?.ok && Array.isArray(data.tools)) {
+      const ranked = data.tools.filter((t) => (t.count || 0) > 0).sort((a, b) => b.count - a.count).map((t) => t.id);
+      hotIds.value = [...ranked, ...hotFallback.filter((id) => !ranked.includes(id))].slice(0, 5);
+    }
+  } catch {}
+}
+const hotSuggestions = computed(() => hotIds.value.map((id) => tools.find((x) => x.id === id)).filter(Boolean));
 const SYNONYMS = {
   '去水印': 'media-downloader', '下载视频': 'media-downloader', '抖音下载': 'media-downloader', '小红书下载': 'media-downloader',
-  '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-mask', '人脸': 'face-mask',
+  '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-blur', '人脸': 'face-blur',
   '互传': 'realtime-clipboard', '传文件': 'realtime-clipboard', '传密码': 'secret-message', '阅后即焚': 'secret-message',
   '缩短链接': 'short-link', '房贷': 'finance-tools', '个税': 'finance-tools', '工资': 'finance-tools',
   '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery',
@@ -199,6 +211,7 @@ const searchResults = computed(() => {
 const router = useRouter();
 const desktopSearchInput = ref(null);
 const activeIndex = ref(0);
+watch(searchQuery, () => { activeIndex.value = 0; });
 function moveActive(d) { activeIndex.value = Math.max(0, Math.min(searchResults.value.length - 1, activeIndex.value + d)); }
 function goFirstResult() {
   const target = searchResults.value[activeIndex.value] || searchResults.value[0];
@@ -307,6 +320,7 @@ const headerStyle = computed(() => ({
 }));
 
 onMounted(() => {
+  loadHotSuggestions();
   loadNotificationStatus();
   window.addEventListener('keydown', handleKeydown);
   document.addEventListener('pointerdown', handleDocumentPointerdown);

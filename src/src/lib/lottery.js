@@ -61,9 +61,9 @@ export function spinRotationAt(start, end, progress) {
   return start + (end - start) * eased;
 }
 
-// 名单解析：换行/逗号/顿号/分号/空格分隔，去空、去重并报告重复数
+// 名单解析：仅换行/逗号/顿号分隔（空格不切，英文名不被拆），去空、去重并报告重复数
 export function parseNames(text) {
-  const raw = String(text || '').split(/[\n,，、;；\t ]+/).map((s) => s.trim()).filter(Boolean);
+  const raw = String(text || '').split(/[\n,，、]+/).map((s) => s.trim()).filter(Boolean);
   const seen = new Set();
   const names = [];
   let dup = 0;
@@ -107,7 +107,7 @@ export function decodeShare(str) {
     const options = arr
       .filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[0].trim())
       .slice(0, 100)
-      .map((x) => ({ label: String(x[0]).slice(0, 50), weight: Math.min(1000, Math.max(1, Number(x[1]) || 1)) }));
+      .map((x) => ({ label: String(x[0]).slice(0, 50), weight: Math.min(1000, Math.max(1, Math.round(Number(x[1]) || 1))) }));
     return options.length >= 2 ? options : null;
   } catch {
     return null;

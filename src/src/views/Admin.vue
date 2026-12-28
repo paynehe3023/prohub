@@ -90,6 +90,7 @@
       <section v-else-if="tab === 'content'" class="space-y-4">
         <div class="liquid-glass p-5">
           <h2 class="font-semibold text-slate-900 dark:text-white">短链接（{{ content.shortLinks.length }}）</h2>
+          <p v-if="content.truncated?.shortLinks" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.shortLinks }} 条，仅显示最近 200 条（已截断）</p>
           <div class="mt-3 space-y-2">
             <div v-for="s in content.shortLinks" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span class="font-mono font-semibold text-slate-800 dark:text-zinc-100">/s/{{ s.id }}</span>
@@ -103,6 +104,7 @@
 
         <div class="liquid-glass p-5">
           <h2 class="font-semibold text-slate-900 dark:text-white">投票（{{ content.polls.length }}）</h2>
+          <p v-if="content.truncated?.polls" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.polls }} 条，仅显示最近 200 条（已截断）</p>
           <div class="mt-3 space-y-2">
             <div v-for="p in content.polls" :key="p.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span class="max-w-[16rem] truncate font-medium text-slate-800 dark:text-zinc-100" :title="p.title">{{ p.title }}</span>
@@ -118,6 +120,7 @@
 
         <div class="liquid-glass p-5">
           <h2 class="font-semibold text-slate-900 dark:text-white">加密密信（{{ content.secrets.length }}）</h2>
+          <p v-if="content.truncated?.secrets" class="mt-1 text-[0.75rem] text-ios-orange">共 {{ content.totals?.secrets }} 条，仅显示最近 200 条（已截断）</p>
           <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">只显示元数据，内容加密存储，后台也看不到。</p>
           <div class="mt-3 space-y-2">
             <div v-for="s in content.secrets" :key="s.id" class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
@@ -210,6 +213,12 @@ const showForgot = ref(false);
 const forgotEmail = ref('');
 const isResetPage = window.location.pathname === '/admin/reset';
 const resetToken = new URLSearchParams(window.location.search).get('token') || '';
+if (resetToken) {
+  // 读入内存后立即从地址栏清除，避免 token 留在浏览器历史/被分享
+  const clean = new URL(window.location.href);
+  clean.searchParams.delete('token');
+  window.history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+}
 const resetState = ref('checking'); // checking | invalid | form | done
 const resetError = ref('');
 const resetPw = ref({ next: '', confirm: '' });

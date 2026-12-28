@@ -32,8 +32,18 @@ function audit(action, target) {
   const line = JSON.stringify({ time: new Date().toISOString(), action, target: String(target || '') });
   try {
     fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+    // 轮转：超 5MB 截断保留最近约一半，避免无限增长
+    try {
+      const st = fs.statSync(AUDIT_FILE);
+      if (st.size > 5 * 1024 * 1024) {
+        const lines = fs.readFileSync(AUDIT_FILE, 'utf8').split('\n').filter(Boolean);
+        fs.writeFileSync(AUDIT_FILE, lines.slice(-Math.floor(lines.length / 2)).join('\n') + '\n');
+      }
+    } catch { /* 文件不存在等，忽略 */ }
     fs.appendFileSync(AUDIT_FILE, line + '\n');
-  } catch { /* 审计写失败不阻断处置 */ }
+  } catch (e) {
+    console.error('[admin] audit write failed:', e.message);
+  }
 }
 
 function readAudit(limit = 100) {
@@ -124,6 +134,7 @@ function createAdminRouter(deps) {
     if (forgotHits.size > 5000) forgotHits.clear();
     return true;
   }
+  let lastReset = null; // { email, token, expiresAt } 仅内存，进程重启后失效重发
   router.post('/admin/forgot-password', (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const ip = clientIp(req);
@@ -133,7 +144,14 @@ function createAdminRouter(deps) {
     res.json({ ok: true, message: '如邮箱正确，重置链接已发送，请查收（30 分钟内有效）' });
     if (!ipOk || !emailOk) { audit('forgot-password-rate-limited', ip); return; }
     if (!mailConfigured() || !email || email !== boundEmail()) return;
-    const token = createResetToken();
+    // 未过期令牌复用：重复点忘记密码不使已发出的旧链接立即失效
+    let token;
+    if (lastReset && lastReset.email === email && lastReset.expiresAt > Date.now() && checkResetToken(lastReset.token).valid) {
+      token = lastReset.token;
+    } else {
+      token = createResetToken();
+      lastReset = { email, token, expiresAt: Date.now() + 30 * 60 * 1000 };
+    }
     const baseUrl = String(process.env.PUBLIC_BASE_URL || 'https://prohub.paynehe.me').replace(/\/$/, '');
     sendResetMail(token, baseUrl)
       .then(() => audit('forgot-password-sent', ip))
@@ -156,7 +174,8 @@ function createAdminRouter(deps) {
     const next = String(req.body?.newPassword ?? '');
     const strengthError = passwordStrengthError(next);
     if (strengthError) return res.status(400).json({ ok: false, error: strengthError });
-    const check = checkResetToken(token);
+    // 先原子消费令牌：消费失败绝不改密码（防并发重复重置）
+    const check = consumeResetToken(token);
     if (!check.valid) {
       const rec = fail && fail.lockedUntil <= Date.now() ? fail : { count: 0, lockedUntil: 0 };
       rec.count += 1;
@@ -173,7 +192,7 @@ function createAdminRouter(deps) {
     } catch {
       return res.status(500).json({ ok: false, error: '保存新密码失败，请稍后再试' });
     }
-    consumeResetToken(token);
+    lastReset = null;
     resetFails.delete(ip);
     adminSession.destroyAllSessions(); // 全部会话失效
     audit('reset-password', ip);
@@ -241,11 +260,20 @@ function createAdminRouter(deps) {
   });
 
   router.get('/admin/content', requireAdmin, (_req, res) => {
+    const allShort = deps.shortLink.listEntries();
+    const allPolls = deps.poll.listEntries();
+    const allSecrets = deps.secret.listMeta();
     res.json({
       ok: true,
-      shortLinks: deps.shortLink.listEntries().slice(0, 200),
-      polls: deps.poll.listEntries().slice(0, 200),
-      secrets: deps.secret.listMeta().slice(0, 200),
+      shortLinks: allShort.slice(0, 200),
+      polls: allPolls.slice(0, 200),
+      secrets: allSecrets.slice(0, 200),
+      truncated: {
+        shortLinks: allShort.length > 200,
+        polls: allPolls.length > 200,
+        secrets: allSecrets.length > 200,
+      },
+      totals: { shortLinks: allShort.length, polls: allPolls.length, secrets: allSecrets.length },
       rooms: deps.clipboard.listRooms(),
     });
   });

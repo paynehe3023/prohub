@@ -23,7 +23,7 @@
       <section v-if="tab === 'wheel'" class="space-y-4">
         <div class="flex flex-wrap gap-2">
           <button v-for="tpl in templates" :key="tpl.name" type="button"
-            class="px-3 min-h-[36px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200"
+            class="px-3 min-h-[36px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200 disabled:opacity-40" :disabled="spinning"
             @click="applyTemplate(tpl)">{{ tpl.name }}</button>
         </div>
 
@@ -36,7 +36,7 @@
               <path :d="seg.path" :fill="colors[i % colors.length]" stroke="rgba(255,255,255,.85)" stroke-width="1" />
               <text :x="seg.tx" :y="seg.ty" :transform="`rotate(${seg.center} ${seg.tx} ${seg.ty})`"
                 text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="8" font-weight="600"
-                style="text-shadow:0 1px 2px rgba(0,0,0,.4)">{{ shortLabel(options[i].label) }}</text>
+                style="text-shadow:0 1px 2px rgba(0,0,0,.4)">{{ shortLabel((validOptions[i] || options[i] || {}).label || '') }}</text>
             </g>
             <circle cx="100" cy="100" r="16" fill="#fff" stroke="rgba(0,0,0,.15)" />
           </svg>
@@ -52,7 +52,7 @@
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer">
-            <input v-model="removeAfterWin" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 抽中后移除
+            <input v-model="removeAfterWin" type="checkbox" :disabled="spinning" class="w-4 h-4 accent-[#0a84ff]" /> 抽中后移除
           </label>
           <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer">
             <input v-model="soundOn" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 音效
@@ -67,20 +67,20 @@
             <p class="text-[0.875rem] font-semibold text-white">选项（{{ options.length }} / 100，权重越大越容易中）</p>
             <div v-for="(o, i) in options" :key="i" class="flex gap-2 items-center">
               <span class="w-3 h-3 rounded-full shrink-0" :style="{ background: colors[i % colors.length] }"></span>
-              <input v-model="o.label" maxlength="50" class="flex-1 min-w-0 px-3 min-h-[40px] rounded-[10px] liquid-glass-inset text-white text-[0.875rem] outline-none" />
-              <input v-model.number="o.weight" type="number" min="1" max="1000" title="权重"
+              <input v-model="o.label" maxlength="50" :disabled="spinning" class="flex-1 min-w-0 px-3 min-h-[40px] rounded-[10px] liquid-glass-inset text-white text-[0.875rem] outline-none" />
+              <input v-model.number="o.weight" type="number" min="1" max="1000" step="1" title="权重" :disabled="spinning" @change="o.weight = clampWeight(o.weight)"
                 class="w-[70px] px-2 min-h-[40px] rounded-[10px] liquid-glass-inset text-white text-[0.875rem] outline-none" />
-              <button type="button" class="px-2 min-h-[40px] text-zinc-400" :disabled="options.length <= 2" @click="options.splice(i, 1)">✕</button>
+              <button type="button" class="px-2 min-h-[40px] text-zinc-400" :disabled="spinning || options.length <= 2" @click="options.splice(i, 1)">✕</button>
             </div>
             <div class="flex gap-2">
               <button type="button" class="px-3 min-h-[40px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200"
-                :disabled="options.length >= 100" @click="options.push({ label: `选项${options.length + 1}`, weight: 1 })">+ 添加选项</button>
+                :disabled="spinning || options.length >= 100" @click="options.push({ label: `选项${options.length + 1}`, weight: 1 })">+ 添加选项</button>
             </div>
             <details class="text-[0.8125rem] text-zinc-400">
               <summary class="cursor-pointer text-zinc-300">批量导入名单（一行一个）</summary>
-              <textarea v-model="importText" rows="4" placeholder="张三&#10;李四&#10;王五"
+              <textarea v-model="importText" :disabled="spinning" rows="4" placeholder="张三&#10;李四&#10;王五"
                 class="mt-2 w-full px-3 py-2 rounded-[10px] liquid-glass-inset text-white outline-none"></textarea>
-              <button type="button" class="mt-2 px-3 min-h-[36px] rounded-full bg-ios-blue text-white" @click="importOptions">导入为选项</button>
+              <button type="button" class="mt-2 px-3 min-h-[36px] rounded-full bg-ios-blue text-white disabled:opacity-40" :disabled="spinning" @click="importOptions">导入为选项</button>
             </details>
           </div>
           <div class="space-y-2">
@@ -101,7 +101,7 @@
       <!-- 分组 -->
       <section v-if="tab === 'group'" class="space-y-4">
         <div>
-          <p class="text-[0.875rem] font-semibold text-white mb-2">名单（换行 / 逗号 / 空格分隔，自动去重，上限 500 人）</p>
+          <p class="text-[0.875rem] font-semibold text-white mb-2">名单（换行 / 逗号 / 顿号分隔，自动去重，上限 500 人）</p>
           <textarea v-model="groupText" rows="6" data-testid="group-input" placeholder="张三&#10;李四&#10;王五&#10;赵六"
             class="w-full px-3 py-2 rounded-[12px] liquid-glass-inset text-white text-[0.875rem] outline-none"></textarea>
           <p class="mt-1 text-[0.8125rem] text-zinc-400">{{ groupInfo }}</p>
@@ -176,10 +176,10 @@
                 class="relative w-full text-left rounded-[12px] liquid-glass-inset px-4 min-h-[52px] overflow-hidden"
                 :class="selected.includes(i) ? 'ring-2 ring-[#0a84ff]' : ''"
                 :disabled="poll.closed || voted" @click="toggleChoice(i)">
-                <span class="absolute inset-y-0 left-0 bg-[#0a84ff]/25 transition-all" :style="{ width: pct(i) + '%' }"></span>
+                <span class="absolute inset-y-0 left-0 bg-[#0a84ff]/25 transition-all" :style="{ width: (voted || poll.closed ? pct(i) : 0) + '%' }"></span>
                 <span class="relative flex justify-between items-center gap-2">
                   <span class="text-white text-[0.9375rem]">{{ o }} <span v-if="myChoices.includes(i)" class="text-ios-blue text-[0.75rem]">✓ 已投</span></span>
-                  <span class="text-zinc-300 text-[0.8125rem] shrink-0">{{ poll.counts[i] }} 票 · {{ pct(i) }}%</span>
+                  <span class="text-zinc-300 text-[0.8125rem] shrink-0">{{ voted || poll.closed ? `${poll.counts[i]} 票 · ${pct(i)}%` : '投票后可见' }}</span>
                 </span>
               </button>
             </div>
@@ -272,6 +272,7 @@ const wheelStyle = computed(() => ({
   transform: `rotate(${rotation.value}deg)`,
 }));
 
+function clampWeight(w) { return Math.min(1000, Math.max(1, Math.round(Number(w) || 1))); }
 function shortLabel(s) { return s.length > 6 ? `${s.slice(0, 6)}…` : s; }
 function applyTemplate(tpl) {
   if (spinning.value) return;
@@ -304,6 +305,7 @@ function spin() {
   if (opts.length < 2 || opts.length > 100) {
     wheelMsg.value = '选项需要 2-100 个且权重为正数'; wheelMsgOk.value = false; return;
   }
+  options.value.forEach((o) => { o.weight = clampWeight(o.weight); });
   wheelMsg.value = '';
   winLabel.value = '';
   // 先用 crypto 随机定结果，再算动画落点，落点必然指向结果
@@ -338,8 +340,11 @@ function spin() {
 }
 
 function fullscreen() {
-  wheelWrap.value?.requestFullscreen?.().catch(() => {
-    wheelMsg.value = '当前浏览器不支持全屏'; wheelMsgOk.value = false;
+  if (!wheelWrap.value?.requestFullscreen) {
+    wheelMsg.value = '当前浏览器不支持全屏投屏（iPhone Safari 等），可直接放大页面展示'; wheelMsgOk.value = false; return;
+  }
+  wheelWrap.value.requestFullscreen().catch(() => {
+    wheelMsg.value = '全屏被浏览器拒绝，请检查权限后重试'; wheelMsgOk.value = false;
   });
 }
 async function copyShareLink() {
@@ -386,19 +391,25 @@ async function copyGroups() {
   groupMsgOk.value = ok;
 }
 async function exportGroupsImage() {
-  const lines = groupsText().split('\n');
   const canvas = document.createElement('canvas');
-  canvas.width = 900; canvas.height = 90 + lines.length * 44;
+  const measure = canvas.getContext('2d');
+  measure.font = '24px sans-serif';
+  const wrapped = [];
+  for (const line of groupsText().split('\n')) {
+    let cur = '';
+    for (const ch of line) {
+      if (measure.measureText(cur + ch).width > 820 && cur) { wrapped.push(cur); cur = ch; }
+      else cur += ch;
+    }
+    if (cur) wrapped.push(cur);
+  }
+  canvas.width = 900; canvas.height = 90 + wrapped.length * 44;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px sans-serif';
   ctx.fillText('随机分组结果', 40, 52);
   ctx.font = '24px sans-serif';
-  lines.forEach((line, i) => {
-    let text = line;
-    while (ctx.measureText(text).width > 820 && text.length > 4) text = `${text.slice(0, -2)}…`;
-    ctx.fillText(text, 40, 110 + i * 44);
-  });
+  wrapped.forEach((line, i) => ctx.fillText(line, 40, 110 + i * 44));
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
   if (blob) await saveBlob(blob, '随机分组.png');
 }
@@ -437,9 +448,13 @@ function voterTokenFor(id) {
   return token;
 }
 async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts });
-  const data = await res.json().catch(() => ({}));
-  return { status: res.status, data };
+  try {
+    const res = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, data };
+  } catch {
+    return { status: 0, data: { error: '网络异常，请检查连接后重试' } };
+  }
 }
 async function showPollLink(id) {
   pollLink.value = `${location.origin}/tools/lottery?poll=${id}`;
@@ -464,8 +479,9 @@ async function loadPoll(id) {
   }
   poll.value = data.poll;
   tab.value = 'poll';
+  voted.value = false; myChoices.value = []; selected.value = [];
   const saved = localStorage.getItem(`poll-voted-${id}`);
-  if (saved) { voted.value = true; myChoices.value = JSON.parse(saved); }
+  if (saved) { try { const arr = JSON.parse(saved); if (Array.isArray(arr)) { voted.value = true; myChoices.value = arr; } } catch { localStorage.removeItem(`poll-voted-${id}`); } }
   isOwner.value = Boolean(localStorage.getItem(`poll-owner-${id}`));
   await showPollLink(id);
   startPolling();
@@ -532,7 +548,8 @@ async function copyPollLink() {
 function newPoll() {
   stopPolling();
   poll.value = null; selected.value = []; myChoices.value = []; voted.value = false;
-  pollLink.value = ''; pollQr.value = ''; pollMsg.value = '';
+  pollLink.value = ''; pollQr.value = ''; pollMsg.value = ''; isOwner.value = false; pollBusy.value = false;
+  pollTitle.value = ''; pollOptions.value = ['', '']; pollMulti.value = false; pollTtl.value = 86400;
   window.history.replaceState(null, '', '/tools/lottery');
 }
 

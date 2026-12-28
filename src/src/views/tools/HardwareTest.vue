@@ -78,7 +78,7 @@
       <section v-if="tab === 'mouse'" class="space-y-4">
         <div ref="mouseArea" data-testid="mouse-area"
           class="relative h-64 rounded-[16px] liquid-glass-inset overflow-hidden cursor-crosshair touch-none select-none"
-          @mousedown.prevent="onMouseDown" @contextmenu.prevent @wheel.prevent="onWheel" @mousemove="onMouseMove">
+          @mousedown.prevent="onMouseDown" @mouseup.prevent @auxclick.prevent @contextmenu.prevent @wheel.prevent="onWheel" @mousemove="onMouseMove">
           <canvas ref="trailCanvas" class="absolute inset-0 w-full h-full"></canvas>
           <p class="absolute inset-0 flex items-center justify-center text-zinc-500 text-[0.875rem] pointer-events-none px-4 text-center">
             在此区域点击、滚动、移动鼠标（右键菜单已阻止）
@@ -111,8 +111,9 @@
             @mousedown.prevent="onCpsClick" @contextmenu.prevent>
             <template v-if="cpsState === 'idle'">点击开始，然后在 5 秒内狂点这里</template>
             <template v-else-if="cpsState === 'running'">{{ cpsClicks }} 次 · 剩余 {{ cpsRemain.toFixed(1) }} 秒</template>
-            <template v-else>{{ cpsClicks }} 次 / 5 秒 = {{ cpsResult(cpsClicks, 5) }} CPS · 点击再测一次</template>
+            <template v-else>{{ cpsClicks }} 次 / 5 秒 = {{ cpsResult(cpsClicks, 5) }} CPS</template>
           </button>
+          <button v-if="cpsState === 'done'" type="button" class="px-5 min-h-[44px] rounded-full bg-ios-blue text-white text-[0.875rem] font-medium" @click="resetCps">再测一次</button>
         </div>
       </section>
 
@@ -172,6 +173,16 @@
               <p v-if="!camOn" class="text-zinc-500 text-[0.8125rem] px-4 text-center">未开启。点下方按钮才申请权限，画面只在本机显示不上传。</p>
             </div>
             <p v-if="camOn" class="text-[0.8125rem] text-zinc-300 font-mono">{{ camInfo }}</p>
+            <div class="flex flex-wrap gap-2 items-center">
+              <select v-if="camDevices.length > 1" v-model="selectedCamId" class="px-3 py-2 rounded-full liquid-glass-inset text-white text-[0.8125rem] outline-none max-w-full">
+                <option value="">默认摄像头</option>
+                <option v-for="(d, i) in camDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label || `摄像头 ${i + 1}` }}</option>
+              </select>
+              <div class="flex rounded-full liquid-glass-inset p-1">
+                <button type="button" class="px-3 min-h-[32px] rounded-full text-[0.8125rem]" :class="facing === 'user' ? 'bg-ios-blue text-white' : 'text-zinc-300'" @click="facing = 'user'">前置</button>
+                <button type="button" class="px-3 min-h-[32px] rounded-full text-[0.8125rem]" :class="facing === 'environment' ? 'bg-ios-blue text-white' : 'text-zinc-300'" @click="facing = 'environment'">后置</button>
+              </div>
+            </div>
             <div class="flex gap-2">
               <button v-if="!camOn" type="button" :disabled="camBusy" class="px-5 min-h-[44px] rounded-full bg-ios-blue text-white text-[0.875rem] font-medium disabled:opacity-40" @click="startCamera">
                 {{ camBusy ? '申请中…' : '开启摄像头测试' }}
@@ -197,6 +208,10 @@
               </button>
               <button v-else type="button" class="px-5 min-h-[44px] rounded-full bg-ios-red text-white text-[0.875rem] font-medium" @click="stopMic">停止</button>
             </div>
+            <select v-if="micDevices.length > 1" v-model="selectedMicId" class="px-3 py-2 rounded-full liquid-glass-inset text-white text-[0.8125rem] outline-none max-w-full">
+              <option value="">默认麦克风</option>
+              <option v-for="(d, i) in micDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label || `麦克风 ${i + 1}` }}</option>
+            </select>
             <p v-if="micError" class="text-[0.8125rem] text-ios-red leading-relaxed">{{ micError }}</p>
           </div>
         </div>
@@ -222,11 +237,20 @@
               <option v-for="f in [100, 250, 440, 1000, 4000, 8000, 12000, 16000]" :key="f" :value="f">{{ f >= 1000 ? `${f / 1000} kHz` : `${f} Hz` }}</option>
             </select>
           </label>
-          <label class="flex items-center gap-2 text-[0.8125rem] text-zinc-300">
+          <div class="flex items-center gap-2 text-[0.8125rem] text-zinc-300">
             音量
-            <input v-model.number="toneVolume" type="range" min="0" max="30" class="w-32 accent-[#0a84ff]" />
+            <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="toneVolume = Math.max(0, toneVolume - 2)">−</button>
+            <span class="relative inline-block h-6 w-32 cursor-pointer touch-none select-none" role="slider" tabindex="0" aria-label="音量"
+              :aria-valuenow="toneVolume" aria-valuemin="0" aria-valuemax="30"
+              @pointerdown="startVolumeSlider"
+              @keydown.left.prevent="toneVolume = Math.max(0, toneVolume - 2)" @keydown.right.prevent="toneVolume = Math.min(30, toneVolume + 2)">
+              <span class="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/20"></span>
+              <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#0a84ff]" :style="{ width: (toneVolume / 30 * 100) + '%' }"></span>
+              <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: (toneVolume / 30 * 100) + '%' }"></span>
+            </span>
+            <button type="button" class="liquid-glass-inset h-7 w-7 rounded-full text-zinc-200" @click="toneVolume = Math.min(30, toneVolume + 2)">+</button>
             <span class="font-mono">{{ toneVolume }}%</span>
-          </label>
+          </div>
         </div>
         <div class="grid grid-cols-3 gap-3">
           <button type="button" class="min-h-[56px] rounded-[14px] liquid-glass-inset text-zinc-100 font-medium" @click="playTone(-1)">左声道</button>
@@ -338,6 +362,7 @@ function onKeyUp(e) {
   pressed.delete(e.code);
   lastRelease.set(e.code, performance.now());
 }
+function onWindowBlur() { pressed.clear(); }
 function resetKeyboard() {
   pressed.clear(); tested.clear(); chatter.clear(); lastRelease.clear();
   lastKey.value = null; peakPressed.value = 0;
@@ -363,6 +388,7 @@ let lastClickAt = {};
 let lastMove = null;
 
 function onMouseDown(e) {
+  if (e.button === 3 || e.button === 4) e.preventDefault(); // 侧键不触发浏览器前进/后退
   const btn = mouseButtons.find((b) => b.id === e.button);
   if (btn) btn.count += 1;
   const now = performance.now();
@@ -409,7 +435,9 @@ const cpsState = ref('idle');
 const cpsClicks = ref(0);
 const cpsRemain = ref(5);
 let cpsTimer = null;
+function resetCps() { cpsState.value = 'idle'; cpsClicks.value = 0; cpsRemain.value = 5; }
 function onCpsClick() {
+  if (cpsState.value === 'done') return; // 完成态点击不立即重开，防误触清掉成绩
   if (cpsState.value !== 'running') {
     cpsState.value = 'running';
     cpsClicks.value = 1;
@@ -442,6 +470,10 @@ async function openScreenTest(index) {
   screenError.value = '';
   screenTestIndex.value = index;
   await nextTick();
+  if (!screenOverlay.value?.requestFullscreen) {
+    screenError.value = '当前浏览器不支持全屏（如 iPhone Safari），已用整页覆盖代替，边缘可能有浏览器栏。';
+    return;
+  }
   try {
     await screenOverlay.value.requestFullscreen();
   } catch {
@@ -491,11 +523,18 @@ const micBusy = ref(false);
 const micError = ref('');
 const micLevel = ref(0);
 const devices = ref([]);
+const selectedCamId = ref('');
+const selectedMicId = ref('');
+const facing = ref('user');
+const camDevices = computed(() => devices.value.filter((d) => d.kind === 'videoinput'));
+const micDevices = computed(() => devices.value.filter((d) => d.kind === 'audioinput'));
 let camStream = null;
 let micStream = null;
 let audioCtx = null;
 let micRaf = null;
 let fpsRaf = null;
+let camGen = 0;
+let micGen = 0;
 
 function mediaErrorText(err, kind) {
   const name = err && err.name;
@@ -516,9 +555,15 @@ function deviceKindLabel(kind) {
   return kind === 'videoinput' ? '摄像头' : '麦克风';
 }
 async function startCamera() {
+  const gen = ++camGen;
   camBusy.value = true; camError.value = '';
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    const video = selectedCamId.value
+      ? { deviceId: { exact: selectedCamId.value } }
+      : { facingMode: facing.value };
+    const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    if (gen !== camGen) { stream.getTracks().forEach((t) => t.stop()); return; } // 已停止/切换，立即释放防泄漏
+    camStream = stream;
     const track = camStream.getVideoTracks()[0];
     videoEl.value.srcObject = camStream;
     await videoEl.value.play().catch(() => {});
@@ -550,15 +595,20 @@ function measureCamFps() {
   fpsRaf = video.requestVideoFrameCallback(cb);
 }
 function stopCamera() {
+  camGen += 1;
   if (camStream) camStream.getTracks().forEach((t) => t.stop());
   camStream = null;
   camOn.value = false;
   if (videoEl.value) videoEl.value.srcObject = null;
 }
 async function startMic() {
+  const gen = ++micGen;
   micBusy.value = true; micError.value = '';
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const audio = selectedMicId.value ? { deviceId: { exact: selectedMicId.value } } : true;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+    if (gen !== micGen) { stream.getTracks().forEach((t) => t.stop()); return; }
+    micStream = stream;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const source = audioCtx.createMediaStreamSource(micStream);
     const analyser = audioCtx.createAnalyser();
@@ -597,6 +647,7 @@ async function startMic() {
   } finally { micBusy.value = false; }
 }
 function stopMic() {
+  micGen += 1;
   if (micStream) micStream.getTracks().forEach((t) => t.stop());
   micStream = null;
   micOn.value = false;
@@ -615,6 +666,20 @@ let toneCtx = null;
 let toneNodes = null;
 let sweepTimer = null;
 
+function startVolumeSlider(event) {
+  const el = event.currentTarget;
+  el.setPointerCapture?.(event.pointerId);
+  const update = (e) => {
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    toneVolume.value = Math.round(ratio * 30);
+  };
+  update(event);
+  const move = (e) => update(e);
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
 function ensureToneCtx() {
   if (!toneCtx) toneCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (toneCtx.state === 'suspended') toneCtx.resume();
@@ -730,12 +795,15 @@ async function copyReport() {
 
 onMounted(() => {
   readScreenInfo();
+  refreshDevices();
   refreshSystem();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keydown', onScreenKey);
   window.addEventListener('keyup', onKeyUp);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('resize', readScreenInfo);
+  window.addEventListener('blur', onWindowBlur);
+  document.addEventListener('visibilitychange', onWindowBlur);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown);
@@ -743,6 +811,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keyup', onKeyUp);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('resize', readScreenInfo);
+  window.removeEventListener('blur', onWindowBlur);
+  document.removeEventListener('visibilitychange', onWindowBlur);
   stopCamera();
   stopMic();
   stopTone();

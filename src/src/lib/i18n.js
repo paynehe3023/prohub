@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 // 轻量语言切换：界面框架 + 首页工具名/分类中英切换，工具内页保持中文
-export const lang = ref(localStorage.getItem('prohub-lang') || 'zh');
+export const lang = ref((() => { try { return localStorage.getItem('prohub-lang') || 'zh'; } catch { return 'zh'; } })());
 export function toggleLang() {
   lang.value = lang.value === 'zh' ? 'en' : 'zh';
   try { localStorage.setItem('prohub-lang', lang.value); } catch {}
@@ -46,6 +46,6 @@ export const TOOL_EN = {
   'cert-parser': 'SSL Certificate Parser', 'dev-toolbox': 'Dev Toolbox', 'ocr-tool': 'Image OCR',
   'qr-decode': 'QR Decoder', 'code-shot': 'Code to Image', 'privacy-mask': 'Screenshot Privacy Mask',
   'photo-privacy': 'Photo Privacy Cleaner', 'mermaid': 'Diagram Studio', 'hardware-test': 'Hardware Tester',
-  'lottery': 'Lottery / Groups / Polls', 'face-mask': 'Face Auto Mask',
+  'lottery': 'Lottery / Groups / Polls', 'face-blur': 'Face Auto Mask',
 };
 export function toolTitle(tool) { return lang.value === 'zh' ? tool.title : (TOOL_EN[tool.id] || tool.title); }

@@ -98,14 +98,27 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@vueuse/head';
 import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
 import ToolCard from '../components/ToolCard.vue';
 import { t, categoryLabel } from '../lib/i18n';
 useHead({ title: 'proHub - 全能在线工具箱' });
-const activeCategory = ref('all');
+const route = useRoute();
+const router = useRouter();
+const validCategoryIds = categories.map((c) => c.id);
+const activeCategory = ref(validCategoryIds.includes(route.query.cat) ? route.query.cat : 'all');
+watch(activeCategory, (id) => {
+  const query = { ...route.query };
+  if (id === 'all') delete query.cat; else query.cat = id;
+  router.replace({ query }).catch(() => {});
+});
+watch(() => route.query.cat, (cat) => {
+  const next = validCategoryIds.includes(cat) ? cat : 'all';
+  if (next !== activeCategory.value) activeCategory.value = next;
+});
 const catRow = ref(null);
 function selectCategory(id, event) {
   activeCategory.value = id;
@@ -122,6 +135,8 @@ const HOT_SHORT = {
   'media-downloader': '无水印解析', 'photo-bg-changer': '证件照', 'privacy-mask': '截图打码',
   'realtime-clipboard': '极速剪贴板', 'secret-message': '加密密信', 'short-link': '短链接',
   'finance-tools': '房贷个税', 'pdf-studio': 'PDF 工具', 'hardware-test': '硬件检测', 'lottery': '抽奖转盘',
+  'face-blur': '人脸打码', 'photo-privacy': '照片隐私', 'mermaid': '图表绘制', 'ocr-tool': '图片识字',
+  'image-studio': '图片工坊', 'media-convert': '格式转换', 'video-extractor-studio': '视频提取', 'qr-decode': '二维码识别',
 };
 const usageCounts = ref((() => { try { return JSON.parse(sessionStorage.getItem('prohub-usage-counts') || '{}'); } catch { return {}; } })());
 onMounted(async () => {
@@ -149,7 +164,7 @@ window.addEventListener('prohub-favorites-changed', () => {
 });
 const filteredTools = computed(() => {
   const list = getToolsByCategory(activeCategory.value);
-  if (!favIds.value.length) return list;
+  if (activeCategory.value !== 'all' || !favIds.value.length) return list;
   return [...list].sort((a, b) => (favIds.value.includes(b.id) ? 1 : 0) - (favIds.value.includes(a.id) ? 1 : 0));
 });
 const RECENT_KEY = 'prohub-recent-tools';

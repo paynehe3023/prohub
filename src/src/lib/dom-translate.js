@@ -29,18 +29,28 @@ function translateText(text) {
 }
 let sortedKeys = [];
 
+const EXCLUDE_SELECTOR = '[data-no-translate], pre, code, [contenteditable="true"], [contenteditable=""], textarea, script, style';
+function isExcluded(node) {
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  return !!el?.closest?.(EXCLUDE_SELECTOR);
+}
 function walk(root) {
+  if (isExcluded(root)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (ZH.test(n.nodeValue) && !['SCRIPT', 'STYLE', 'TEXTAREA'].includes(n.parentElement?.tagName) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    acceptNode: (n) => (ZH.test(n.nodeValue) && !isExcluded(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
   });
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if (!originals.has(node)) originals.set(node, node.nodeValue);
+    // 文本被应用改过（与缓存原文及上次译文都不同）时刷新原文，避免翻旧内容
+    if (!originals.has(node) || (node.nodeValue !== originals.get(node) && node.nodeValue !== translateText(originals.get(node)))) {
+      originals.set(node, node.nodeValue);
+    }
     const translated = translateText(originals.get(node));
     if (translated && node.nodeValue !== translated) node.nodeValue = translated;
   }
   root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach((el) => {
+    if (isExcluded(el)) return;
     for (const attr of ['placeholder', 'title', 'aria-label']) {
       const val = el.getAttribute(attr);
       if (val && ZH.test(val)) {
@@ -63,12 +73,14 @@ export async function applyDomTranslation() {
     if (lang.value !== 'en') return;
     observer.disconnect();
     for (const m of mutations) {
-      if (m.type === 'characterData' && ZH.test(m.target.nodeValue)) {
-        if (!originals.has(m.target)) originals.set(m.target, m.target.nodeValue);
+      if (m.type === 'characterData' && ZH.test(m.target.nodeValue) && !isExcluded(m.target)) {
+        if (!originals.has(m.target) || (m.target.nodeValue !== originals.get(m.target) && m.target.nodeValue !== translateText(originals.get(m.target)))) {
+          originals.set(m.target, m.target.nodeValue);
+        }
         const translated = translateText(originals.get(m.target));
         if (translated && m.target.nodeValue !== translated) m.target.nodeValue = translated;
       }
-      m.addedNodes?.forEach((n) => { if (n.nodeType === 1) walk(n); else if (n.nodeType === 3 && ZH.test(n.nodeValue)) { const tr = translateText(n.nodeValue); if (tr) n.nodeValue = tr; } });
+      m.addedNodes?.forEach((n) => { if (n.nodeType === 1) walk(n); else if (n.nodeType === 3 && ZH.test(n.nodeValue) && !isExcluded(n)) { const tr = translateText(n.nodeValue); if (tr) n.nodeValue = tr; } });
     }
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   });

@@ -74,56 +74,70 @@ async def ocr_boxes_image(file: UploadFile = File(...)) -> dict:
         raise HTTPException(400, "识别失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
 
 
+_face_semaphore = asyncio.Semaphore(2)
+
+
+def _face_detect_sync(data: bytes) -> dict:
+    import cv2
+    import numpy as np
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("decode")
+    h, w = img.shape[:2]
+    if max(w, h) > 12000 or w * h > 60_000_000:
+        raise ValueError("too_large")
+    model = str(BASE_DIR / "face_detection_yunet_2023mar.onnx")
+    faces = []
+    for scale in (1.0, 2.0, 0.5):
+        sw, sh = int(w * scale), int(h * scale)
+        if max(sw, sh) > 3200 or min(sw, sh) < 64:
+            continue
+        resized = cv2.resize(img, (sw, sh)) if scale != 1.0 else img
+        det = cv2.FaceDetectorYN.create(model, "", (sw, sh), 0.5, 0.3, 300)
+        _, dets = det.detect(resized)
+        if dets is None:
+            continue
+        for d in dets:
+            faces.append({
+                "x": float(d[0] / scale), "y": float(d[1] / scale),
+                "width": float(d[2] / scale), "height": float(d[3] / scale),
+                "score": float(d[14]),
+            })
+    faces.sort(key=lambda f: -f["score"])
+    kept = []
+    for f in faces:
+        dup = False
+        for k in kept:
+            ix = max(0, min(k["x"] + k["width"], f["x"] + f["width"]) - max(k["x"], f["x"]))
+            iy = max(0, min(k["y"] + k["height"], f["y"] + f["height"]) - max(k["y"], f["y"]))
+            inter = ix * iy
+            union = k["width"] * k["height"] + f["width"] * f["height"] - inter
+            if union > 0 and (inter / union > 0.3 or inter / min(k["width"] * k["height"], f["width"] * f["height"]) > 0.6):
+                dup = True
+                break
+        if not dup:
+            kept.append(f)
+    return {"faces": kept, "width": w, "height": h}
+
+
 @app.post("/face-detect")
 async def face_detect(file: UploadFile = File(...)) -> dict:
     """人脸打码精准模式：YuNet 服务端检测，图片只在内存处理、不落盘。"""
     data = await file.read()
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(413, "图片不能超过 15MB")
-    try:
-        import cv2
-        import numpy as np
-        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        if img is None:
-            raise ValueError("decode")
-        h, w = img.shape[:2]
-        model = str(BASE_DIR / "face_detection_yunet_2023mar.onnx")
-        faces = []
-        # 多尺度：原图 + 放大/缩小，覆盖小脸与大脸
-        for scale in (1.0, 2.0, 0.5):
-            sw, sh = int(w * scale), int(h * scale)
-            if max(sw, sh) > 3200 or min(sw, sh) < 64:
-                continue
-            resized = cv2.resize(img, (sw, sh)) if scale != 1.0 else img
-            det = cv2.FaceDetectorYN.create(model, "", (sw, sh), 0.6, 0.3, 300)
-            _, dets = det.detect(resized)
-            if dets is None:
-                continue
-            for d in dets:
-                faces.append({
-                    "x": float(d[0] / scale), "y": float(d[1] / scale),
-                    "width": float(d[2] / scale), "height": float(d[3] / scale),
-                    "score": float(d[14]),
-                })
-        faces.sort(key=lambda f: -f["score"])
-        kept = []
-        for f in faces:
-            dup = False
-            for k in kept:
-                ix = max(0, min(k["x"] + k["width"], f["x"] + f["width"]) - max(k["x"], f["x"]))
-                iy = max(0, min(k["y"] + k["height"], f["y"] + f["height"]) - max(k["y"], f["y"]))
-                inter = ix * iy
-                union = k["width"] * k["height"] + f["width"] * f["height"] - inter
-                if union > 0 and (inter / union > 0.3 or inter / min(k["width"] * k["height"], f["width"] * f["height"]) > 0.6):
-                    dup = True
-                    break
-            if not dup:
-                kept.append(f)
-        return {"faces": kept, "width": w, "height": h}
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(400, "检测失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
+    async with _face_semaphore:
+        try:
+            loop = asyncio.get_running_loop()
+            return await loop.run_in_executor(None, _face_detect_sync, data)
+        except ValueError as exc:
+            if str(exc) == "too_large":
+                raise HTTPException(413, "图片尺寸过大（单边超过 12000px 或总像素超过 6000 万），请先缩小再试")
+            raise HTTPException(400, "检测失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(400, "检测失败：图片无法读取，请确认是 JPG/PNG/WebP 图片且未损坏后重试")
 
 
 @app.get("/health")
