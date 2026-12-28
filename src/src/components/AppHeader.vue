@@ -15,7 +15,7 @@
         </router-link>
 
         <div class="flex items-center gap-6 shrink-0 pl-5 md:pl-0">
-          <div class="relative hidden md:block md:ml-6">
+          <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-all duration-300 rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
             <kbd v-if="!searchFocused" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-zinc-400">Ctrl K</kbd>
@@ -278,9 +278,15 @@ function handleKeydown(event) {
   if (event.key !== 'Escape') return;
   aboutOpen.value = false;
   searchOpen.value = false;
+  searchFocused.value = false;
+  desktopSearchInput.value?.blur();
 }
 
 function handleDocumentPointerdown(event) {
+  if (searchFocused.value && !event.target.closest('[data-desktop-search]')) {
+    searchFocused.value = false;
+    desktopSearchInput.value?.blur();
+  }
   if (!searchOpen.value || event.target.closest('[data-mobile-search], [data-mobile-search-trigger]')) return;
   searchOpen.value = false;
   searchQuery.value = '';
