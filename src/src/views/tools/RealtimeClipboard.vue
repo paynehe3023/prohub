@@ -44,6 +44,7 @@
           </div>
         </div>
         <p v-if="isLocalShareOrigin" class="mt-2 text-xs text-amber-700 dark:text-amber-300">当前是本机地址，手机扫码连不上——点「二维码 / 设置」改外部访问地址。</p>
+        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">仅供合法用途，禁止传输违法违规内容；房间内容仅存内存、到期自动销毁。接到举报的房间将被关闭并配合有关部门处理。</p>
       </section>
 
       <div class="grid min-w-0 max-w-full gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
