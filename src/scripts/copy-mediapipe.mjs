@@ -1,7 +1,7 @@
 // 构建时把 MediaPipe Face Detector 运行时资源准备到 public/mediapipe/：
 // - wasm/ 从 node_modules/@mediapipe/tasks-vision 拷贝（约 18MB，浏览器只下载
 //   SIMD / 非 SIMD 其中一份约 9MB）
-// - blaze_face_short_range.tflite 人脸检测模型（约 230KB）从 Google 官方
+// - blaze_face_full_range.tflite 人脸检测模型（约 230KB）从 Google 官方
 //   存储下载并校验 sha256，已存在且校验通过则跳过（本地开发只下一次）
 // 整个目录不进 git（根 .gitignore 已忽略），由 package.json 的
 // prebuild / predev 钩子在每次构建/开发启动前自动生成。
@@ -16,9 +16,9 @@ const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkgDir = join(srcDir, 'node_modules', '@mediapipe', 'tasks-vision');
 const outDir = join(srcDir, 'public', 'mediapipe');
 
-const MODEL_NAME = 'blaze_face_short_range.tflite';
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-const MODEL_SHA256 = 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f';
+const MODEL_NAME = 'blaze_face_full_range.tflite';
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/float16/1/blaze_face_full_range.tflite';
+const MODEL_SHA256 = '3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b';
 
 if (!existsSync(pkgDir)) {
   console.error('[copy-mediapipe] 找不到 node_modules/@mediapipe/tasks-vision，请先在 src/ 下运行 npm ci');

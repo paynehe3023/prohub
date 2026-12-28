@@ -30,12 +30,26 @@
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
         <label v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
-          <input v-model.number="strength" type="range" min="1" max="20" step="1" class="w-32 accent-[#007AFF]" />
+          <span class="relative inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
+            :aria-valuemin="1" :aria-valuemax="20" :aria-valuenow="strength"
+            @pointerdown="startSlider($event, 'strength', 1, 20, 1)"
+            @keydown.left.prevent="nudgeSlider('strength', -1, 1, 20)" @keydown.right.prevent="nudgeSlider('strength', 1, 1, 20)">
+            <span class="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/20"></span>
+            <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
+            <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((strength - 1) / (20 - 1) * 100) + '%' }"></span>
+          </span>
           <span class="text-zinc-400">{{ strength }}</span>
         </label>
         <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
-          <input v-model.number="threshold" type="range" min="0.1" max="0.9" step="0.05" class="w-32 accent-[#007AFF]" />
+          <span class="relative inline-block h-6 w-36 cursor-pointer touch-none select-none align-middle" role="slider" tabindex="0"
+            :aria-valuemin="0.1" :aria-valuemax="0.9" :aria-valuenow="threshold"
+            @pointerdown="startSlider($event, 'threshold', 0.1, 0.9, 0.05)"
+            @keydown.left.prevent="nudgeSlider('threshold', -0.05, 0.1, 0.9)" @keydown.right.prevent="nudgeSlider('threshold', 0.05, 0.1, 0.9)">
+            <span class="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/20"></span>
+            <span class="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#007AFF]" :style="{ width: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
+            <span class="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md border border-slate-300" :style="{ left: ((threshold - 0.1) / (0.9 - 0.1) * 100) + '%' }"></span>
+          </span>
           <span class="text-zinc-400">{{ threshold.toFixed(2) }}</span>
         </label>
         <span class="text-[0.8125rem] text-zinc-500">灵敏度越低检出越多、误检也越多；调低可找回小脸/侧脸</span>
@@ -152,7 +166,30 @@ const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
 const emoji = ref('🙈');
 const strength = ref(10);
-const threshold = ref(0.4);
+const threshold = ref(0.35);
+// 自定义滑杆：原生 range 在部分环境鼠标拖拽失效，改 pointer 事件自绘
+const sliderRefs = { strength, threshold };
+function setSlider(name, value, min, max, step) {
+  const snapped = Math.round((value - min) / step) * step + min;
+  sliderRefs[name].value = Math.min(max, Math.max(min, Math.round(snapped * 100) / 100));
+}
+function startSlider(event, name, min, max, step) {
+  const el = event.currentTarget;
+  el.setPointerCapture?.(event.pointerId);
+  const update = (e) => {
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    setSlider(name, min + ratio * (max - min), min, max, step);
+  };
+  update(event);
+  const move = (e) => update(e);
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+function nudgeSlider(name, delta, min, max) {
+  sliderRefs[name].value = Math.min(max, Math.max(min, Math.round((sliderRefs[name].value + delta) * 100) / 100));
+}
 
 const items = ref([]);
 const currentId = ref(null);
@@ -195,7 +232,7 @@ async function ensureDetector() {
       const vision = await import('@mediapipe/tasks-vision');
       const fileset = await vision.FilesetResolver.forVisionTasks('/mediapipe/wasm');
       const opts = (delegate) => ({
-        baseOptions: { modelAssetPath: '/mediapipe/blaze_face_short_range.tflite', delegate },
+        baseOptions: { modelAssetPath: '/mediapipe/blaze_face_full_range.tflite', delegate },
         runningMode: 'IMAGE',
         minDetectionConfidence: 0.1,
       });
