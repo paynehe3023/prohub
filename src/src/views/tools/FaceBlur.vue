@@ -30,12 +30,12 @@
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
         <label v-if="style === 'mosaic' || style === 'blur'" class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           强度
-          <input v-model.number="strength" type="range" min="1" max="10" step="1" class="w-32 accent-[#007AFF]" />
+          <input v-model.number="strength" type="range" min="1" max="20" step="1" class="w-32 accent-[#007AFF]" />
           <span class="text-zinc-400">{{ strength }}</span>
         </label>
         <label class="flex items-center gap-2 text-[0.875rem] text-zinc-300">
           检测灵敏度
-          <input v-model.number="threshold" type="range" min="0.3" max="0.9" step="0.05" class="w-32 accent-[#007AFF]" />
+          <input v-model.number="threshold" type="range" min="0.1" max="0.9" step="0.05" class="w-32 accent-[#007AFF]" />
           <span class="text-zinc-400">{{ threshold.toFixed(2) }}</span>
         </label>
         <span class="text-[0.8125rem] text-zinc-500">灵敏度越低检出越多、误检也越多；调低可找回小脸/侧脸</span>
@@ -151,7 +151,7 @@ const styles = [
 const emojis = ['🙈', '😎', '🤖', '🐱', '🌸'];
 const style = ref('mosaic');
 const emoji = ref('🙈');
-const strength = ref(5);
+const strength = ref(10);
 const threshold = ref(0.4);
 
 const items = ref([]);
@@ -197,7 +197,7 @@ async function ensureDetector() {
       const opts = (delegate) => ({
         baseOptions: { modelAssetPath: '/mediapipe/blaze_face_short_range.tflite', delegate },
         runningMode: 'IMAGE',
-        minDetectionConfidence: 0.3,
+        minDetectionConfidence: 0.1,
       });
       try {
         detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU'));
@@ -262,6 +262,56 @@ function makeThumb(canvas) {
   return t.toDataURL('image/jpeg', 0.7);
 }
 
+// 多尺度分块检测：整图 + 2x2 重叠分块（大图再加 3x3），小脸/远景脸检出率大幅提升，IoU 去重
+function detectFacesTiled(det, canvas) {
+  const W = canvas.width, H = canvas.height;
+  const regions = [{ x: 0, y: 0, w: W, h: H }];
+  const grids = Math.max(W, H) > 2400 ? [2, 3] : [2];
+  for (const g of grids) {
+    const tw = W / g, th = H / g, ox = tw * 0.25, oy = th * 0.25;
+    for (let i = 0; i < g; i++) for (let j = 0; j < g; j++) {
+      const x = Math.max(0, i * tw - ox), y = Math.max(0, j * th - oy);
+      regions.push({ x, y, w: Math.min(W - x, tw + ox * 2), h: Math.min(H - y, th + oy * 2) });
+    }
+  }
+  const found = [];
+  for (const r of regions) {
+    let src = canvas;
+    if (r.w !== W || r.h !== H) {
+      src = document.createElement('canvas');
+      src.width = Math.round(r.w); src.height = Math.round(r.h);
+      src.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, src.width, src.height);
+    }
+    const result = det.detect(src);
+    for (const d of result.detections || []) {
+      const bb = d.boundingBox;
+      found.push({
+        x: bb.originX + r.x, y: bb.originY + r.y, width: bb.width, height: bb.height,
+        score: d.categories?.[0]?.score ?? 0,
+      });
+    }
+  }
+  found.sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const f of found) {
+    const dup = kept.some((k) => {
+      const ix = Math.max(0, Math.min(k.x + k.width, f.x + f.width) - Math.max(k.x, f.x));
+      const iy = Math.max(0, Math.min(k.y + k.height, f.y + f.height) - Math.max(k.y, f.y));
+      const inter = ix * iy;
+      const union = k.width * k.height + f.width * f.height - inter;
+      return union > 0 && inter / union > 0.4;
+    });
+    if (!dup) kept.push(f);
+  }
+  return kept.map((f) => ({
+    id: nextId++,
+    ...expandBox(f, W, H),
+    score: f.score,
+    enabled: true,
+    manual: false,
+  }));
+}
+
 async function addFiles(fileList) {
   const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
   if (!files.length) {
@@ -309,21 +359,7 @@ async function addFiles(fileList) {
       item.canvas = markRaw(canvas);
       item.thumb = makeThumb(canvas);
       item.dimsLabel = `${canvas.width}×${canvas.height}${item.format === 'heic' ? ' · HEIC 导出转 JPG' : ''}`;
-      const result = det.detect(canvas);
-      item.faces = (result.detections || []).map((d) => {
-        const bb = d.boundingBox;
-        const box = expandBox(
-          { x: bb.originX, y: bb.originY, width: bb.width, height: bb.height },
-          canvas.width, canvas.height,
-        );
-        return {
-          id: nextId++,
-          ...box,
-          score: d.categories?.[0]?.score ?? 0,
-          enabled: true,
-          manual: false,
-        };
-      }).sort((a, b) => b.score - a.score);
+      item.faces = detectFacesTiled(det, canvas);
       item.status = 'done';
     } catch (e) {
       item.status = 'error';

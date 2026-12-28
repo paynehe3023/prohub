@@ -2,7 +2,7 @@
 // 检测本身在 FaceBlur.vue 里用 MediaPipe 本地跑，这里只放可单测的几何逻辑。
 
 /** 把检测框按比例扩边（BlazeFace 框偏紧，扩边避免露出额头/下巴），并裁剪到图片内。 */
-export function expandBox(box, imgW, imgH, ratio = 0.22) {
+export function expandBox(box, imgW, imgH, ratio = 0.3) {
   const padX = box.width * ratio;
   const padY = box.height * ratio;
   const x = Math.max(0, box.x - padX);
@@ -28,18 +28,18 @@ export function clampBox(box, imgW, imgH) {
  * 马赛克目标小图尺寸：strength 1-10 越大块越大。
  * 以框宽为基准，块数从约 24 降到约 5，保证小脸也看得出打码、大脸不留可辨细节。
  */
-export function mosaicSize(boxW, boxH, strength = 5) {
-  const s = Math.min(10, Math.max(1, strength));
-  const cols = Math.round(26 - s * 2.1); // 1→24, 5→16(取整15), 10→5
+export function mosaicSize(boxW, boxH, strength = 10) {
+  const s = Math.min(20, Math.max(1, strength));
+  const cols = Math.max(3, Math.round(32 - s * 1.45)); // 1→31, 10→18, 20→3
   const w = Math.max(2, Math.min(cols, Math.round(boxW)));
   const h = Math.max(2, Math.round((w * boxH) / Math.max(1, boxW)));
   return { w, h };
 }
 
 /** 模糊半径（像素）：strength 1-10，按框宽比例，至少 4px。 */
-export function blurRadius(boxW, strength = 5) {
-  const s = Math.min(10, Math.max(1, strength));
-  return Math.max(4, Math.round(boxW * (0.02 + s * 0.012)));
+export function blurRadius(boxW, strength = 10) {
+  const s = Math.min(20, Math.max(1, strength));
+  return Math.max(3, Math.round(boxW * (0.01 + s * 0.014)));
 }
 
 /** 导出文件名：原名-打码.ext；HEIC/未知格式统一 jpg，PNG 保持 png，其余 jpg。 */
