@@ -115,14 +115,13 @@ function selectCategory(id, event) {
     row.scrollTo({ left: btn.offsetLeft - (row.clientWidth - btn.clientWidth) / 2, behavior: 'smooth' });
   }
 }
-const HOT_TOOLS = [
-  { id: 'media-downloader', short: '无水印解析' },
-  { id: 'photo-bg-changer', short: '证件照' },
-  { id: 'privacy-mask', short: '截图打码' },
-  { id: 'realtime-clipboard', short: '极速剪贴板' },
-];
-const hotTools = computed(() => HOT_TOOLS.map((h) => { const t = tools.find((x) => x.id === h.id); return t && { ...t, short: h.short }; }).filter(Boolean));
-// 工具墙按使用量排序（/api/stats），无数据时保持配置顺序
+// 热门行按使用次数取前四（/api/stats）；无数据时用默认招牌工具兜底
+const HOT_FALLBACK = ['media-downloader', 'photo-bg-changer', 'privacy-mask', 'realtime-clipboard'];
+const HOT_SHORT = {
+  'media-downloader': '无水印解析', 'photo-bg-changer': '证件照', 'privacy-mask': '截图打码',
+  'realtime-clipboard': '极速剪贴板', 'secret-message': '加密密信', 'short-link': '短链接',
+  'finance-tools': '房贷个税', 'pdf-studio': 'PDF 工具', 'hardware-test': '硬件检测', 'lottery': '抽奖转盘',
+};
 const usageCounts = ref((() => { try { return JSON.parse(sessionStorage.getItem('prohub-usage-counts') || '{}'); } catch { return {}; } })());
 onMounted(async () => {
   try {
@@ -130,18 +129,20 @@ onMounted(async () => {
     const data = await res.json();
     if (data?.ok && Array.isArray(data.tools)) {
       const counts = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
-      // 只在首次（无缓存）时应用排序；会话内返回首页保持原顺序，避免卡片跳动
-      if (!Object.keys(usageCounts.value).length) usageCounts.value = counts;
+      usageCounts.value = counts;
       try { sessionStorage.setItem('prohub-usage-counts', JSON.stringify(counts)); } catch {}
     }
   } catch {}
 });
-const filteredTools = computed(() => {
-  const list = getToolsByCategory(activeCategory.value);
+const hotTools = computed(() => {
   const counts = usageCounts.value;
-  if (!Object.keys(counts).length) return list;
-  return [...list].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+  const ranked = tools.filter((t) => (counts[t.id] || 0) > 0)
+    .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0)).map((t) => t.id);
+  const ids = [...ranked, ...HOT_FALLBACK.filter((id) => !ranked.includes(id))].slice(0, 4);
+  return ids.map((id) => { const t = tools.find((x) => x.id === id); return t && { ...t, short: HOT_SHORT[id] || t.title }; }).filter(Boolean);
 });
+// 工具墙固定配置顺序，不随使用量变化
+const filteredTools = computed(() => getToolsByCategory(activeCategory.value));
 const RECENT_KEY = 'prohub-recent-tools';
 const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
 const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));
