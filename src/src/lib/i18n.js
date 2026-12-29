@@ -46,6 +46,65 @@ export const TOOL_EN = {
   'cert-parser': 'SSL Certificate Parser', 'dev-toolbox': 'Dev Toolbox', 'ocr-tool': 'Image OCR',
   'qr-decode': 'QR Decoder', 'code-shot': 'Code to Image', 'privacy-mask': 'Screenshot Privacy Mask',
   'photo-privacy': 'Photo Privacy Cleaner', 'mermaid': 'Diagram Studio', 'hardware-test': 'Hardware Tester',
-  'lottery': 'Lottery / Groups / Polls', 'face-blur': 'Face Auto Mask',
+  'lottery': 'Lottery / Groups / Polls', 'face-blur': 'Face Auto Mask', 'image-studio': 'Image Studio',
+  'pay-merge': 'Payment QR Merger', 'coming-soon': 'Coming Soon',
 };
 export function toolTitle(tool) { return lang.value === 'zh' ? tool.title : (TOOL_EN[tool.id] || tool.title); }
+
+// 浏览器标签标题英译：meta.title 原文 -> 英文，工具页也可由 TOOL_EN 兜底
+export const TITLE_EN = {
+  'proHub - 全能在线工具箱': 'proHub - All-in-One Online Toolbox',
+  '网页通知 - proHub': 'Notifications - proHub',
+  '通知详情 - proHub': 'Notification - proHub',
+  '管理后台 - proHub': 'Admin - proHub',
+  '重置管理员密码 - proHub': 'Reset Admin Password - proHub',
+  '通知管理 - proHub': 'Notification Manager - proHub',
+  '网页极速剪贴板 - proHub': 'Web Clipboard - proHub',
+  '社交平台无水印解析下载 - proHub': 'Watermark-Free Downloader - proHub',
+  '证件照一键换底 - proHub': 'ID Photo Maker - proHub',
+  '多网段重叠校验与 ACL 生成 - proHub': 'Subnet Overlap & ACL - proHub',
+  '调色板生成器 - proHub': 'Color Palette - proHub',
+  '全能单位换算 - proHub': 'Unit Converter - proHub',
+  '文本格式化工具 - proHub': 'Text Formatter - proHub',
+  '全能极速图片处理工作台 - proHub': 'Image Studio - proHub',
+  '视频提取工作台 - proHub': 'Video Extractor - proHub',
+  '聚合收款码 - proHub': 'Payment QR Merger - proHub',
+  '即将上线 - proHub': 'Coming Soon - proHub',
+  'PDF 工具 - 合并拆分图片转PDF - proHub': 'PDF Tools - Merge, Split & Convert - proHub',
+  '时间戳换算与 Cron 解析 - proHub': 'Timestamp & Cron - proHub',
+  '强密码生成器与哈希计算 - proHub': 'Password & Hash - proHub',
+  '短链接生成 - proHub': 'Short Link - proHub',
+  'Markdown 在线编辑器 - proHub': 'Markdown Editor - proHub',
+  'JSON 转 CSV / CSV 转 JSON - proHub': 'JSON/CSV/YAML Studio - proHub',
+  'DNS 查询与 IP 归属地查询 - proHub': 'DNS & IP Lookup - proHub',
+  '文本 Diff 对比工具 - proHub': 'Text Diff - proHub',
+  '亲戚关系计算器 - proHub': 'Kinship Calculator - proHub',
+  '房贷计算器与个税计算器 - proHub': 'Mortgage & Tax - proHub',
+  '表情包制作工具 - proHub': 'Meme Maker - proHub',
+  '音视频转换 - 视频转GIF/压缩/音频转换 - proHub': 'Media Converter - proHub',
+  'Docker run 转 Compose - proHub': 'Docker Run to Compose - proHub',
+  'chmod 权限计算器 - proHub': 'chmod Calculator - proHub',
+  'SQL 格式化 - proHub': 'SQL Formatter - proHub',
+  '网络小工具 - proHub': 'Network Toolbox - proHub',
+  'Linux 命令解释器 - proHub': 'Linux Command Explainer - proHub',
+  'SSL 证书解析 - proHub': 'SSL Certificate Parser - proHub',
+  '开发小工具 - proHub': 'Dev Toolbox - proHub',
+  '图片文字识别 OCR - proHub': 'Image OCR - proHub',
+  '二维码识别 - proHub': 'QR Decoder - proHub',
+  '代码转图片 - proHub': 'Code to Image - proHub',
+  '截图隐私打码 - proHub': 'Screenshot Privacy Mask - proHub',
+  '照片隐私清理 - EXIF 定位清除 - proHub': 'Photo Privacy Cleaner - proHub',
+  '人脸自动打码 - 合影批量马赛克 - proHub': 'Face Auto Mask - proHub',
+  '图表绘制 - 拖拽画流程图/架构图 + Mermaid 代码画图 - proHub': 'Diagram Studio - proHub',
+  '一次性加密密信 - 阅后即焚发密码 - proHub': 'One-Time Secret - proHub',
+  '硬件检测套件 - 键盘/鼠标/屏幕/摄像头在线测试 - proHub': 'Hardware Tester - proHub',
+  '抽奖转盘 / 随机分组 / 投票 - 年会抽奖在线工具 - proHub': 'Lottery / Groups / Polls - proHub',
+  '工具使用统计 - proHub': 'Usage Stats - proHub',
+  '页面不存在 - proHub': 'Page Not Found - proHub',
+};
+export function localizedTitle(zhTitle, toolId) {
+  if (!zhTitle || lang.value === 'zh') return zhTitle;
+  if (TITLE_EN[zhTitle]) return TITLE_EN[zhTitle];
+  if (toolId && TOOL_EN[toolId]) return `${TOOL_EN[toolId]} - proHub`;
+  return zhTitle;
+}

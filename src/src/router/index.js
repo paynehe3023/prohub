@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import Home from '../views/Home.vue';
 import Notifications from '../views/Notifications.vue';
+import { localizedTitle } from '../lib/i18n';
 
 const routes = [
   {
@@ -467,7 +468,7 @@ router.afterEach((to) => {
   // SEO meta 由 useHead 在各组件内动态更新
   // 此处做 fallback 设置
   if (to.meta.title) {
-    document.title = to.meta.title;
+    document.title = localizedTitle(to.meta.title, toolMatch ? toolMatch[1] : null);
   }
   const descTag = document.querySelector('meta[name="description"]');
   if (descTag && to.meta.description) {
