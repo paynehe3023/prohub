@@ -29,7 +29,7 @@
             :class="layoutId === id ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300'"
             @click="layoutId = id">{{ l.label }}</button>
           <label class="flex items-center gap-2 text-[0.8125rem] text-zinc-300 ml-1 cursor-pointer select-none">
-            <input v-model="intercept" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 拦截按键默认行为（防空格滚屏）
+            <input v-model="intercept" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 拦截热键（Ctrl+A 全选等不触发，只点亮键位；F12 放行）
           </label>
           <button type="button" class="ml-auto px-3 min-h-[36px] rounded-full liquid-glass-inset text-[0.8125rem] text-zinc-200" @click="resetKeyboard">重置</button>
         </div>
@@ -57,15 +57,32 @@
           <div class="min-w-[760px] space-y-1.5 select-none" aria-label="键盘布局图">
             <div v-for="(row, ri) in KEYBOARD_LAYOUTS[layoutId].rows" :key="ri" class="flex gap-1.5">
               <div v-for="(key, ki) in row" :key="ki"
-                :style="{ flexGrow: key.w, flexBasis: 0 }"
                 class="h-11 rounded-[8px] flex items-center justify-center text-[0.6875rem] font-medium transition-colors"
-                :class="keyClass(key.code)">
-                {{ key.label }}
+                :class="keyClass(key.code)" :style="{ flexGrow: key.w, flexBasis: 0, ...(key.code && keyCounts[key.code] && !pressed.has(key.code) && !chatter.has(key.code) ? { backgroundColor: `rgba(48,209,88,${Math.min(0.9, 0.35 + keyCounts[key.code] * 0.08)})` } : {}) }">
+                <span class="flex flex-col items-center leading-tight"><span>{{ key.label }}</span><span v-if="key.code && keyCounts[key.code]" class="text-[0.5625rem] opacity-80">{{ keyCounts[key.code] }}</span></span>
               </div>
             </div>
           </div>
         </div>
 
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-[0.8125rem] text-zinc-300"><span>测试进度 {{ testedInLayout }} / {{ layoutCodes.length }}</span><span>{{ layoutCodes.length ? Math.round(testedInLayout / layoutCodes.length * 100) : 0 }}%</span></div>
+          <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-ios-green transition-all" :style="{ width: (layoutCodes.length ? testedInLayout / layoutCodes.length * 100 : 0) + '%' }"></div></div>
+          <p v-if="untestedLabels.length && testedInLayout" class="text-[0.75rem] text-zinc-500">未测：{{ untestedLabels.slice(0, 24).join(' ') }}{{ untestedLabels.length > 24 ? ` 等 ${untestedLabels.length} 个` : '' }}</p>
+          <p v-if="layoutCodes.length && testedInLayout === layoutCodes.length" class="text-[0.8125rem] text-ios-green">全部按键已测完{{ chatter.size ? `，但有 ${chatter.size} 个疑似连击` : '，无连击' }}。</p>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div class="liquid-glass-inset rounded-[14px] p-3"><p class="text-lg font-bold text-white">{{ holdStats.avg }}<span class="text-xs text-zinc-500"> ms</span></p><p class="text-[0.75rem] text-zinc-400">平均按住时长</p></div>
+          <div class="liquid-glass-inset rounded-[14px] p-3"><p class="text-lg font-bold text-white">{{ holdStats.min }} / {{ holdStats.max }}<span class="text-xs text-zinc-500"> ms</span></p><p class="text-[0.75rem] text-zinc-400">最短 / 最长按住</p></div>
+          <div class="liquid-glass-inset rounded-[14px] p-3"><p class="text-lg font-bold text-white">{{ repeatDelay ?? '—' }}<span class="text-xs text-zinc-500"> ms</span></p><p class="text-[0.75rem] text-zinc-400">长按重复延迟（长按一键测）</p></div>
+          <div class="liquid-glass-inset rounded-[14px] p-3"><p class="text-lg font-bold text-white">{{ repeatRate ?? '—' }}<span class="text-xs text-zinc-500"> 次/秒</span></p><p class="text-[0.75rem] text-zinc-400">长按重复率</p></div>
+        </div>
+        <div v-if="eventLog.length" class="liquid-glass-inset rounded-[14px] p-3">
+          <p class="text-[0.8125rem] font-semibold text-zinc-200 mb-1.5">事件日志（最近 {{ eventLog.length }} 条）</p>
+          <div class="max-h-40 overflow-y-auto font-mono text-[0.75rem] text-zinc-400 space-y-0.5">
+            <p v-for="(ev, i) in eventLog" :key="i">{{ ev.type === 'down' ? '↓' : '↑' }} {{ ev.code }} · {{ ev.key }}<span v-if="ev.gap != null"> · +{{ ev.gap }}ms</span></p>
+          </div>
+        </div>
         <div class="text-[0.8125rem] text-zinc-400 leading-relaxed space-y-1">
           <p>按下点亮蓝色，松开变绿表示已测；<span class="text-ios-red">标红</span>表示松开后 40ms 内再次触发，疑似轴体连击（chatter），多按几次复现更可信。</p>
           <p>冲键观察：同时按住多个键看「当前同时按下」能到几；普通键盘常见 6 键无冲，全键无冲键盘可更高。</p>
@@ -336,6 +353,37 @@ const chatter = reactive(new Set());
 const lastRelease = new Map();
 const lastKey = ref(null);
 const peakPressed = ref(0);
+const keyCounts = reactive({});
+const eventLog = ref([]);
+const holdTimes = ref([]);
+const repeatDelay = ref(null);
+const repeatRate = ref(null);
+const downAt = new Map();
+const repeatState = new Map();
+let lastEventAt = null;
+const holdStats = computed(() => holdTimes.value.length ? {
+  avg: Math.round(holdTimes.value.reduce((a, b) => a + b, 0) / holdTimes.value.length),
+  min: Math.min(...holdTimes.value), max: Math.max(...holdTimes.value),
+} : { avg: '—', min: '—', max: '—' });
+const untestedLabels = computed(() => {
+  const labels = [];
+  for (const row of KEYBOARD_LAYOUTS[layoutId.value].rows) for (const k of row) {
+    if (k.code && !tested.has(k.code)) labels.push(k.label);
+  }
+  return labels;
+});
+function logEvent(type, e) {
+  const now = performance.now();
+  eventLog.value.unshift({ type, code: e.code, key: e.key === ' ' ? 'Space' : e.key, gap: lastEventAt == null ? null : Math.round(now - lastEventAt) });
+  if (eventLog.value.length > 30) eventLog.value.length = 30;
+  lastEventAt = now;
+}
+function shouldIntercept(e) {
+  if (!intercept.value) return false;
+  if (e.code === 'F12') return false;
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyI') return false;
+  return true;
+}
 const layoutCodes = computed(() => layoutKeyCodes(layoutId.value));
 const testedInLayout = computed(() => layoutCodes.value.filter((c) => tested.has(c)).length);
 
@@ -348,9 +396,22 @@ function keyClass(code) {
 }
 function onKeyDown(e) {
   if (tab.value !== 'keyboard' || screenTestIndex.value !== null) return;
-  if (intercept.value && !e.metaKey && !e.ctrlKey) e.preventDefault();
+  if (shouldIntercept(e)) e.preventDefault();
   lastKey.value = { key: e.key === ' ' ? 'Space' : e.key, code: e.code };
-  if (e.repeat) return;
+  if (e.repeat) {
+    const st = repeatState.get(e.code);
+    if (st) {
+      const now = performance.now();
+      if (!st.firstRepeatAt) { st.firstRepeatAt = now; repeatDelay.value = Math.round(now - st.downAt); }
+      st.count += 1; st.lastAt = now;
+      if (st.count >= 5 && now > st.firstRepeatAt) repeatRate.value = Math.round(st.count / ((now - st.firstRepeatAt) / 1000));
+    }
+    return;
+  }
+  logEvent('down', e);
+  keyCounts[e.code] = (keyCounts[e.code] || 0) + 1;
+  downAt.set(e.code, performance.now());
+  repeatState.set(e.code, { downAt: performance.now(), firstRepeatAt: null, count: 0, lastAt: null });
   if (isChatter(lastRelease.get(e.code), performance.now())) chatter.add(e.code);
   pressed.add(e.code);
   tested.add(e.code);
@@ -358,13 +419,19 @@ function onKeyDown(e) {
 }
 function onKeyUp(e) {
   if (tab.value !== 'keyboard') return;
-  if (intercept.value && !e.metaKey && !e.ctrlKey) e.preventDefault();
+  if (shouldIntercept(e)) e.preventDefault();
+  logEvent('up', e);
+  if (downAt.has(e.code)) { holdTimes.value.push(Math.round(performance.now() - downAt.get(e.code))); if (holdTimes.value.length > 500) holdTimes.value.shift(); downAt.delete(e.code); }
+  repeatState.delete(e.code);
   pressed.delete(e.code);
   lastRelease.set(e.code, performance.now());
 }
-function onWindowBlur() { pressed.clear(); }
+function onWindowBlur() { pressed.clear(); downAt.clear(); repeatState.clear(); }
 function resetKeyboard() {
   pressed.clear(); tested.clear(); chatter.clear(); lastRelease.clear();
+  Object.keys(keyCounts).forEach((k) => delete keyCounts[k]);
+  eventLog.value = []; holdTimes.value = []; repeatDelay.value = null; repeatRate.value = null;
+  downAt.clear(); repeatState.clear(); lastEventAt = null;
   lastKey.value = null; peakPressed.value = 0;
 }
 
