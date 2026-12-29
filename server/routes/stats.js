@@ -28,9 +28,14 @@ function scheduleSave() {
   }, 1000);
 }
 
+const adminSession = require('../utils/admin-session');
+const BOT_UA_RE = /bot|crawler|spider|headless|lighthouse|pingdom|uptimerobot/i;
 const router = express.Router();
 
 router.post('/stats/hit', (req, res) => {
+  // 站长排除（服务端层）：带有效后台会话 cookie 的请求不计数，换浏览器清缓存也不怕（只要登过后台且会话未过期）
+  try { if (adminSession.getSession(req)) return res.json({ ok: true, skipped: 'admin' }); } catch { /* ignore */ }
+  if (BOT_UA_RE.test(String(req.headers['user-agent'] || ''))) return res.json({ ok: true, skipped: 'bot' });
   const tool = String(req.body?.tool || '');
   if (!TOOL_ID_RE.test(tool) || Object.keys(store.tools).length > 200) {
     return res.status(400).json({ ok: false });
