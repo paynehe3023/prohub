@@ -128,7 +128,7 @@
           </div>
           <div v-if="content.pagination?.shortLinks" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page <= 1" @click="changeContentPage('shortLinks', -1)">上一页</button>
-            <span>第 {{ content.pagination.shortLinks.page } / {{ content.pagination.shortLinks.totalPages }} 页 · 共 {{ content.pagination.shortLinks.total }} 条</span>
+            <span>第 {{ content.pagination.shortLinks.page }} / {{ content.pagination.shortLinks.totalPages }} 页 · 共 {{ content.pagination.shortLinks.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page >= content.pagination.shortLinks.totalPages" @click="changeContentPage('shortLinks', 1)">下一页</button>
           </div>
         </div>
@@ -148,7 +148,7 @@
           </div>
           <div v-if="content.pagination?.polls" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page <= 1" @click="changeContentPage('polls', -1)">上一页</button>
-            <span>第 {{ content.pagination.polls.page } / {{ content.pagination.polls.totalPages }} 页 · 共 {{ content.pagination.polls.total }} 条</span>
+            <span>第 {{ content.pagination.polls.page }} / {{ content.pagination.polls.totalPages }} 页 · 共 {{ content.pagination.polls.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page >= content.pagination.polls.totalPages" @click="changeContentPage('polls', 1)">下一页</button>
           </div>
         </div>
@@ -166,7 +166,7 @@
           </div>
           <div v-if="content.pagination?.secrets" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page <= 1" @click="changeContentPage('secrets', -1)">上一页</button>
-            <span>第 {{ content.pagination.secrets.page } / {{ content.pagination.secrets.totalPages }} 页 · 共 {{ content.pagination.secrets.total }} 条</span>
+            <span>第 {{ content.pagination.secrets.page }} / {{ content.pagination.secrets.totalPages }} 页 · 共 {{ content.pagination.secrets.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page >= content.pagination.secrets.totalPages" @click="changeContentPage('secrets', 1)">下一页</button>
           </div>
         </div>
