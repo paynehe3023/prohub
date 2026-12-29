@@ -379,6 +379,7 @@ async function act(label, path, method) {
 
 const statCards = computed(() => [
   { label: '今日打开', value: stats.value.today },
+  { label: '今日独立访客', value: stats.value.uvToday ?? 0 },
   { label: '近 7 天', value: stats.value.last7 },
   { label: '近 30 天', value: stats.value.last30 },
   { label: '累计打开', value: stats.value.total },

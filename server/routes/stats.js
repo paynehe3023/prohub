@@ -8,10 +8,11 @@ const DATA_FILE = process.env.STATS_DATA_FILE || path.join(__dirname, '..', 'dat
 const TOOL_ID_RE = /^[a-z0-9-]{1,64}$/;
 
 const dayKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(d);
-let store = { tools: {}, daily: {}, since: dayKey() };
+let store = { tools: {}, daily: {}, uv: {}, since: dayKey() };
+const crypto = require('crypto');
 try {
   const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  if (raw && typeof raw === 'object') store = { tools: {}, daily: {}, ...raw };
+  if (raw && typeof raw === 'object') store = { tools: {}, daily: {}, uv: {}, ...raw };
 } catch { /* 首次运行无文件 */ }
 
 let saveTimer = null;
@@ -46,6 +47,12 @@ router.post('/stats/hit', (req, res) => {
   store.tools[tool] = (store.tools[tool] || 0) + 1;
   store.daily[today] = store.daily[today] || {};
   store.daily[today][tool] = (store.daily[today][tool] || 0) + 1;
+  // 独立访客：IP+UA+日期加盐哈希，只存哈希不存原文，同一人同一天只算1个UV
+  const uvHash = crypto.createHash('sha256').update(`${today}|${req.headers['cf-connecting-ip'] || req.ip || ''}|${req.headers['user-agent'] || ''}|prohub-uv`).digest('hex').slice(0, 16);
+  store.uv[today] = store.uv[today] || [];
+  if (!store.uv[today].includes(uvHash)) store.uv[today].push(uvHash);
+  const uvDays = Object.keys(store.uv).sort();
+  while (uvDays.length > 90) delete store.uv[uvDays.shift()];
   // 只保留最近 90 天日数据
   const days = Object.keys(store.daily).sort();
   while (days.length > 90) delete store.daily[days.shift()];
@@ -62,6 +69,8 @@ function getStats() {
     total: tools.reduce((sum, t) => sum + t.count, 0),
     tools,
     daily: store.daily,
+    uvDaily: Object.fromEntries(Object.entries(store.uv || {}).map(([d, arr]) => [d, arr.length])),
+    uvToday: (store.uv?.[dayKey()] || []).length,
   };
 }
 
