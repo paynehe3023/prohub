@@ -80,7 +80,7 @@ export function layoutKeyCodes(layoutId) {
 }
 
 // 连击（chatter）：松开后极短间隔内再次触发，人手正常连按很难快于阈值。
-export const CHATTER_THRESHOLD_MS = 40;
+export const CHATTER_THRESHOLD_MS = 25; // 真连击回弹多在1-20ms，人手连按很难<25ms
 export function isChatter(lastReleaseAt, pressAt, threshold = CHATTER_THRESHOLD_MS) {
   if (!lastReleaseAt || !pressAt) return false;
   const gap = pressAt - lastReleaseAt;

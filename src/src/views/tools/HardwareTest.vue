@@ -84,10 +84,11 @@
           </div>
         </div>
         <div class="text-[0.8125rem] text-zinc-400 leading-relaxed space-y-1">
-          <p>按下点亮蓝色，松开变绿表示已测；<span class="text-ios-red">标红</span>表示松开后 40ms 内再次触发，疑似轴体连击（chatter），多按几次复现更可信。</p>
+          <p>按下点亮蓝色，松开变绿表示已测；<span class="text-ios-red">标红</span>表示松开后 25ms 内再次触发且复现 2 次以上，判定轴体连击（chatter）；只出现 1 次不判定，可能是手速快。</p>
           <p>冲键观察：同时按住多个键看「当前同时按下」能到几；普通键盘常见 6 键无冲，全键无冲键盘可更高。</p>
           <p>浏览器收不到的键测不了：Fn 键、部分多媒体键、Win 键可能被系统拦截。手机上需外接键盘，触屏点按不算按键。</p>
-          <p v-if="chatter.size" class="text-ios-red">疑似连击：{{ [...chatter].join('、') }}</p>
+          <p v-if="chatter.size" class="text-ios-red">连击判定：{{ [...chatter].map((c) => `${c}（${chatterHits[c]?.count}次，最短间隔${chatterHits[c]?.minGap}ms）`).join('、') }}</p>
+          <p v-else-if="Object.keys(chatterHits).length" class="text-ios-orange">有 {{ Object.keys(chatterHits).length }} 个键出现过 1 次极短间隔（未达判定标准，多半是手速），再按几次复现才算连击。</p>
         </div>
       </section>
 
@@ -350,6 +351,7 @@ const intercept = ref(true);
 const pressed = reactive(new Set());
 const tested = reactive(new Set());
 const chatter = reactive(new Set());
+const chatterHits = reactive({}); // code -> {count, minGap}，>=2次才判定连击
 const lastRelease = new Map();
 const lastKey = ref(null);
 const peakPressed = ref(0);
@@ -412,7 +414,13 @@ function onKeyDown(e) {
   keyCounts[e.code] = (keyCounts[e.code] || 0) + 1;
   downAt.set(e.code, performance.now());
   repeatState.set(e.code, { downAt: performance.now(), firstRepeatAt: null, count: 0, lastAt: null });
-  if (isChatter(lastRelease.get(e.code), performance.now())) chatter.add(e.code);
+  const gap = lastRelease.has(e.code) ? performance.now() - lastRelease.get(e.code) : null;
+  if (gap !== null && isChatter(lastRelease.get(e.code), performance.now())) {
+    const hit = chatterHits[e.code] || { count: 0, minGap: 999 };
+    hit.count += 1; hit.minGap = Math.min(hit.minGap, Math.round(gap));
+    chatterHits[e.code] = hit;
+    if (hit.count >= 2) chatter.add(e.code);
+  }
   pressed.add(e.code);
   tested.add(e.code);
   peakPressed.value = Math.max(peakPressed.value, pressed.size);
@@ -428,7 +436,7 @@ function onKeyUp(e) {
 }
 function onWindowBlur() { pressed.clear(); downAt.clear(); repeatState.clear(); }
 function resetKeyboard() {
-  pressed.clear(); tested.clear(); chatter.clear(); lastRelease.clear();
+  pressed.clear(); tested.clear(); chatter.clear(); lastRelease.clear(); Object.keys(chatterHits).forEach((k) => delete chatterHits[k]);
   Object.keys(keyCounts).forEach((k) => delete keyCounts[k]);
   eventLog.value = []; holdTimes.value = []; repeatDelay.value = null; repeatRate.value = null;
   downAt.clear(); repeatState.clear(); lastEventAt = null;
