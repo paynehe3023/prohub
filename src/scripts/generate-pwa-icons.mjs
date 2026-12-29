@@ -63,10 +63,11 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function renderIcon(size) {
+function renderIcon(size, admin = false) {
   const raw = Buffer.alloc(size * (1 + size * 3));
-  const a = [59, 130, 246]; // #3b82f6
-  const b = [99, 102, 241]; // #6366f1
+  // 主站蓝渐变；管理后台深石板底，与主站图标一眼区分
+  const a = admin ? [15, 23, 42] : [59, 130, 246];
+  const b = admin ? [51, 65, 85] : [99, 102, 241];
   // 字形占 72% 居中，落在 maskable 安全区内
   const scale = (size * 0.72) / 32;
   const offset = size * 0.14;
@@ -82,6 +83,13 @@ function renderIcon(size) {
       const gy = (y + 0.5 - offset) / scale;
       if (inPolygon(gx, gy, OUTER) && !inPolygon(gx, gy, COUNTER)) {
         r = 255; g = 255; bl = 255;
+      }
+      if (admin) {
+        // 右下角琥珀管理角标：圆环 + 中心点
+        const cx = size * 0.76; const cy = size * 0.76;
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d < size * 0.155) { r = 245; g = 158; bl = 11; }
+        if (d < size * 0.062) { r = 15; g = 23; bl = 42; }
       }
       const i = row + 1 + x * 3;
       raw[i] = r; raw[i + 1] = g; raw[i + 2] = bl;
@@ -104,4 +112,8 @@ mkdirSync(publicDir, { recursive: true });
 for (const [name, size] of [['icon-maskable-192.png', 192], ['icon-maskable-512.png', 512], ['apple-touch-icon.png', 180]]) {
   writeFileSync(join(publicDir, name), renderIcon(size));
 }
-console.log('[pwa-icons] generated maskable 192/512 + apple-touch 180');
+for (const [name, size] of [['admin-icon-192.png', 192], ['admin-icon-512.png', 512],
+  ['admin-icon-maskable-192.png', 192], ['admin-icon-maskable-512.png', 512], ['admin-apple-touch-icon.png', 180]]) {
+  writeFileSync(join(publicDir, name), renderIcon(size, true));
+}
+console.log('[pwa-icons] generated maskable 192/512 + apple-touch 180 + admin icons');

@@ -42,6 +42,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // 后台页面导航：直连不缓存；离线时给明确的需联网提示页，不显示假数据
+  if (request.mode === 'navigate' && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE);
+        return (await cache.match('/admin-offline.html')) || Response.error();
+      })
+    );
+    return;
+  }
   if (isBypassPath(url.pathname)) return; // 直连网络，不缓存
 
   // 页面导航：network-first，成功则更新外壳缓存，离线回退缓存

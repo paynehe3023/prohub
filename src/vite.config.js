@@ -15,7 +15,7 @@ function pwaPlugin() {
           || (item.type === 'chunk' && (item.isEntry || item.name === 'vendor')))
         .map((item) => `/${item.fileName}`);
       const precache = ['/', '/manifest.webmanifest', '/favicon-192.png', '/favicon-512.png',
-        '/icon-maskable-192.png', '/icon-maskable-512.png', ...shellAssets];
+        '/icon-maskable-192.png', '/icon-maskable-512.png', '/admin-offline.html', ...shellAssets];
       const template = readFileSync(fileURLToPath(new URL('./pwa-sw.js', import.meta.url)), 'utf8');
       const source = template
         .replace('__BUILD_VERSION__', Date.now().toString(36))
