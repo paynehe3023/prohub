@@ -34,7 +34,7 @@
             </div>
           </div>
           <Transition name="mobile-search">
-            <div v-if="searchOpen" data-mobile-search class="relative w-[min(58vw,220px)] md:hidden">
+            <div v-if="searchOpen" data-mobile-search class="relative flex-1 min-w-0 md:hidden">
               <div class="relative">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
@@ -51,12 +51,12 @@
           <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-10 w-10 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
             <IconSearch class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
           </button>
-          <router-link to="/notifications" class="relative flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
+          <router-link v-show="!searchOpen" to="/notifications" class="relative flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button @click="toggleLang" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button v-show="!searchOpen" @click="toggleLang" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
+          <button v-show="!searchOpen" @click="cycleTheme" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconDeviceMobile v-if="themeMode === 'system'" class="w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" class="w-4 h-4 text-yellow-500" />
@@ -339,3 +339,9 @@ onBeforeUnmount(() => {
   if (qqCopiedTimer) window.clearTimeout(qqCopiedTimer);
 });
 </script>
+<style scoped>
+.mobile-search-enter-active { transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.35, 0.64, 1); }
+.mobile-search-leave-active { transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.mobile-search-enter-from { opacity: 0; transform: translateX(28px) scale(0.9); transform-origin: right center; }
+.mobile-search-leave-to { opacity: 0; transform: translateX(18px) scale(0.94); transform-origin: right center; }
+</style>
