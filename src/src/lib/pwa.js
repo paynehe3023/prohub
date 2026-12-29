@@ -46,7 +46,7 @@ async function registerServiceWorker() {
   if (!import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
     // 已有等待中的新版（上次没点刷新）
     if (registration.waiting && navigator.serviceWorker.controller) {
       updateRegistration.value = registration;
