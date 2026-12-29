@@ -3,7 +3,7 @@
     class="relative sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-50 mx-auto max-w-[95%] liquid-glass-strong bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800"
     :style="headerStyle"
   >
-    <div class="px-5 sm:px-6">
+    <div class="px-3 sm:px-6">
       <div class="flex items-center justify-between h-14">
         <router-link to="/" class="flex items-center gap-2.5 group shrink-0">
           <div class="w-8 h-8 rounded-[10px] bg-blue-600 flex items-center justify-center shadow-md">
@@ -14,7 +14,7 @@
           <span class="text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white whitespace-nowrap">proHub</span>
         </router-link>
 
-        <div class="flex items-center gap-6 shrink-0 pl-5 md:pl-0">
+        <div class="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0 pl-2 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-all duration-300 rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
@@ -55,8 +55,8 @@
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button @click="toggleLang" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="toggleLang" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
+          <button @click="cycleTheme" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconDeviceMobile v-if="themeMode === 'system'" class="w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" class="w-4 h-4 text-yellow-500" />
