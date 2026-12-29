@@ -56,10 +56,12 @@
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
           <button @click="toggleLang" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" class="w-10 h-10 rounded-full liquid-glass-inset flex items-center justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="cycleTheme" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
-            <IconSun v-if="isDark" class="w-3.5 h-3.5 text-yellow-500" />
-            <IconMoon v-else class="w-3.5 h-3.5 text-slate-500 dark:text-white/70" />
+            <IconDeviceMobile v-if="themeMode === 'system'" class="w-4 h-4 text-slate-500 dark:text-white/70" />
+            <IconSun v-else-if="themeMode === 'light'" class="w-4 h-4 text-yellow-500" />
+            <IconMoon v-else class="w-4 h-4 text-slate-500 dark:text-white/70" />
+            <span class="text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ { system: '跟随', light: '浅色', dark: '深色' }[themeMode] }}</span>
           </button>
         </div>
       </div>
@@ -166,7 +168,7 @@ import { useTheme } from '../composables/useTheme';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
 import { tools } from '../config/tools';
 import { apiConfig, apiFetch } from '../config/api';
-import { IconSun, IconMoon, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
+import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
 import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
 import { useRouter } from 'vue-router';
 
