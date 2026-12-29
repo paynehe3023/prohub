@@ -22,6 +22,7 @@
       <BackToTop />
     </div>
   </div>
+  <PwaUpdate />
 </template>
 
 <script setup>
@@ -35,6 +36,7 @@ import AppFooter from './components/AppFooter.vue';
 import FloatingToolbar from './components/FloatingToolbar.vue';
 import BgSwitcher from './components/BgSwitcher.vue';
 import BackToTop from './components/BackToTop.vue';
+import PwaUpdate from './components/PwaUpdate.vue';
 
 let modalObserver;
 let modalScrollLocked = false;

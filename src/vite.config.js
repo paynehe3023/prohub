@@ -1,12 +1,35 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
+
+// PWA Service Worker：构建时注入版本号与外壳预缓存清单，输出 dist/sw.js。
+// 版本号每次构建都变，新部署能触发浏览器更新检查 → 页面提示刷新，不静默卡旧版。
+function pwaPlugin() {
+  return {
+    name: 'prohub-pwa-sw',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const shellAssets = Object.values(bundle)
+        .filter((item) => item.fileName.endsWith('.css')
+          || (item.type === 'chunk' && (item.isEntry || item.name === 'vendor')))
+        .map((item) => `/${item.fileName}`);
+      const precache = ['/', '/manifest.webmanifest', '/favicon-192.png', '/favicon-512.png',
+        '/icon-maskable-192.png', '/icon-maskable-512.png', ...shellAssets];
+      const template = readFileSync(fileURLToPath(new URL('./pwa-sw.js', import.meta.url)), 'utf8');
+      const source = template
+        .replace('__BUILD_VERSION__', Date.now().toString(36))
+        .replace('__PRECACHE_URLS__', JSON.stringify([...new Set(precache)]));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
-    plugins: [vue()],
+    plugins: [vue(), pwaPlugin()],
     resolve: {
       alias: [
         { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },

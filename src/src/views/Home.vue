@@ -24,6 +24,7 @@
         <a href="https://github.com/paynehe3023/prohub" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40">
           <IconBrandGithub class="w-4 h-4" /> GitHub
         </a>
+        <PwaInstall />
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
         <span class="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
@@ -104,6 +105,7 @@ import { useHead } from '@vueuse/head';
 import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
 import ToolCard from '../components/ToolCard.vue';
+import PwaInstall from '../components/PwaInstall.vue';
 import { t, categoryLabel } from '../lib/i18n';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const route = useRoute();

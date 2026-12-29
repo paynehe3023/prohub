@@ -4,8 +4,10 @@ import App from './App.vue';
 import router from './router';
 import './style.css';
 import { initializeTheme } from './composables/useTheme';
+import { initPwa } from './lib/pwa';
 
 initializeTheme();
+initPwa();
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 if (window.performance?.getEntriesByType('navigation')?.[0]?.type === 'reload') {
   window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });

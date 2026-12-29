@@ -1,6 +1,6 @@
 <template>
   <header
-    class="relative sticky top-3 z-50 mx-auto max-w-[95%] liquid-glass-strong bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800"
+    class="relative sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-50 mx-auto max-w-[95%] liquid-glass-strong bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800"
     :style="headerStyle"
   >
     <div class="px-5 sm:px-6">
