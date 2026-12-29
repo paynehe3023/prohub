@@ -9,7 +9,7 @@ const BOT_RE = /bot|crawler|spider|slurp|bingpreview|baiduspider|yandex|sogou|36
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const toolLink = (t) => `<li><a href="${SITE}${t.route}">${esc(t.title)}</a> - ${esc(t.desc)}</li>`;
 
-function head({ title, desc, keywords, path, jsonLd }) {
+function head({ title, desc, keywords, path, jsonLd, ogImage }) {
   return `<!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="UTF-8">
@@ -26,8 +26,11 @@ function head({ title, desc, keywords, path, jsonLd }) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${SITE}${path}">
-<meta property="og:image" content="${SITE}/favicon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${SITE}${ogImage || '/favicon-512.png'}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${SITE}${ogImage || '/favicon-512.png'}">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
@@ -61,7 +64,7 @@ function toolPage(tool, index) {
   const related = Array.from({ length: 6 }, (_, i) => tools[(index + 1 + i) % tools.length]);
   const features = kw.map((k) => `<li>${esc(k)}</li>`).join('');
   return head({
-    title, desc, path: tool.route,
+    title, desc, path: tool.route, ogImage: `/og/${tool.route.split('/').pop()}.png`,
     keywords: [...kw, tool.title, '在线工具', 'proHub'].join(','),
     jsonLd: [
       {

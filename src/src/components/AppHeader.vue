@@ -57,7 +57,7 @@
           </router-link>
           <button @click="toggleLang" class="h-10 px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
           <button @click="cycleTheme" class="w-10 h-10 rounded-full liquid-glass-inset flex items-center justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
-            :title="`当前主题：${themeMode}`">
+            :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconSun v-if="isDark" class="w-3.5 h-3.5 text-yellow-500" />
             <IconMoon v-else class="w-3.5 h-3.5 text-slate-500 dark:text-white/70" />
           </button>

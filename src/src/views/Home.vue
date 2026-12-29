@@ -44,6 +44,16 @@
         {{ tool.title }}
       </router-link>
     </div>
+    <div class="flex flex-wrap items-center gap-2 mb-4 text-[0.8125rem]">
+      <button type="button" class="px-3.5 py-1.5 rounded-full liquid-glass-inset font-medium text-slate-700 dark:text-zinc-200" @click="showSync = !showSync">收藏/最近跨设备同步</button>
+      <template v-if="showSync">
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-ios-blue text-white font-semibold" @click="createSyncCode">生成同步码</button>
+        <span v-if="syncCode" class="font-mono font-bold tracking-widest">{{ syncCode }}</span>
+        <input v-model="syncInput" maxlength="8" placeholder="输入8位同步码" class="w-32 px-3 py-1.5 rounded-full liquid-glass-inset uppercase outline-none" />
+        <button type="button" class="px-3.5 py-1.5 rounded-full liquid-glass-inset font-medium" @click="pullSync">拉取合并</button>
+        <span v-if="syncMsg" class="text-slate-500 dark:text-zinc-400">{{ syncMsg }}</span>
+      </template>
+    </div>
     <div ref="catRow" class="flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <button v-for="cat in categories" :key="cat.id" @click="selectCategory(cat.id, $event)"
         class="shrink-0 whitespace-nowrap min-h-[44px] px-5 py-2 rounded-full text-[0.875rem] font-semibold tracking-[-0.01em] motion-interactive active:scale-[0.96] text-glass-sm"
@@ -175,6 +185,28 @@ const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) =>
 function rememberTool(id) {
   recentIds.value = [id, ...recentIds.value.filter((x) => x !== id)].slice(0, 5);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds.value)); } catch {}
+}
+const showSync = ref(false); const syncCode = ref(''); const syncInput = ref(''); const syncMsg = ref('');
+async function createSyncCode() {
+  try {
+    const r = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ favorites: favIds.value, recent: recentIds.value }) });
+    const d = await r.json(); if (!d.ok) throw new Error(d.error || '失败');
+    syncCode.value = d.code; syncMsg.value = '在另一台设备输入此码拉取';
+    try { localStorage.setItem('prohub-sync-code', d.code); } catch {}
+  } catch (e) { syncMsg.value = '生成失败：' + e.message; }
+}
+async function pullSync() {
+  const code = syncInput.value.trim().toUpperCase(); if (code.length !== 8) { syncMsg.value = '请输入8位同步码'; return; }
+  try {
+    const r = await fetch('/api/sync/' + code); const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '同步码不存在');
+    favIds.value = [...new Set([...favIds.value, ...(d.favorites || [])])];
+    recentIds.value = [...new Set([...(d.recent || []), ...recentIds.value])].slice(0, 5);
+    localStorage.setItem('prohub-favorite-tools', JSON.stringify(favIds.value));
+    localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds.value));
+    window.dispatchEvent(new Event('prohub-favorites-changed'));
+    syncMsg.value = '已合并收藏与最近使用';
+  } catch (e) { syncMsg.value = '拉取失败：' + e.message; }
 }
 function openAbout() {
   window.dispatchEvent(new Event('prohub-open-about'));

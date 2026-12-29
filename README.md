@@ -72,6 +72,7 @@
 | [代码转图片](https://prohub.paynehe.me/tools/code-shot) | 代码生成带窗口边框的漂亮截图 |
 | [图表绘制](https://prohub.paynehe.me/tools/mermaid) | 拖拽画流程图/架构图/组织架构（形状库、连线、模板、导出 PNG/SVG/工程文件），或 Mermaid 代码画时序图/甘特图/思维导图，本地绘制 |
 | [硬件检测套件](https://prohub.paynehe.me/tools/hardware-test) | 键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传 |
+| [抽奖转盘 / 随机分组 / 投票](https://prohub.paynehe.me/tools/lottery) | 名单抽奖转盘、随机分组、匿名投票，年会课堂团建直接用 |
 
 ## 技术栈
 

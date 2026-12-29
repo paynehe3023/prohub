@@ -1,4 +1,12 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const adminSession = require('../utils/admin-session');
+const DATA_FILE = process.env.FEEDBACK_FILE || path.join(__dirname, '..', 'data', 'feedback.jsonl');
+function readFeedback() { try { return fs.readFileSync(DATA_FILE,'utf8').split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean); } catch { return []; } }
+function storeFeedback(record) { try { fs.mkdirSync(path.dirname(DATA_FILE),{recursive:true}); try{ if(fs.statSync(DATA_FILE).size>5*1024*1024){const lines=fs.readFileSync(DATA_FILE,'utf8').split('\n').filter(Boolean); fs.writeFileSync(DATA_FILE,lines.slice(-Math.floor(lines.length/2)).join('\n')+'\n');} }catch{} fs.appendFileSync(DATA_FILE,JSON.stringify(record)+'\n'); return true; } catch(e){ console.error('[feedback] store failed:',e.message); return false; } }
+function feedbackAuthed(req,res){ let session=null; try{session=adminSession.getSession(req);}catch{} if(!session){res.status(401).json({ok:false,error:'未登录'});return false;} return true; }
 
 const router = express.Router();
 const MAX_CONTENT_LENGTH = 500;
@@ -63,7 +71,8 @@ router.post('/feedback', async (req, res) => {
 
     const requestedType = cleanSingleLine(body.type, 32);
     const type = ALLOWED_FEEDBACK_TYPES.has(requestedType) ? requestedType : '其他';
-    const content = cleanText(body.content, MAX_CONTENT_LENGTH);
+    const content = cleanText(body.content || body.message, 1000);
+    const tool = cleanSingleLine(body.tool, 80);
     const contact = cleanSingleLine(body.contact, MAX_CONTACT_LENGTH);
     if (!content) {
       return res.status(400).json({ ok: false, error: '反馈内容不能为空' });
@@ -83,8 +92,9 @@ router.post('/feedback', async (req, res) => {
       });
     }
 
+    const stored = storeFeedback({ id: crypto.randomBytes(6).toString('hex'), time: new Date().toISOString(), tool, type, message: content, contact, ua: cleanSingleLine(req.headers['user-agent'], 300) });
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      return res.status(503).json({ ok: false, error: '反馈邮件服务尚未配置，请稍后再试' });
+      return stored ? res.json({ ok: true }) : res.status(500).json({ ok: false, error: '反馈保存失败，请稍后再试' });
     }
 
     const submittedAt = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
@@ -101,6 +111,7 @@ router.post('/feedback', async (req, res) => {
       </div>
     `;
 
+    try {
     const transporter = createTransport();
     await transporter.sendMail({
       from: process.env.FEEDBACK_FROM || process.env.SMTP_USER,
@@ -110,12 +121,14 @@ router.post('/feedback', async (req, res) => {
       html,
       attachments,
     });
-
-    return res.json({ ok: true, recipient: FEEDBACK_RECIPIENT });
+    } catch (mailError) { console.error('[feedback] mail failed (stored ok):', mailError.message); if (!stored) throw mailError; }
+    return res.json({ ok: true });
   } catch (error) {
     console.error('[feedback] Error:', error.message);
-    return res.status(500).json({ ok: false, error: '反馈发送失败，请稍后重试' });
+    return res.status(500).json({ ok: false, error: '反馈提交失败，请稍后重试' });
   }
 });
 
+router.get('/feedback', (req, res) => { if (!feedbackAuthed(req, res)) return; res.json({ ok: true, records: readFeedback().slice(-200).reverse() }); });
+router.delete('/feedback/:id', (req, res) => { if (!feedbackAuthed(req, res)) return; const all = readFeedback(); const kept = all.filter((r) => r.id !== req.params.id); if (kept.length === all.length) return res.status(404).json({ ok: false, error: '反馈不存在' }); try { fs.writeFileSync(DATA_FILE, kept.map((r) => JSON.stringify(r)).join('\n') + (kept.length ? '\n' : '')); } catch { return res.status(500).json({ ok: false, error: '删除失败' }); } res.json({ ok: true }); });
 module.exports = router;

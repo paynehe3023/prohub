@@ -72,6 +72,16 @@ export const KEYBOARD_LAYOUTS = {
       [k('ControlLeft', 'Ctrl', 1.25), k('MetaLeft', 'Win'), k('AltLeft', 'Alt'), k('Space', '空格', 5.5), k('AltRight', 'Alt'), k('ControlRight', 'Ctrl'), k('ArrowLeft', '←'), k('ArrowDown', '↓'), k('ArrowRight', '→')],
     ],
   },
+  compact61: {
+    label: '61 键（60%）',
+    rows: [
+      [k('Escape', 'Esc'), ...'1234567890'.split('').map((c) => k(`Digit${c}`, c)), k('Minus', '-'), k('Equal', '='), k('Backspace', '⌫', 2)],
+      Q_ROW,
+      A_ROW,
+      Z_ROW,
+      [k('ControlLeft', 'Ctrl', 1.25), k('MetaLeft', 'Win', 1.25), k('AltLeft', 'Alt', 1.25), k('Space', '空格', 6.25), k('AltRight', 'Alt', 1.25), k('MetaRight', 'Win', 1.25), k('ContextMenu', 'Menu', 1.25), k('ControlRight', 'Ctrl', 1.25)],
+    ],
+  },
 };
 
 export function layoutKeyCodes(layoutId) {

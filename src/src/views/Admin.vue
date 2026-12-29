@@ -98,6 +98,19 @@
           </div>
         </div>
         <div class="liquid-glass p-5">
+          <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">用户反馈（最近 {{ feedback.length }} 条）</h2>
+          <div class="space-y-3">
+            <div v-for="f in feedback" :key="f.id" class="rounded-xl bg-black/5 p-3 dark:bg-white/5">
+              <div class="flex items-start gap-2">
+                <p class="flex-1 text-[0.875rem] text-slate-800 dark:text-zinc-100">{{ f.message }}</p>
+                <button type="button" class="shrink-0 text-[0.75rem] text-red-500" @click="deleteFeedback(f.id)">删除</button>
+              </div>
+              <p class="mt-1 text-[0.75rem] text-zinc-400">{{ fmtTime(f.time) }} · {{ f.tool || '未标注工具' }}<span v-if="f.contact"> · 联系：{{ f.contact }}</span></p>
+            </div>
+            <p v-if="!feedback.length" class="py-6 text-center text-sm text-zinc-500">暂无用户反馈</p>
+          </div>
+        </div>
+        <div class="liquid-glass p-5">
           <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">前端错误（最近 {{ clientErrors.length }} 条）</h2>
           <div class="space-y-3">
             <div v-for="(e, i) in clientErrors" :key="i" class="rounded-xl bg-black/5 p-3 dark:bg-white/5">
@@ -285,6 +298,7 @@ const tabs = [
 ];
 const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '', sources: [] });
 const clientErrors = ref([]);
+const feedback = ref([]);
 const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [], totals: {}, pagination: null });
 const contentPages = ref({ shortLinks: 1, polls: 1, secrets: 1 });
 const CONTENT_PAGE_SIZE = 50;
@@ -330,12 +344,13 @@ async function changeContentPage(key, delta) {
 async function loadAll() {
   error.value = '';
   try {
-    const [s, c, h, a, me, ce] = await Promise.all([
+    const [s, c, h, a, me, ce, fb] = await Promise.all([
       api('/api/admin/stats'), loadContent(),
       api('/api/admin/health'), api('/api/admin/audit'), api('/api/admin/me'),
       api('/api/client-errors').catch(() => ({ records: [] })),
+      api('/api/feedback').catch(() => ({ records: [] })),
     ]);
-    clientErrors.value = ce.records || [];
+    clientErrors.value = ce.records || []; feedback.value = fb.records || [];
     stats.value = s; content.value = c; health.value = h; audit.value = a.records || [];
     account.value = { boundEmail: me.boundEmail || '', mailConfigured: Boolean(me.mailConfigured) };
   } catch (e) {
@@ -343,6 +358,10 @@ async function loadAll() {
   }
 }
 
+async function deleteFeedback(id) {
+  try { await api(`/api/feedback/${id}`, { method: 'DELETE' }); feedback.value = feedback.value.filter((f) => f.id !== id); }
+  catch (e) { error.value = e.message; }
+}
 async function login() {
   busy.value = true; error.value = '';
   try {
