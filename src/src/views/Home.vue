@@ -26,10 +26,10 @@
         </a>
         <PwaInstall />
       </div>
-      <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <span class="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
+      <div class="mt-5 flex flex-nowrap items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+        <span class="shrink-0 inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
         <router-link v-for="tool in hotTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
-          class="px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-[0.8125rem] font-semibold shadow-sm active:scale-[0.96] transition">
+          class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-[0.8125rem] font-semibold shadow-sm active:scale-[0.96] transition">
           {{ tool.short }}
         </router-link>
       </div>

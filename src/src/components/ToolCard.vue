@@ -4,11 +4,11 @@
     class="tool-card-link group relative flex h-full flex-col p-4 sm:p-5 rounded-[24px] sm:rounded-[28px] motion-interactive liquid-glass hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(15,23,42,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ios-blue/25 dark:hover:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
     :class="{ 'opacity-50 hover:opacity-65 border-dashed': tool.status === 'coming_soon' }">
     <span v-if="tool.isNew"
-      class="absolute top-3 right-3 px-2.5 py-0.5 text-[0.625rem] font-semibold tracking-wider rounded-full bg-ios-blue/20 text-ios-blue border border-ios-blue/30">
+      class="absolute top-3 right-12 px-2.5 py-0.5 text-[0.625rem] font-semibold tracking-wider rounded-full bg-ios-blue/20 text-ios-blue border border-ios-blue/30">
       {{ t('newTool') }}
     </span>
     <span v-if="tool.status === 'coming_soon'"
-      class="absolute top-3 right-3 px-2.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wider rounded-full bg-ios-orange/20 text-ios-orange border border-ios-orange/30">
+      class="absolute top-3 right-12 px-2.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wider rounded-full bg-ios-orange/20 text-ios-orange border border-ios-orange/30">
       {{ t('comingSoon') }}
     </span>
     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-[13px] flex items-center justify-center mb-3 sm:mb-4 transition-transform duration-200 ease-out group-hover:scale-[1.02] shadow-sm"
@@ -22,19 +22,19 @@
       {{ tool.desc }}
     </p>
     <div class="mt-auto pt-4 flex flex-wrap gap-1.5">
-      <span class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">
+      <span class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">
         {{ categoryName(tool.category) }}
       </span>
-      <span v-if="tool.mode === 'server'" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange">
-        {{ t('serverMode') }}
+      <span v-if="tool.mode === 'server'" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange" :title="t('serverMode')">
+        <span class="sm:hidden">{{ lang === 'zh' ? '需上传服务器' : 'Server-side' }}</span><span class="hidden sm:inline">{{ t('serverMode') }}</span>
       </span>
-      <span v-else-if="tool.mode === 'encrypted'" class="px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">
+      <span v-else-if="tool.mode === 'encrypted'" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">
         {{ t('encryptedMode') }}
       </span>
     </div>
   </router-link>
     <button type="button" @click.prevent.stop="toggleFav(tool.id)" :aria-label="t('fav')" :title="t('fav')"
-      class="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset active:scale-90 transition">
+      class="absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset active:scale-90 transition">
       <IconStar class="w-4 h-4" :class="isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-400'" />
     </button>
   </div>
@@ -42,7 +42,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { t, toolTitle, categoryName } from '../lib/i18n';
+import { t, lang, toolTitle, categoryName } from '../lib/i18n';
 import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask } from '@tabler/icons-vue';
 const props = defineProps({ tool: { type: Object, required: true } });
 const FAV_KEY = 'prohub-favorite-tools';
