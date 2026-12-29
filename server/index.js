@@ -318,6 +318,8 @@ app.use(express.static(publicDir, {
   setHeaders(res, filePath) {
     // index.html 不缓存：部署后旧 index 指向已删除的 chunk 会白屏
     if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+    // Service Worker 与 manifest 必须每次校验，否则新版提示永远触发不了
+    else if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
     // 带哈希的 assets 可长缓存
     else if (filePath.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   },

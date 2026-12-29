@@ -35,3 +35,8 @@ src/public/pdfjs/
 
 # MediaPipe 自托管资源：构建时由 src/scripts/copy-mediapipe.mjs 生成（wasm+人脸模型），勿入库
 src/public/mediapipe/
+
+# PWA 图标：构建时由 src/scripts/generate-pwa-icons.mjs 生成，勿入库
+src/public/icon-maskable-192.png
+src/public/icon-maskable-512.png
+src/public/apple-touch-icon.png
