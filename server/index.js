@@ -319,7 +319,7 @@ app.use(express.static(publicDir, {
     // index.html 不缓存：部署后旧 index 指向已删除的 chunk 会白屏
     if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
     // Service Worker 与 manifest 必须每次校验，否则新版提示永远触发不了
-    else if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+    else if (filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
     // 带哈希的 assets 可长缓存
     else if (filePath.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   },
@@ -332,6 +332,19 @@ app.get(/^(?!\/api).*/, (req, res) => {
     return res.status(404).send('Not Found');
   }
   res.setHeader('Cache-Control', 'no-cache');
+  // /admin 独立轻应用：下发后台 manifest/图标/标题，添加到主屏幕得到管理后台图标直达后台，
+  // 与主站 manifest 互不串。只改页面头引用，不缓存后台数据。
+  if (req.path === '/admin' || req.path.startsWith('/admin/')) {
+    try {
+      const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8')
+        .replace('/manifest.webmanifest', '/admin-manifest.webmanifest')
+        .replace('/apple-touch-icon.png', '/admin-apple-touch-icon.png')
+        .replace('content="proHub"', 'content="proHub管理"')
+        .replace('<meta name="theme-color" content="#007aff" />', '<meta name="theme-color" content="#0f172a" />')
+        .replace('<title>proHub - 全能在线工具箱</title>', '<title>proHub 管理后台</title>');
+      return res.type('html').send(html);
+    } catch { /* 读不到就回退普通 index */ }
+  }
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 

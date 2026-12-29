@@ -11,7 +11,10 @@
         <span class="text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white">proHub</span>
         <span class="rounded-full bg-ios-blue/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-ios-blue">管理后台</span>
       </router-link>
-      <button v-if="authed" type="button" class="btn-ios btn-ios-glass" @click="$emit('logout')">退出登录</button>
+      <div class="flex items-center gap-2">
+        <AdminPwaInstall />
+        <button v-if="authed" type="button" class="btn-ios btn-ios-glass" @click="$emit('logout')">退出登录</button>
+      </div>
     </div>
     <!-- 面包屑：管理后台 / 当前分区，一键回后台首页 -->
     <nav class="mt-4 flex items-center gap-1.5 text-[0.8125rem] text-slate-500 dark:text-zinc-400" aria-label="面包屑">
@@ -27,6 +30,7 @@
 </template>
 
 <script setup>
+import AdminPwaInstall from './AdminPwaInstall.vue';
 defineProps({
   current: { type: String, default: '' },
   subtitle: { type: String, default: '' },
