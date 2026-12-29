@@ -84,6 +84,33 @@
             <p v-if="!statRows.length" class="py-6 text-center text-sm text-zinc-500">暂无数据</p>
           </div>
         </div>
+        <div class="liquid-glass p-5">
+          <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">访客来源（累计）</h2>
+          <div class="space-y-2">
+            <div v-for="src in (stats.sources || [])" :key="src.name" class="flex items-center gap-3">
+              <span class="w-36 shrink-0 truncate text-[0.8125rem] text-slate-700 dark:text-zinc-200">{{ src.name }}</span>
+              <div class="h-4 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div class="h-full rounded-full bg-ios-green" :style="{ width: srcW(src.count) }"></div>
+              </div>
+              <span class="w-14 shrink-0 text-right font-mono text-[0.8125rem] text-slate-600 dark:text-zinc-300">{{ src.count }}</span>
+            </div>
+            <p v-if="!(stats.sources || []).length" class="py-6 text-center text-sm text-zinc-500">暂无来源数据（新访客打开工具后开始积累）</p>
+          </div>
+        </div>
+        <div class="liquid-glass p-5">
+          <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">前端错误（最近 {{ clientErrors.length }} 条）</h2>
+          <div class="space-y-3">
+            <div v-for="(e, i) in clientErrors" :key="i" class="rounded-xl bg-black/5 p-3 dark:bg-white/5">
+              <p class="text-[0.8125rem] font-medium text-red-500">{{ e.message }}</p>
+              <p class="mt-1 text-[0.75rem] text-zinc-400">{{ fmtTime(e.time) }} · {{ e.url }}</p>
+              <details v-if="e.stack" class="mt-1">
+                <summary class="cursor-pointer text-[0.75rem] text-zinc-400">堆栈</summary>
+                <pre class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[0.6875rem] text-zinc-500">{{ e.stack }}</pre>
+              </details>
+            </div>
+            <p v-if="!clientErrors.length" class="py-6 text-center text-sm text-zinc-500">暂无前端错误上报</p>
+          </div>
+        </div>
       </section>
 
       <!-- 内容 -->
@@ -101,7 +128,7 @@
           </div>
           <div v-if="content.pagination?.shortLinks" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page <= 1" @click="changeContentPage('shortLinks', -1)">上一页</button>
-            <span>第 { content.pagination.shortLinks.page } / { content.pagination.shortLinks.totalPages } 页 · 共 { content.pagination.shortLinks.total } 条</span>
+            <span>第 {{ content.pagination.shortLinks.page } / {{ content.pagination.shortLinks.totalPages }} 页 · 共 {{ content.pagination.shortLinks.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.shortLinks.page >= content.pagination.shortLinks.totalPages" @click="changeContentPage('shortLinks', 1)">下一页</button>
           </div>
         </div>
@@ -121,7 +148,7 @@
           </div>
           <div v-if="content.pagination?.polls" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page <= 1" @click="changeContentPage('polls', -1)">上一页</button>
-            <span>第 { content.pagination.polls.page } / { content.pagination.polls.totalPages } 页 · 共 { content.pagination.polls.total } 条</span>
+            <span>第 {{ content.pagination.polls.page } / {{ content.pagination.polls.totalPages }} 页 · 共 {{ content.pagination.polls.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.polls.page >= content.pagination.polls.totalPages" @click="changeContentPage('polls', 1)">下一页</button>
           </div>
         </div>
@@ -139,7 +166,7 @@
           </div>
           <div v-if="content.pagination?.secrets" class="mt-3 flex items-center gap-3 text-[0.8125rem] text-slate-500 dark:text-zinc-400">
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page <= 1" @click="changeContentPage('secrets', -1)">上一页</button>
-            <span>第 { content.pagination.secrets.page } / { content.pagination.secrets.totalPages } 页 · 共 { content.pagination.secrets.total } 条</span>
+            <span>第 {{ content.pagination.secrets.page } / {{ content.pagination.secrets.totalPages }} 页 · 共 {{ content.pagination.secrets.total }} 条</span>
             <button type="button" class="liquid-glass-inset rounded-full px-3 py-1 disabled:opacity-40" :disabled="content.pagination.secrets.page >= content.pagination.secrets.totalPages" @click="changeContentPage('secrets', 1)">下一页</button>
           </div>
         </div>
@@ -256,7 +283,8 @@ const tabs = [
   { id: 'audit', label: '操作审计' },
   { id: 'account', label: '修改密码' },
 ];
-const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '' });
+const stats = ref({ total: 0, today: 0, last7: 0, last30: 0, tools: [], series30: [], since: '', sources: [] });
+const clientErrors = ref([]);
 const content = ref({ shortLinks: [], polls: [], secrets: [], rooms: [], totals: {}, pagination: null });
 const contentPages = ref({ shortLinks: 1, polls: 1, secrets: 1 });
 const CONTENT_PAGE_SIZE = 50;
@@ -302,10 +330,12 @@ async function changeContentPage(key, delta) {
 async function loadAll() {
   error.value = '';
   try {
-    const [s, c, h, a, me] = await Promise.all([
+    const [s, c, h, a, me, ce] = await Promise.all([
       api('/api/admin/stats'), loadContent(),
       api('/api/admin/health'), api('/api/admin/audit'), api('/api/admin/me'),
+      api('/api/client-errors').catch(() => ({ records: [] })),
     ]);
+    clientErrors.value = ce.records || [];
     stats.value = s; content.value = c; health.value = h; audit.value = a.records || [];
     account.value = { boundEmail: me.boundEmail || '', mailConfigured: Boolean(me.mailConfigured) };
   } catch (e) {
@@ -392,6 +422,7 @@ const statRows = computed(() => {
   return all.map((t) => ({ ...t, title: titleOf(t.id) })).sort((a, b) => b.count - a.count);
 });
 const maxCount = computed(() => Math.max(1, ...statRows.value.map((r) => r.count)));
+const srcW = (c) => `${Math.max(1, Math.round((c / Math.max(1, ...(stats.value.sources || []).map((x) => x.count))) * 100))}%`;
 const rankW = (c) => `${Math.max(1, Math.round((c / maxCount.value) * 100))}%`;
 const maxDay = computed(() => Math.max(1, ...(stats.value.series30 || []).map((d) => d.total)));
 const barH = (v) => `${Math.max(3, Math.round((v / maxDay.value) * 100))}%`;

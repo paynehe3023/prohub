@@ -13,7 +13,26 @@ if (window.performance?.getEntriesByType('navigation')?.[0]?.type === 'reload') 
   window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });
   window.setTimeout(() => window.scrollTo(0, 0), 0);
 }
+// 全局错误上报：同错误60秒去重、每页最多5条，站长notrack不上报
+const __errSeen = new Map();
+let __errCount = 0;
+function reportClientError(message, stack) {
+  try {
+    if (localStorage.getItem('prohub-notrack') === '1') return;
+    const msg = String(message || 'unknown').slice(0, 500);
+    const now = Date.now();
+    if (__errCount >= 5 || now - (__errSeen.get(msg) || 0) < 60000) return;
+    __errSeen.set(msg, now); __errCount += 1;
+    const body = JSON.stringify({ message: msg, stack: String(stack || '').slice(0, 2000), url: window.location.href });
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/client-errors', new Blob([body], { type: 'application/json' }));
+    else fetch('/api/client-errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  } catch { /* 上报失败不影响使用 */ }
+}
+window.addEventListener('error', (e) => reportClientError(e.message, e.error?.stack));
+window.addEventListener('unhandledrejection', (e) => reportClientError(e.reason?.message || String(e.reason), e.reason?.stack));
+
 const app = createApp(App);
+app.config.errorHandler = (err) => { reportClientError(err?.message || String(err), err?.stack); };
 const head = createHead();
 
 app.use(router);

@@ -464,7 +464,7 @@ router.afterEach((to) => {
   const notrack = (() => { try { return localStorage.getItem('prohub-notrack') === '1'; } catch { return false; } })();
   if (toolMatch && !notrack && typeof navigator !== 'undefined') {
     try {
-      const body = JSON.stringify({ tool: toolMatch[1] });
+      const body = JSON.stringify({ tool: toolMatch[1], referrer: document.referrer || '' });
       if (navigator.sendBeacon) {
         navigator.sendBeacon('/api/stats/hit', new Blob([body], { type: 'application/json' }));
       } else {
