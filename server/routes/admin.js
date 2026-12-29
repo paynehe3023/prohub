@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { verifyAdminPassword, setAdminPassword, adminConfigured, hasCustomPassword, passwordStrengthError } = require('../utils/admin-auth');
 const { createResetToken, checkResetToken, consumeResetToken, boundEmail, maskEmail, mailConfigured, sendResetMail } = require('../utils/admin-reset');
 const adminSession = require('../utils/admin-session');
+const ownerIps = require('../utils/owner-ips');
 
 // 管理后台 MVP：统计看板 + 内容处置 + 系统健康。
 // 复用现有管理员账号（ADMIN_USERNAME / ADMIN_PASSWORD，与通知管理、
@@ -103,7 +104,7 @@ function createAdminRouter(deps) {
       return res.status(401).json({ ok: false, error: '账号或密码错误' });
     }
     loginFails.delete(ip);
-    const token = adminSession.createSession(username);
+    const token = adminSession.createSession(username); ownerIps.rememberOwnerIp(req);
     adminSession.setSessionCookie(res, req, token);
     audit('login', ip);
     res.json({ ok: true });
