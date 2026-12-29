@@ -1,7 +1,7 @@
 <template>
   <!-- 管理后台：纯后台界面，不渲染任何前台外壳（壁纸/顶栏/搜索/页脚/悬浮件） -->
   <div v-if="isAdmin" class="min-h-screen bg-slate-100 dark:bg-zinc-950">
-    <router-view />
+    <router-view v-slot="{ Component }"><Transition name="page" mode="out-in"><component :is="Component" :key="route.path" /></Transition></router-view>
   </div>
   <div v-else class="app-root relative isolate">
     <!-- 壁纸层：固定视口尺寸（100vw×100vh），按手机屏幕比例 cover 居中裁剪，滚动时保持静止。 -->
@@ -14,7 +14,7 @@
     <div class="app-shell flex min-h-screen flex-col relative z-10">
       <AppHeader />
       <main class="flex-1 relative z-[1] min-h-0">
-        <router-view />
+        <router-view v-slot="{ Component }"><Transition name="page" mode="out-in"><component :is="Component" :key="route.path" /></Transition></router-view>
       </main>
       <AppFooter />
       <FloatingToolbar />

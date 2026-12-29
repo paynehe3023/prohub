@@ -101,12 +101,12 @@ function close() {
 <style scoped>
 .donate-modal-enter-active,
 .donate-modal-leave-active {
-  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .donate-modal-enter-active section,
 .donate-modal-leave-active section {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 320ms cubic-bezier(0.34, 1.35, 0.64, 1), opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .donate-modal-enter-from,

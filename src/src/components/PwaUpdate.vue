@@ -2,7 +2,7 @@
   <div
     v-if="updateRegistration && !dismissed"
     data-pwa-update
-    class="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[90] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-2xl shadow-slate-900/20 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95"
+    class="toast-pop fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[90] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-2xl shadow-slate-900/20 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95"
     role="status"
   >
     <IconRefresh class="h-5 w-5 shrink-0 text-ios-blue" />

@@ -87,7 +87,7 @@ onUnmounted(() => {
 
 .floating-toast-enter-active,
 .floating-toast-leave-active {
-  transition: opacity 180ms ease, transform 180ms ease;
+  transition: opacity 240ms cubic-bezier(0.16,1,0.3,1), transform 320ms cubic-bezier(0.34,1.35,0.64,1);
 }
 
 .floating-toast-enter-from,

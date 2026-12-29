@@ -282,7 +282,7 @@ onUnmounted(() => {
   }
 }
 
-.switcher-enter-active { transition: all 0.2s ease-out; }
-.switcher-leave-active { transition: all 0.15s ease-in; }
+.switcher-enter-active { transition: opacity 240ms cubic-bezier(0.16,1,0.3,1), transform 320ms cubic-bezier(0.34,1.35,0.64,1); }
+.switcher-leave-active { transition: opacity 180ms cubic-bezier(0.4,0,0.2,1), transform 180ms cubic-bezier(0.4,0,0.2,1); }
 .switcher-enter-from, .switcher-leave-to { opacity: 0; transform: translateY(8px); }
 </style>

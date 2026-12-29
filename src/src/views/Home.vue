@@ -63,7 +63,7 @@
         {{ categoryLabel(cat) }}
       </button>
     </div>
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+    <div :key="activeCategory" class="anim-stagger grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
       <ToolCard v-for="tool in filteredTools" :key="tool.id" :tool="tool" @click="rememberTool(tool.id)" />
     </div>
     <div v-if="filteredTools.length === 0" class="text-center py-20">

@@ -16,8 +16,8 @@
       <p class="mt-3 font-medium text-slate-700 dark:text-zinc-200">暂时没有通知</p>
       <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">有新消息时会显示在这里。</p>
     </div>
-    <div v-else-if="!selectedNotification" class="space-y-4">
-      <article v-for="notification in notifications" :key="notification.id" class="liquid-glass cursor-pointer p-5 transition hover:-translate-y-0.5 sm:p-6" :class="{ 'ring-2 ring-ios-blue/30': !isRead(notification) }" @click="openNotification(notification)">
+    <div v-else-if="!selectedNotification" class="anim-stagger space-y-4">
+      <article v-for="notification in notifications" :key="notification.id" class="liquid-glass cursor-pointer p-5 motion-interactive hover:-translate-y-0.5 sm:p-6" :class="{ 'ring-2 ring-ios-blue/30': !isRead(notification) }" @click="openNotification(notification)">
         <div class="flex items-start gap-4">
           <span class="mt-1 h-3 w-3 shrink-0 rounded-full" :class="isRead(notification) ? levelClass(notification.level) : 'bg-red-500'" :aria-label="isRead(notification) ? '已读' : '未读'"></span>
           <div class="min-w-0 flex-1">

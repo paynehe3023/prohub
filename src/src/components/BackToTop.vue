@@ -70,7 +70,7 @@ onUnmounted(() => {
 <style scoped>
 .back-to-top-enter-active,
 .back-to-top-leave-active {
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity 220ms cubic-bezier(0.16,1,0.3,1), transform 300ms cubic-bezier(0.34,1.35,0.64,1);
 }
 
 .back-to-top-enter-from,

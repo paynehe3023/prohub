@@ -17,15 +17,15 @@
         <div class="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0 pl-2 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-all duration-300 rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
+            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-[width,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
             <kbd v-if="!searchFocused" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-zinc-400">Ctrl K</kbd>
-            <div v-if="searchFocused && !searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div v-if="searchFocused && !searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 dropdown-pop rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <p class="px-3 py-1.5 text-[0.6875rem] font-semibold text-slate-400">{{ t('hot') }}</p>
               <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''; searchFocused = false; desktopSearchInput?.blur()">
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
               </router-link>
             </div>
-            <div v-if="searchFocused && searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div v-if="searchFocused && searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 dropdown-pop max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <router-link v-for="(tool, idx) in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" :class="{ 'bg-ios-blue/10 ring-1 ring-ios-blue/40 dark:bg-ios-blue/20': idx === activeIndex }" @mouseenter="activeIndex = idx" @click="searchQuery = ''">
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                 <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
@@ -38,7 +38,7 @@
               <div class="relative">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
-                <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] dropdown-pop max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
                     <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                     <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
@@ -58,9 +58,9 @@
           <button v-show="!searchOpen" @click="toggleLang" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
           <button v-show="!searchOpen" @click="cycleTheme" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
-            <IconDeviceMobile v-if="themeMode === 'system'" class="w-4 h-4 text-slate-500 dark:text-white/70" />
-            <IconSun v-else-if="themeMode === 'light'" class="w-4 h-4 text-yellow-500" />
-            <IconMoon v-else class="w-4 h-4 text-slate-500 dark:text-white/70" />
+            <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
+            <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
+            <IconMoon v-else :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <span class="text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ { system: '跟随', light: '浅色', dark: '深色' }[themeMode] }}</span>
           </button>
         </div>
@@ -318,7 +318,7 @@ const headerStyle = computed(() => ({
   opacity: 1 - headerProgress.value,
   transform: `translateY(${-headerProgress.value * 130}%)`,
   pointerEvents: headerProgress.value > 0.5 ? 'none' : 'auto',
-  transition: 'opacity 90ms linear, transform 90ms linear',
+  transition: 'opacity 120ms cubic-bezier(0.16,1,0.3,1), transform 120ms cubic-bezier(0.16,1,0.3,1)',
 }));
 
 onMounted(() => {
@@ -344,4 +344,7 @@ onBeforeUnmount(() => {
 .mobile-search-leave-active { transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 .mobile-search-enter-from { opacity: 0; transform: translateX(28px) scale(0.9); transform-origin: right center; }
 .mobile-search-leave-to { opacity: 0; transform: translateX(18px) scale(0.94); transform-origin: right center; }
+.about-modal-enter-active { transition: opacity 240ms cubic-bezier(0.16,1,0.3,1); }
+.about-modal-leave-active { transition: opacity 180ms cubic-bezier(0.4,0,0.2,1); }
+.about-modal-enter-from, .about-modal-leave-to { opacity: 0; }
 </style>

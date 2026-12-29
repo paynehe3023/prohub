@@ -26,8 +26,8 @@ onMounted(() => document.addEventListener('click', onClickOutside));
 onUnmounted(() => document.removeEventListener('click', onClickOutside));
 </script>
 <style scoped>
-.donate-enter-active { transition: all 0.25s cubic-bezier(0.16,1,0.3,1); }
-.donate-leave-active { transition: all 0.15s ease-in; }
+.donate-enter-active { transition: opacity 240ms cubic-bezier(0.16,1,0.3,1), transform 320ms cubic-bezier(0.34,1.35,0.64,1); }
+.donate-leave-active { transition: opacity 180ms cubic-bezier(0.4,0,0.2,1), transform 180ms cubic-bezier(0.4,0,0.2,1); }
 .donate-enter-from { opacity: 0; transform: translateY(8px) scale(0.92); }
 .donate-leave-to   { opacity: 0; transform: translateY(8px) scale(0.92); }
 </style>
