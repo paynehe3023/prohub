@@ -61,7 +61,7 @@
         </div>
         <div class="liquid-glass p-5">
           <h2 class="font-semibold text-slate-900 dark:text-white">近 30 天打开量</h2>
-          <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">按日统计自 {{ stats.since || '—' }} 起积累，此前只有累计数；只记工具打开次数，不记任何个人信息。</p>
+          <p class="mt-1 text-[0.75rem] text-slate-500 dark:text-zinc-400">按日统计自 {{ stats.since || '—' }} 起积累，此前只有累计数；只记工具打开次数，不记任何个人信息。登录过后台的浏览器已自动排除统计（自测不计数）；其它设备打开任意页面加 ?notrack=1 可排除，?notrack=0 恢复。</p>
           <div class="mt-4 flex h-28 items-end gap-[3px]">
             <div v-for="d in stats.series30" :key="d.date" class="group relative flex h-full flex-1 items-end" :title="`${d.date}：${d.total} 次`">
               <div class="w-full rounded-t bg-ios-blue/80" :style="{ height: barH(d.total) }"></div>
@@ -318,6 +318,7 @@ async function login() {
   try {
     await api('/api/admin/login', { method: 'POST', body: JSON.stringify(cred.value) });
     authed.value = true;
+    try { localStorage.setItem('prohub-notrack', '1'); } catch { /* ignore */ } // 站长浏览器不计入使用统计
     cred.value.password = '';
     await loadAll();
   } catch (e) {

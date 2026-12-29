@@ -455,7 +455,14 @@ if (typeof window !== 'undefined') {
 router.afterEach((to) => {
   // 轻量使用统计：工具页打开计数（只发工具 id，不带任何个人信息）
   const toolMatch = to.path.match(/^\/tools\/([a-z0-9-]+)$/) || (to.path === '/clipboard' ? [null, 'realtime-clipboard'] : null);
-  if (toolMatch && typeof navigator !== 'undefined') {
+  // 站长自测排除：?notrack=1 开启 / ?notrack=0 关闭，存 localStorage；登录过后台的浏览器自动开启
+  try {
+    const nt = new URLSearchParams(window.location.search).get('notrack');
+    if (nt === '1') localStorage.setItem('prohub-notrack', '1');
+    if (nt === '0') localStorage.removeItem('prohub-notrack');
+  } catch { /* ignore */ }
+  const notrack = (() => { try { return localStorage.getItem('prohub-notrack') === '1'; } catch { return false; } })();
+  if (toolMatch && !notrack && typeof navigator !== 'undefined') {
     try {
       const body = JSON.stringify({ tool: toolMatch[1] });
       if (navigator.sendBeacon) {
