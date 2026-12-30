@@ -14,7 +14,7 @@
           <span class="text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white whitespace-nowrap">proHub</span>
         </router-link>
 
-        <div class="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0 pl-2 md:pl-0">
+        <div class="flex flex-1 min-w-0 items-center justify-end gap-2 sm:gap-4 md:gap-6 pl-2 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-[width,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
@@ -51,12 +51,12 @@
           <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-10 w-10 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
             <IconSearch class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
           </button>
-          <router-link to="/notifications" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="relative flex shrink-0 h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
+          <router-link to="/notifications" v-show="!searchOpen" class="relative flex shrink-0 h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button @click="toggleLang" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="toggleLang" v-show="!searchOpen" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
+          <button @click="cycleTheme" v-show="!searchOpen" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
@@ -342,14 +342,11 @@ onBeforeUnmount(() => {
 <style scoped>
 
 @media (max-width: 767px) {
-  .header-btn-show, .header-btn-hide { transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34,1.3,0.64,1), max-width 0.35s cubic-bezier(0.4,0,0.2,1), margin-left 0.35s cubic-bezier(0.4,0,0.2,1), padding 0.35s cubic-bezier(0.4,0,0.2,1); max-width: 120px; }
-  .header-btn-show { transition-delay: 0.12s; }
-  .header-btn-hide { opacity: 0; transform: scale(0.8); max-width: 0 !important; margin-left: -0.5rem; padding-left: 0 !important; padding-right: 0 !important; pointer-events: none; }
 }
-.mobile-search-enter-active { transition: opacity 0.35s ease 0.08s, transform 0.45s cubic-bezier(0.34, 1.35, 0.64, 1) 0.08s; }
+.mobile-search-enter-active { transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.34, 1.3, 0.64, 1); }
 .mobile-search-leave-active { transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-.mobile-search-enter-from { opacity: 0; transform: translateX(28px) scale(0.9); transform-origin: right center; }
-.mobile-search-leave-to { opacity: 0; transform: translateX(18px) scale(0.94); transform-origin: right center; }
+.mobile-search-enter-from { opacity: 0; transform: translateX(16px) scale(0.96); transform-origin: right center; }
+.mobile-search-leave-to { opacity: 0; transform: translateX(12px) scale(0.97); transform-origin: right center; }
 .about-modal-enter-active { transition: opacity 240ms cubic-bezier(0.16,1,0.3,1); }
 .about-modal-leave-active { transition: opacity 180ms cubic-bezier(0.4,0,0.2,1); }
 .about-modal-enter-from, .about-modal-leave-to { opacity: 0; }

@@ -3,9 +3,10 @@
   <router-link :to="tool.route"
     class="tool-card-link group relative flex h-full flex-col p-4 sm:p-5 rounded-[24px] sm:rounded-[28px] motion-interactive liquid-glass hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(15,23,42,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ios-blue/25 dark:hover:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
     :class="{ 'opacity-50 hover:opacity-65 border-dashed': tool.status === 'coming_soon' }">
-    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-[13px] flex items-center justify-center mb-3 sm:mb-4 transition-transform duration-200 ease-out group-hover:scale-[1.02] shadow-sm"
+    <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-[13px] flex items-center justify-center mb-3 sm:mb-4 transition-transform duration-200 ease-out group-hover:scale-[1.02] shadow-sm"
       :class="iconBgClass">
       <component :is="iconComp" class="w-5 h-5" :class="iconColorClass" />
+      <span v-if="isNewTool" class="absolute -top-1.5 -right-2 rounded-full bg-ios-blue px-1 py-px text-[0.5625rem] font-bold leading-none text-white shadow">NEW</span>
     </div>
     <h3 class="text-[0.9375rem] sm:text-base font-semibold text-slate-900 dark:text-white mb-1.5 tracking-[-0.022em] text-glass">
       {{ toolTitle(tool) }}
@@ -13,18 +14,11 @@
     <p class="text-[0.8125rem] sm:text-sm text-slate-700 dark:text-zinc-200 leading-relaxed tracking-[-0.01em] line-clamp-2 text-glass-sm">
       {{ tool.desc }}
     </p>
-    <div class="mt-auto pt-4 flex flex-wrap gap-1.5">
-      <span v-if="tool.isNew" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] font-semibold rounded-full bg-ios-blue text-white">{{ t('newTool') }}</span>
-      <span v-if="tool.status === 'coming_soon'" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] font-semibold rounded-full bg-ios-orange text-white">{{ t('comingSoon') }}</span>
-      <span class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">
-        {{ categoryName(tool.category) }}
-      </span>
-      <span v-if="tool.mode === 'server'" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange" :title="t('serverMode')">
-        <span class="sm:hidden">{{ lang === 'zh' ? '需上传服务器' : 'Server-side' }}</span><span class="hidden sm:inline">{{ t('serverMode') }}</span>
-      </span>
-      <span v-else-if="tool.mode === 'encrypted'" class="max-w-full truncate px-2.5 py-0.5 text-[0.6875rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">
-        {{ t('encryptedMode') }}
-      </span>
+    <div class="mt-auto pt-4 flex flex-wrap items-center gap-1.5">
+      <span class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">{{ categoryName(tool.category) }}</span>
+      <span v-if="tool.mode === 'server'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange" :title="t('serverMode')"><span class="sm:hidden">{{ lang === 'zh' ? '需上传服务器' : 'Server-side' }}</span><span class="hidden sm:inline">{{ t('serverMode') }}</span></span>
+      <span v-else-if="tool.mode === 'encrypted'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">{{ t('encryptedMode') }}</span>
+      <span v-if="tool.status === 'coming_soon'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] font-semibold rounded-full bg-ios-orange text-white">{{ t('comingSoon') }}</span>
     </div>
   </router-link>
     <button type="button" @click.prevent.stop="toggleFav(tool.id)" :aria-label="t('fav')" :title="t('fav')"
@@ -53,6 +47,7 @@ function syncFavIds() {
 window.addEventListener('prohub-favorites-changed', syncFavIds);
 onBeforeUnmount(() => window.removeEventListener('prohub-favorites-changed', syncFavIds));
 const iconMap = { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask };
+const isNewTool = computed(() => { const d = props.tool.addedAt ? Date.parse(props.tool.addedAt) : NaN; return Number.isFinite(d) && (Date.now() - d) < 14 * 864e5 && (Date.now() - d) >= 0; });
 const iconComp = computed(() => iconMap[props.tool.icon] || IconDownload);
 const iconBgClass = computed(() => ({ '协作同步':'bg-ios-blue/20', '图片':'bg-ios-blue/20', '视频音频':'bg-ios-red/20', '开发工具':'bg-ios-orange/20', '网络运维':'bg-ios-orange/20', '文本处理':'bg-ios-green/20', '实用计算':'bg-ios-purple/20' }[props.tool.category] || 'bg-white/10'));
 const iconColorClass = computed(() => ({ '协作同步':'text-ios-blue', '图片':'text-ios-blue', '视频音频':'text-ios-red', '开发工具':'text-ios-orange', '网络运维':'text-ios-orange', '文本处理':'text-ios-green', '实用计算':'text-ios-purple' }[props.tool.category] || 'text-slate-500 dark:text-white/70'));

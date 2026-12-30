@@ -14,11 +14,11 @@ export const tools = [
     icon: 'IconClipboardText',
     route: '/clipboard',
     status: 'online',
-    isNew: true,
     keywords: ['剪贴板', '同步', '二维码', '图片', '文件', 'Socket.io', '跨设备同步', '手机电脑传文件'],
   },
   {
     id: 'secret-message',
+    addedAt: '2026-12-26',
     mode: 'encrypted',
     title: '一次性加密密信',
     desc: '密码密钥加密成阅后即焚链接，浏览器端加密、服务器只存密文，可设口令',
@@ -26,7 +26,6 @@ export const tools = [
     icon: 'IconLockCheck',
     route: '/tools/secret-message',
     status: 'online',
-    isNew: true,
     keywords: ['加密密信', '阅后即焚', '一次性链接', '发密码', '秘密分享', '端到端加密'],
   },
   {
@@ -60,7 +59,6 @@ export const tools = [
     icon: 'IconNetwork',
     route: '/tools/cidr-calculator',
     status: 'online',
-    isNew: true,
     keywords: ['CIDR', '子网划分', 'IP', '重叠检测', 'ACL', '网络', '子网重叠', '网段冲突'],
   },
   {
@@ -72,7 +70,6 @@ export const tools = [
     icon: 'IconFileText',
     route: '/tools/text-formatter',
     status: 'online',
-    isNew: true,
     keywords: ['JSON', '格式化', '压缩', '校验', 'Base64', 'URL', '大小写', '空白处理', 'json格式化', 'base64解码'],
   },
   {
@@ -84,7 +81,6 @@ export const tools = [
     icon: 'IconVideo',
     route: '/tools/video-extractor-studio',
     status: 'online',
-    isNew: true,
     keywords: ['视频提取', '字幕提取', '语音转录', 'BGM提取', '视频工具', '视频转文字', '提取字幕', '人声分离'],
   },
   {
@@ -96,7 +92,6 @@ export const tools = [
     icon: 'IconPhoto',
     route: '/tools/image-studio',
     status: 'online',
-    isNew: true,
     keywords: ['图片压缩', '格式转换', 'WebP', 'PNG', 'JPEG', '裁剪', '水印', '九宫格', '图片压缩到指定大小', '拼图', '二维码生成', 'wifi二维码'],
   },
   {
@@ -108,7 +103,6 @@ export const tools = [
     icon: 'IconPalette',
     route: '/tools/color-palette',
     status: 'online',
-    isNew: true,
     keywords: ['配色', '调色板', '渐变色', 'Tailwind', '颜色', '配色网站', '色卡'],
   },
   {
@@ -120,7 +114,6 @@ export const tools = [
     icon: 'IconArrowsExchange',
     route: '/tools/unit-converter',
     status: 'online',
-    isNew: true,
     keywords: ['换算', '单位', '汇率', '长度', '重量', '温度', '面积', '体积', '速度', '时间', '数据存储', '斤换算', '亩换算', '汇率换算'],
   },
   {
@@ -132,7 +125,6 @@ export const tools = [
     icon: 'IconFileTypePdf',
     route: '/tools/pdf-studio',
     status: 'online',
-    isNew: true,
     keywords: ['PDF', '合并', '拆分', '旋转', '水印', '页码', '删页', '图片转PDF', '提取页', 'pdf合并', 'pdf拆分', 'pdf打码', 'pdf签名', 'pdf盖章', 'pdf压缩', 'pdf瘦身', '清除pdf元数据'],
   },
   {
@@ -144,7 +136,6 @@ export const tools = [
     icon: 'IconClock',
     route: '/tools/time-tools',
     status: 'online',
-    isNew: true,
     keywords: ['时间戳', 'timestamp', 'Cron', '定时任务', '日期换算', 'cron表达式', '时间戳转换'],
   },
   {
@@ -156,7 +147,6 @@ export const tools = [
     icon: 'IconKey',
     route: '/tools/password-tools',
     status: 'online',
-    isNew: true,
     keywords: ['密码生成', '强密码', 'MD5', 'SHA256', '哈希', '随机密码', 'md5加密'],
   },
   {
@@ -168,7 +158,6 @@ export const tools = [
     icon: 'IconLink',
     route: '/tools/short-link',
     status: 'online',
-    isNew: true,
     keywords: ['短链接', '短网址', 'URL缩短', '分享', '短网址生成'],
   },
   {
@@ -180,7 +169,6 @@ export const tools = [
     icon: 'IconMarkdown',
     route: '/tools/markdown-studio',
     status: 'online',
-    isNew: true,
     keywords: ['Markdown', '编辑器', '预览', '写作', '在线markdown'],
   },
   {
@@ -192,7 +180,6 @@ export const tools = [
     icon: 'IconTable',
     route: '/tools/data-studio',
     status: 'online',
-    isNew: true,
     keywords: ['JSON转CSV', 'CSV转JSON', '表格', 'Excel', '数据转换', 'yaml转json', 'json转yaml', 'toml'],
   },
   {
@@ -204,7 +191,6 @@ export const tools = [
     icon: 'IconWorld',
     route: '/tools/net-tools',
     status: 'online',
-    isNew: true,
     keywords: ['DNS', 'IP查询', '归属地', '域名解析', 'dns查询', 'ip归属地查询'],
   },
   {
@@ -216,7 +202,6 @@ export const tools = [
     icon: 'IconGitCompare',
     route: '/tools/diff-tools',
     status: 'online',
-    isNew: true,
     keywords: ['Diff', '文本对比', '差异', '文本对比工具', '代码对比'],
   },
   {
@@ -228,7 +213,6 @@ export const tools = [
     icon: 'IconUsers',
     route: '/tools/kinship',
     status: 'online',
-    isNew: true,
     keywords: ['亲戚', '称呼', '关系计算', '亲戚称呼', '辈分'],
   },
   {
@@ -240,7 +224,6 @@ export const tools = [
     icon: 'IconHome',
     route: '/tools/finance-tools',
     status: 'online',
-    isNew: true,
     keywords: ['房贷', '月供', '个税', '税后工资', '房贷计算器', '个税计算器'],
   },
   {
@@ -252,7 +235,6 @@ export const tools = [
     icon: 'IconMoodSmile',
     route: '/tools/meme-maker',
     status: 'online',
-    isNew: true,
     keywords: ['表情包', '斗图', '加字', '在线表情包'],
   },
   {
@@ -264,7 +246,6 @@ export const tools = [
     icon: 'IconTransform',
     route: '/tools/media-convert',
     status: 'online',
-    isNew: true,
     keywords: ['视频转GIF', '视频裁剪', '视频变速', '视频倒放', '视频加水印', '抽帧拼图', '视频压缩', '音频转换', 'MP3', 'gif制作', '提取音频'],
   },
   {
@@ -276,7 +257,6 @@ export const tools = [
     icon: 'IconBrandDocker',
     route: '/tools/docker-compose',
     status: 'online',
-    isNew: true,
     keywords: ['docker', 'compose', 'docker-compose', '容器', '部署', 'docker run转compose'],
   },
   {
@@ -288,7 +268,6 @@ export const tools = [
     icon: 'IconLock',
     route: '/tools/chmod-calc',
     status: 'online',
-    isNew: true,
     keywords: ['chmod', '权限', '755', '644', 'linux'],
   },
   {
@@ -300,7 +279,6 @@ export const tools = [
     icon: 'IconDatabase',
     route: '/tools/sql-formatter',
     status: 'online',
-    isNew: true,
     keywords: ['sql', '格式化', '美化', 'mysql', '查询'],
   },
   {
@@ -312,7 +290,6 @@ export const tools = [
     icon: 'IconNetwork',
     route: '/tools/net-toolbox',
     status: 'online',
-    isNew: true,
     keywords: ['子网', 'ip', 'mac', 'ipv6', 'ula', '网络', '掩码', '子网计算器', 'mac地址查询'],
   },
   {
@@ -324,7 +301,6 @@ export const tools = [
     icon: 'IconTerminal2',
     route: '/tools/command-explain',
     status: 'online',
-    isNew: true,
     keywords: ['linux命令', '命令解释', 'tar参数', 'shell', 'explainshell', 'linux命令查询'],
   },
   {
@@ -336,7 +312,6 @@ export const tools = [
     icon: 'IconCertificate',
     route: '/tools/cert-parser',
     status: 'online',
-    isNew: true,
     keywords: ['ssl证书', '证书解析', 'x509', 'pem', '证书到期', 'ssl证书查询', '证书过期时间'],
   },
   {
@@ -348,7 +323,6 @@ export const tools = [
     icon: 'IconCode',
     route: '/tools/dev-toolbox',
     status: 'online',
-    isNew: true,
     keywords: ['正则表达式', 'jwt解析', 'uuid生成', '正则测试', 'uuid', 'totp', 'http状态码', 'ua解析', '模拟数据', 'hmac', 'xml转json', 'json转xml', 'json转typescript', 'url解析', 'git命令速查', '日志提取ip'],
   },
   {
@@ -360,7 +334,6 @@ export const tools = [
     icon: 'IconTextScan2',
     route: '/tools/ocr-tool',
     status: 'online',
-    isNew: true,
     keywords: ['ocr', '图片转文字', '文字识别', '截图提取文字', '图片提取文字'],
   },
   {
@@ -372,7 +345,6 @@ export const tools = [
     icon: 'IconQrcode',
     route: '/tools/qr-decode',
     status: 'online',
-    isNew: true,
     keywords: ['二维码识别', '二维码解码', '扫码图片', '二维码图片识别'],
   },
   {
@@ -384,7 +356,6 @@ export const tools = [
     icon: 'IconPhotoCode',
     route: '/tools/code-shot',
     status: 'online',
-    isNew: true,
     keywords: ['代码转图片', '代码截图', 'carbon', '代码截图生成'],
   },
   {
@@ -396,11 +367,11 @@ export const tools = [
     icon: 'IconShieldLock',
     route: '/tools/privacy-mask',
     status: 'online',
-    isNew: true,
     keywords: ['打码', '马赛克', '隐私', '截图', '遮挡', '手机号', '身份证', '银行卡', '车牌'],
   },
   {
     id: 'photo-privacy',
+    addedAt: '2026-12-26',
     mode: 'local',
     title: '照片隐私清理',
     desc: '查看照片 EXIF 定位/时间/设备信息，无损清除元数据或仅清 GPS，批量打包，导出后自动复检，本地处理不上传',
@@ -408,11 +379,11 @@ export const tools = [
     icon: 'IconMapPinOff',
     route: '/tools/photo-privacy',
     status: 'online',
-    isNew: true,
     keywords: ['exif清除', '照片定位清除', 'gps清除', 'exif查看', '照片隐私', '清除照片信息', '去除定位信息'],
   },
   {
     id: 'face-blur',
+    addedAt: '2026-12-28',
     mode: 'local',
     title: '人脸自动打码',
     desc: '合影批量自动检测人脸，马赛克/模糊/黑块/表情贴纸打码，漏检手动补框，本地处理不上传',
@@ -420,11 +391,11 @@ export const tools = [
     icon: 'IconFaceMask',
     route: '/tools/face-blur',
     status: 'online',
-    isNew: true,
     keywords: ['人脸打码', '人脸马赛克', '合影打码', '照片打码', '人脸模糊', '打码', '马赛克'],
   },
   {
     id: 'mermaid',
+    addedAt: '2026-12-26',
     mode: 'local',
     title: '图表绘制',
     desc: '拖拽画流程图/架构图/组织架构（形状连线随手拖），或 Mermaid 代码画时序图/甘特图/思维导图，导出 PNG/SVG，本地绘制不上传',
@@ -432,11 +403,11 @@ export const tools = [
     icon: 'IconSitemap',
     route: '/tools/mermaid',
     status: 'online',
-    isNew: true,
     keywords: ['流程图', '拖拽画图', '在线画流程图', '架构图', '组织架构图', 'mermaid', '时序图', '甘特图', '思维导图', 'ER图', 'mermaid在线编辑器'],
   },
   {
     id: 'hardware-test',
+    addedAt: '2026-12-28',
     mode: 'local',
     title: '硬件检测套件',
     desc: '键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传',
@@ -444,11 +415,11 @@ export const tools = [
     icon: 'IconKeyboard',
     route: '/tools/hardware-test',
     status: 'online',
-    isNew: true,
     keywords: ['键盘测试', '鼠标测试', '屏幕坏点检测', '漏光测试', '刷新率测试', '摄像头测试', '麦克风测试', '扬声器测试', '硬件检测'],
   },
   {
     id: 'lottery',
+    addedAt: '2026-12-28',
     mode: 'local',
     title: '抽奖转盘 / 随机分组 / 投票',
     desc: '转盘抽奖可设权重、全屏投屏，名单随机分组，投票生成链接二维码分享',
@@ -456,7 +427,6 @@ export const tools = [
     icon: 'IconGift',
     route: '/tools/lottery',
     status: 'online',
-    isNew: true,
     keywords: ['抽奖转盘', '随机抽奖', '年会抽奖', '随机分组', '在线投票', '投票链接', '今天吃什么', '随机点名'],
   },
 ];
