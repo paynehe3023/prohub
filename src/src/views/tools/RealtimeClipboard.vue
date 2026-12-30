@@ -676,6 +676,28 @@ function persistRoomState(nextRoomId, nextRole) {
   }
 }
 
+// 本地记录为该房间房主（部署重启清空内存房间后 token 可能已丢，但身份仍是房主）
+function isPersistedHost(nextRoomId) {
+  const persisted = readPersistedRoomState();
+  return normalizeRoomId(persisted?.roomId) === normalizeRoomId(nextRoomId) && persisted?.role === 'host';
+}
+
+// 房主静默重建：不显示销毁横幅/倒计时/toast，直接同号 create 后重连
+async function silentRecreateAsHost(nextRoomId) {
+  clearRoomResetTimer();
+  isRoomDestroyed.value = false;
+  isInputDisabled.value = false;
+  roomLockOpen.value = false;
+  role.value = 'host';
+  isHost.value = true;
+  persistRoomState(nextRoomId, 'host');
+  await requestRoomSession(nextRoomId, 'create', { forceGuest: false });
+  roomInitialized.value = false;
+  clips.value = [];
+  connectSocket();
+  await refreshQr();
+}
+
 function clearRoomSessionRetry({ resetAttempts = true } = {}) {
   if (roomRetryTimer) {
     window.clearTimeout(roomRetryTimer);
@@ -1037,19 +1059,17 @@ function isTransientRoomError(error) {
 function handleRoomJoinFailure(message) {
   const errorMessage = String(message || '无法加入当前房间');
   if (errorMessage === 'ROOM_NOT_FOUND' || errorMessage.includes('房间不存在')) {
-    const wasHost = isHost.value || role.value === 'host' || Boolean(hostToken.value) || Boolean(readHostToken(roomId.value));
+    const wasHost = isHost.value || role.value === 'host' || Boolean(hostToken.value) || Boolean(readHostToken(roomId.value)) || isPersistedHost(roomId.value);
     const requestedSession = wasHost
       ? { roomId: roomId.value, intent: 'create', forceGuest: false }
       : { roomId: roomId.value, intent: 'join', forceGuest: true };
     disconnectSocket();
     socketState.value = 'reconnecting';
-    showToast('info', '正在恢复房间', isHost.value ? '房间服务已重启，正在恢复房主身份。' : '正在等待原房主重新上线。');
+    if (requestedSession.intent !== 'create') {
+      showToast('info', '正在恢复房间', '正在等待原房主重新上线。');
+    }
     if (requestedSession.intent === 'create') {
-      void requestRoomSession(roomId.value, 'create', { forceGuest: false })
-        .then(() => {
-          connectSocket();
-          return refreshQr();
-        })
+      void silentRecreateAsHost(roomId.value)
         .catch(() => {
           scheduleRoomSessionRetry(roomId.value, requestedSession, roomSessionRequestId);
         });
@@ -1113,14 +1133,10 @@ function connectSocket() {
 
   socketInstance.on('room_gone', async () => {
     // 房间过期/被销毁/服务重启后内存房间丢失：房主自动以同房间号重建，访客明确提示
-    const wasHost = isHost.value || Boolean(hostToken.value) || Boolean(readHostToken(roomId.value));
+    const wasHost = isHost.value || Boolean(hostToken.value) || Boolean(readHostToken(roomId.value)) || isPersistedHost(roomId.value);
     if (wasHost) {
       try {
-        await requestRoomSession(roomId.value, 'create', { forceGuest: false });
-        roomInitialized.value = false;
-        clips.value = [];
-        connectSocket();
-        showToast('info', '房间已恢复', '原房间已过期或服务重启，已以相同房间号重建，历史内容已清空。');
+        await silentRecreateAsHost(roomId.value);
         return;
       } catch {}
     }
@@ -2201,6 +2217,9 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
       await refreshQr();
     } catch (error) {
       if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
+        if (isPersistedHost(nextRoomId)) {
+          try { await silentRecreateAsHost(nextRoomId); return; } catch { /* 落到访客提示 */ }
+        }
         socketState.value = 'offline';
         roomInitialized.value = true;
         startRoomResetCountdown('房间不存在或已过期');
@@ -2221,9 +2240,9 @@ watch(() => route.params.roomId, async (value) => {
   if (!normalized) {
     const persisted = readPersistedRoomState();
     const restoredRoomId = normalizeRoomId(persisted?.roomId);
-    const restoredHost = persisted?.role === 'host' && Boolean(readHostToken(restoredRoomId));
-    // 只有能恢复 Host 身份的旧房间才复用；Host Token 已丢失（如关闭标签页后重开）时
-    // 一律创建新房间，避免以 Guest 意图加入早已过期的旧房间导致反复重试和 toast。
+    const restoredHost = persisted?.role === 'host' && Boolean(restoredRoomId);
+    // 本地记录为房主就复用旧房间号以 create 意图进入：房间还在且 token 有效则恢复房主，
+    // 部署重启已清空则静默同号重建，不显示销毁提示。
     const nextRoomId = restoredHost ? restoredRoomId : generateRoomId();
     pendingRoomNavigation = {
       roomId: nextRoomId,
@@ -2272,6 +2291,10 @@ watch(() => route.params.roomId, async (value) => {
       cleanupCurrentRoomConnections();
       socketState.value = 'offline';
       if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
+        if (isPersistedHost(normalized)) {
+          // 房主（部署重启清空内存房间）：静默同号重建，不弹销毁横幅/倒计时
+          try { await silentRecreateAsHost(normalized); return; } catch { /* 落到访客提示 */ }
+        }
         // 访客加入不存在/已过期的房间：重试不会让房间出现，直接明确提示
         socketState.value = 'offline';
         roomInitialized.value = true;
