@@ -2236,14 +2236,18 @@ watch(() => route.params.roomId, async (value) => {
 
   const persisted = readPersistedRoomState();
   const hasSavedHostToken = Boolean(readHostToken(normalized));
+  // 页面切换动画按 route.path 做 key，换房间号会整页重挂，pendingRoomNavigation 随之丢失；
+  // 自愈建房前已 persistRoomState(nextRoomId,'host')，据此恢复 create 意图，
+  // 否则新房间会被当访客 join -> ROOM_NOT_FOUND -> 再重置，死循环。
+  const persistedAsHost = normalizeRoomId(persisted?.roomId) === normalized && persisted?.role === 'host';
+  const shouldCreate = hasSavedHostToken || persistedAsHost;
 
-  // 强制校验：如果 URL 中指定了房间且有存储的 Host token，强制走 create
   const requestedSession = pendingRoomNavigation?.roomId === normalized
     ? pendingRoomNavigation
     : {
       roomId: normalized,
-      intent: hasSavedHostToken ? 'create' : 'join',
-      forceGuest: !hasSavedHostToken,
+      intent: shouldCreate ? 'create' : 'join',
+      forceGuest: !shouldCreate,
     };
 
   pendingRoomNavigation = null;
