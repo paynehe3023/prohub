@@ -1,17 +1,17 @@
 <template>
-  <div class="breadcrumb-bar sticky top-[4.25rem] z-40 -mx-1 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-full px-2 py-1.5 liquid-glass" :style="barStyle">
-    <BackButton />
-    <nav class="flex min-w-0 items-center gap-1.5 text-[0.8125rem] tracking-[-0.01em] text-slate-700 dark:text-zinc-200 text-glass-sm">
+  <div class="breadcrumb-bar sticky top-[4.25rem] z-40 -mx-1 mb-3 flex flex-nowrap items-center gap-1 rounded-full px-1.5 py-1.5 liquid-glass sm:gap-3 sm:px-2" :style="barStyle">
+    <div class="shrink-0"><BackButton /></div>
+    <nav class="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5 text-[0.8125rem] tracking-[-0.01em] text-slate-700 dark:text-zinc-200 text-glass-sm">
       <router-link to="/" class="shrink-0 transition-colors hover:text-slate-950 dark:hover:text-white">首页</router-link>
       <IconChevronRight class="h-3.5 w-3.5 shrink-0" />
-      <span class="truncate font-medium text-slate-900 dark:text-white">{{ label }}</span>
+      <span class="min-w-0 truncate font-medium text-slate-900 dark:text-white">{{ label }}</span>
     </nav>
     <div class="flex shrink-0 items-center">
-      <button type="button" class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white" @click="fbOpen = true">
-        <IconMessageReport class="h-4 w-4" />反馈
+      <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white sm:px-2.5" aria-label="反馈" title="反馈" @click="fbOpen = true">
+        <IconMessageReport class="h-4 w-4 shrink-0" /><span class="hidden min-[400px]:inline">反馈</span>
       </button>
-      <button type="button" class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white" @click="share">
-        <IconShare2 class="h-4 w-4" />{{ shareTip || '分享' }}
+      <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white sm:px-2.5" aria-label="分享" title="分享" @click="share">
+        <IconShare2 class="h-4 w-4 shrink-0" /><span :class="shareTip ? 'whitespace-nowrap' : 'hidden min-[400px]:inline'">{{ shareTip || '分享' }}</span>
       </button>
     </div>
   </div>
