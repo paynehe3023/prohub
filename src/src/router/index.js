@@ -429,26 +429,55 @@ const router = createRouter({
   },
 });
 
-// 空闲时预加载所有懒加载路由组件：
-// 消除首次点击功能卡片进入二级页面时的 chunk 网络加载卡顿
-function preloadLazyRoutes() {
-  for (const record of router.getRoutes()) {
-    const comp = record.components && record.components.default;
-    if (typeof comp === 'function' && !record.meta?.noPreload) {
-      Promise.resolve(comp()).catch(() => {});
+// 分级预加载：热门/最近/收藏优先，其余分批空闲拉；重型工具（大库 chunk）不空闲预载，只靠触摸预载，
+// 避免 8MB+ 全量 chunk 抢带宽反而拖慢首点。省流量/2G 只预载优先批。
+const HEAVY_PATHS = new Set(['/tools/image-studio', '/tools/pdf-studio', '/tools/mermaid', '/tools/face-blur', '/tools/ocr-tool', '/tools/video-extractor-studio', '/tools/media-convert', '/tools/markdown-studio', '/tools/privacy-mask', '/tools/photo-bg-changer']);
+const HOT_PATHS = ['/clipboard', '/tools/secret-message', '/tools/media-downloader', '/tools/privacy-mask', '/tools/hardware-test', '/tools/lottery'];
+function priorityPaths() {
+  const paths = [...HOT_PATHS];
+  try {
+    for (const key of ['prohub-recent-tools', 'prohub-favorite-tools']) {
+      for (const id of JSON.parse(localStorage.getItem(key) || '[]')) {
+        paths.push(id === 'realtime-clipboard' ? '/clipboard' : `/tools/${id}`);
+      }
     }
-  }
+  } catch { /* ignore */ }
+  return [...new Set(paths)];
 }
+function loadRecord(record) {
+  const comp = record.components && record.components.default;
+  if (typeof comp === 'function') Promise.resolve(comp()).catch(() => {});
+}
+function preloadLazyRoutes() {
+  const byPath = new Map(router.getRoutes().map((r) => [r.path, r]));
+  const done = new Set();
+  // 第一批：热门/最近/收藏，立即拉
+  for (const path of priorityPaths()) {
+    const rec = byPath.get(path) || byPath.get(`${path}/:roomId?`);
+    if (rec && !done.has(rec.path)) { done.add(rec.path); loadRecord(rec); }
+  }
+  const conn = navigator.connection;
+  if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
+  // 第二批：其余轻量路由，每空闲帧拉 3 个，不阻塞交互
+  const rest = router.getRoutes().filter((r) => !done.has(r.path) && !r.meta?.noPreload && !HEAVY_PATHS.has(r.path) && !r.path.includes(':'));
+  let i = 0;
+  const step = (deadline) => {
+    let n = 0;
+    while (i < rest.length && n < 3 && (!deadline || deadline.timeRemaining() > 5)) {
+      loadRecord(rest[i]); i += 1; n += 1;
+    }
+    if (i < rest.length) scheduleIdle(step);
+  };
+  scheduleIdle(step);
+}
+const scheduleIdle = typeof window !== 'undefined' && window.requestIdleCallback
+  ? (cb) => window.requestIdleCallback(cb, { timeout: 1500 })
+  : (cb) => window.setTimeout(() => cb(null), 300);
 
 if (typeof window !== 'undefined') {
-  const scheduleIdle = window.requestIdleCallback
-    ? (cb) => window.requestIdleCallback(cb, { timeout: 5000 })
-    : (cb) => window.setTimeout(cb, 2000);
-  if (document.readyState === 'complete') {
-    scheduleIdle(preloadLazyRoutes);
-  } else {
-    window.addEventListener('load', () => scheduleIdle(preloadLazyRoutes), { once: true });
-  }
+  // 不等 load 事件：首屏渲染后立刻开始，热门批抢在用户点击前就绪
+  if (document.readyState === 'complete') scheduleIdle(preloadLazyRoutes);
+  else requestAnimationFrame(() => scheduleIdle(preloadLazyRoutes));
 }
 
 // 全局路由守卫：自动更新 Head meta

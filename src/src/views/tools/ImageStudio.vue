@@ -597,7 +597,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useHead } from '@vueuse/head';
 
-import JSZip from 'jszip';
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { IconClockHour4, IconDownload, IconPhoto, IconQrcode, IconBrandWechat } from '@tabler/icons-vue';
@@ -2796,6 +2795,7 @@ async function processBatch(): Promise<void> {
   const queue = [...files.value];
   isProcessing.value = true;
   errorMessage.value = '';
+  const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
   const usedNames = new Set<string>();
   const failures: string[] = [];
@@ -2876,6 +2876,7 @@ function downloadTile(tile: GridTile): void {
 
 async function downloadGridZip(): Promise<void> {
   if (!gridTiles.value.length) return;
+  const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
   gridTiles.value.forEach((tile) => zip.file(tile.name, tile.blob));
   const blob = await zip.generateAsync({ type: 'blob' });

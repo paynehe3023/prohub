@@ -151,7 +151,6 @@ import { copyText as copyTextShared } from '../../lib/clipboard-copy';
 import { ref, computed, nextTick } from 'vue';
 import { useHead } from '@vueuse/head';
 import { IconChevronRight, IconSearch, IconLoader2, IconDownload, IconPhoto, IconVideo, IconCopy, IconCheck, IconLink, IconShieldCheck, IconAlertTriangle, IconClipboardText, IconX } from '@tabler/icons-vue';
-import JSZip from 'jszip';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
@@ -309,6 +308,7 @@ async function downloadAll() {
   downloading.value = true;
   toast.value = '';
   downloadError.value = '';
+  const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
   const usedNames = new Set();
   let done = 0, failed = 0;

@@ -464,8 +464,8 @@ label > *,
   --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* 页面切换 */
-.page-enter-active { transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
-.page-leave-active { transition: opacity 90ms var(--ease-inout), transform 90ms var(--ease-inout); }
+.page-enter-active { transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); }
+.page-leave-active { transition: opacity 60ms var(--ease-inout), transform 60ms var(--ease-inout); }
 .page-enter-from { opacity: 0; transform: translateY(10px); }
 .page-leave-to { opacity: 0; transform: translateY(-6px); }
 /* 弹窗（无 Transition 包裹的也覆盖）：遮罩淡入 + 面板上浮微缩放，只做进入 */
@@ -541,3 +541,10 @@ label > *,
 .route-loading-bar { position: fixed; top: 0; left: 0; height: 3px; z-index: 200; background: #007aff; border-radius: 0 3px 3px 0; transition: width .3s ease, opacity .25s ease; box-shadow: 0 0 8px rgba(0,122,255,.6); }
 @keyframes skeleton-pulse { 0%,100% { opacity: .45; } 50% { opacity: .85; } }
 .skeleton-pulse { animation: skeleton-pulse 1.2s ease-in-out infinite; }
+
+/* 移动端性能降级：backdrop blur 是最贵的合成开销，窄屏减半模糊半径并提高底色不透明度保可读 */
+@media (max-width: 768px) {
+  .liquid-glass { backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+  .liquid-glass-inset { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .liquid-glass-strong { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+}
