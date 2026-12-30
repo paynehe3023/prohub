@@ -524,3 +524,15 @@ label > *,
 /* Hero 文字跟随壁纸明暗（--prohub-hero-text 由换背景写入），不随深浅主题，避免黑字压黑壁纸 */
 .hero-text { color: var(--prohub-hero-text); text-shadow: 0 1px 12px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.5); }
 .hero-text-soft { color: var(--prohub-hero-text); opacity: 0.92; text-shadow: 0 1px 10px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.5); }
+
+/* iOS Safari / 轻应用：输入框字号 <16px 时聚焦会自动放大整页。
+   移动端强制表单控件字号 16px 防放大；!important 压过 text-xs/text-sm 等工具类。
+   排除本就是大字号的输入框（如 Chmod 八进制 text-2xl），避免被压小。
+   不用 maximum-scale=1 禁缩放（伤无障碍且新版 iOS 忽略）。桌面端保持原设计。 */
+@media (max-width: 768px) {
+  input:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not(.text-4xl),
+  textarea:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not(.text-4xl),
+  select:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not(.text-4xl) {
+    font-size: 16px !important;
+  }
+}
