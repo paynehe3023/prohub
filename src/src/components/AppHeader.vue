@@ -51,12 +51,12 @@
           <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-10 w-10 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
             <IconSearch class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
           </button>
-          <router-link v-show="!searchOpen" to="/notifications" class="relative flex h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
+          <router-link to="/notifications" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="relative flex shrink-0 h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button v-show="!searchOpen" @click="toggleLang" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button v-show="!searchOpen" @click="cycleTheme" class="h-10 px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="toggleLang" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
+          <button @click="cycleTheme" :class="searchOpen ? 'header-btn-hide' : 'header-btn-show'" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
@@ -340,7 +340,13 @@ onBeforeUnmount(() => {
 });
 </script>
 <style scoped>
-.mobile-search-enter-active { transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.35, 0.64, 1); }
+
+@media (max-width: 767px) {
+  .header-btn-show, .header-btn-hide { transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34,1.3,0.64,1), max-width 0.35s cubic-bezier(0.4,0,0.2,1), margin-left 0.35s cubic-bezier(0.4,0,0.2,1), padding 0.35s cubic-bezier(0.4,0,0.2,1); max-width: 120px; }
+  .header-btn-show { transition-delay: 0.12s; }
+  .header-btn-hide { opacity: 0; transform: scale(0.8); max-width: 0 !important; margin-left: -0.5rem; padding-left: 0 !important; padding-right: 0 !important; pointer-events: none; }
+}
+.mobile-search-enter-active { transition: opacity 0.35s ease 0.08s, transform 0.45s cubic-bezier(0.34, 1.35, 0.64, 1) 0.08s; }
 .mobile-search-leave-active { transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 .mobile-search-enter-from { opacity: 0; transform: translateX(28px) scale(0.9); transform-origin: right center; }
 .mobile-search-leave-to { opacity: 0; transform: translateX(18px) scale(0.94); transform-origin: right center; }
