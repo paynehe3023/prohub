@@ -22,11 +22,12 @@
       <BackToTop />
     </div>
   </div>
+  <div v-if="routeLoading" class="route-loading-bar" :style="{ width: routeLoadingWidth + '%' }"></div>
   <PwaUpdate />
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { useRoute } from 'vue-router';
 
 const route = useRoute();
@@ -38,6 +39,11 @@ import BgSwitcher from './components/BgSwitcher.vue';
 import BackToTop from './components/BackToTop.vue';
 import PwaUpdate from './components/PwaUpdate.vue';
 
+const routeLoading = ref(false);
+const routeLoadingWidth = ref(0);
+let routeLoadingTimer = null;
+function onRouteLoading() { routeLoading.value = true; routeLoadingWidth.value = 30; clearInterval(routeLoadingTimer); routeLoadingTimer = setInterval(() => { if (routeLoadingWidth.value < 85) routeLoadingWidth.value += 8; }, 200); }
+function onRouteLoaded() { routeLoadingWidth.value = 100; clearInterval(routeLoadingTimer); setTimeout(() => { routeLoading.value = false; routeLoadingWidth.value = 0; }, 220); }
 let modalObserver;
 let modalScrollLocked = false;
 let previousBodyOverflow = '';
@@ -83,6 +89,8 @@ function syncPageColor() {
 }
 
 onMounted(() => {
+  window.addEventListener('prohub:route-loading', onRouteLoading);
+  window.addEventListener('prohub:route-loaded', onRouteLoaded);
   syncPageColor();
   window.addEventListener('prohub:background-changed', syncPageColor);
   syncModalScrollLock();
@@ -91,6 +99,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('prohub:route-loading', onRouteLoading);
+  window.removeEventListener('prohub:route-loaded', onRouteLoaded);
   window.removeEventListener('prohub:background-changed', syncPageColor);
   modalObserver?.disconnect();
   modalObserver = null;

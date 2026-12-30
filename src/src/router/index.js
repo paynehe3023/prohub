@@ -498,4 +498,24 @@ router.afterEach((to) => {
   }
 });
 
+
+// 卡片触摸/悬停时预加载对应路由chunk
+const preloaded = new Set();
+export function preloadRoute(path) {
+  if (!path || preloaded.has(path)) return;
+  preloaded.add(path);
+  try {
+    const resolved = router.resolve(path);
+    for (const record of resolved.matched) {
+      const comp = record.components && record.components.default;
+      if (typeof comp === 'function') Promise.resolve(comp()).catch(() => preloaded.delete(path));
+    }
+  } catch { preloaded.delete(path); }
+}
+router.beforeEach((to, from, next) => {
+  if (to.path !== from.path) window.dispatchEvent(new Event('prohub:route-loading'));
+  next();
+});
+router.afterEach(() => window.dispatchEvent(new Event('prohub:route-loaded')));
+router.onError(() => window.dispatchEvent(new Event('prohub:route-loaded')));
 export default router;

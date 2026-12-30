@@ -102,7 +102,7 @@
           </div>
 
           <div v-if="!sortedClips.length" class="mobile-glass-card rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-950/50 p-10 text-center text-slate-500 dark:text-slate-400">
-            <template v-if="!roomInitialized">正在连接并拉取房间内容…</template>
+            <template v-if="!roomInitialized"><div class="space-y-3 text-left" aria-label="正在连接"><div class="skeleton-pulse h-4 w-2/3 rounded bg-slate-300/60 dark:bg-zinc-700/60"></div><div class="skeleton-pulse h-4 w-1/2 rounded bg-slate-300/50 dark:bg-zinc-700/50"></div><div class="skeleton-pulse h-20 rounded-2xl bg-slate-300/40 dark:bg-zinc-700/40"></div><p class="text-center text-sm">正在连接并拉取房间内容…</p></div></template>
             <template v-else>还没有任何内容。先在左侧输入文本，或者直接粘贴截图/拖拽文件试试。</template>
           </div>
 
