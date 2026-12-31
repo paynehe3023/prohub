@@ -429,6 +429,30 @@ export const tools = [
     status: 'online',
     keywords: ['抽奖转盘', '随机抽奖', '年会抽奖', '随机分组', '在线投票', '投票链接', '今天吃什么', '随机点名'],
   },
+  {
+    id: 'spreadsheet',
+    addedAt: '2026-12-31',
+    mode: 'local',
+    title: '表格工作台',
+    desc: 'Excel/CSV 多表合并、按列拆分、去重、互转、两表对比找差异，本地处理不上传，工资表名单放心用',
+    category: '文本处理',
+    icon: 'IconFileSpreadsheet',
+    route: '/tools/spreadsheet',
+    status: 'online',
+    keywords: ['excel合并', '表格合并', 'excel拆分', '表格去重', 'xlsx转csv', 'csv转xlsx', 'excel对比', '两表对比', '合并多个excel'],
+  },
+  {
+    id: 'chart',
+    addedAt: '2026-12-31',
+    mode: 'local',
+    title: '数据图表生成器',
+    desc: '粘贴 Excel 数据一键出柱状/折线/饼图/雷达图，导出高清 PNG 放进 PPT 周报，本地处理不上传',
+    category: '文本处理',
+    icon: 'IconChartBar',
+    route: '/tools/chart',
+    status: 'online',
+    keywords: ['图表生成', '柱状图', '折线图', '饼图', '数据可视化', 'excel做图', '在线图表', '雷达图'],
+  },
 ];
 
 /**

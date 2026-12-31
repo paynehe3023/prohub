@@ -1,11 +1,11 @@
 # proHub
 
-**免费、开源、无广告的在线工具箱** —— 38 个工具，打开就能用，不用注册、不用下载 App。
+**免费、开源、无广告的在线工具箱** —— 40 个工具，打开就能用，不用注册、不用下载 App。
 
 🌐 在线使用：<https://prohub.paynehe.me/>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Tools](https://img.shields.io/badge/tools-38-green)
+![Tools](https://img.shields.io/badge/tools-40-green)
 ![No Ads](https://img.shields.io/badge/ads-none-brightgreen)
 
 ## 为什么做这个
@@ -73,6 +73,8 @@
 | [图表绘制](https://prohub.paynehe.me/tools/mermaid) | 拖拽画流程图/架构图/组织架构（形状库、连线、模板、导出 PNG/SVG/工程文件），或 Mermaid 代码画时序图/甘特图/思维导图，本地绘制 |
 | [硬件检测套件](https://prohub.paynehe.me/tools/hardware-test) | 键盘连击/冲键、鼠标按键滚轮、屏幕坏点漏光刷新率、摄像头麦克风扬声器一站检测，本地运行不上传 |
 | [抽奖转盘 / 随机分组 / 投票](https://prohub.paynehe.me/tools/lottery) | 名单抽奖转盘、随机分组、匿名投票，年会课堂团建直接用 |
+| [表格工作台](https://prohub.paynehe.me/tools/spreadsheet) | Excel/CSV 多表合并、按列拆分、去重、互转、两表对比，本地处理不上传 |
+| [数据图表生成器](https://prohub.paynehe.me/tools/chart) | 粘贴 Excel 数据出柱状/折线/饼图/雷达图，导出高清 PNG/SVG，本地处理 |
 
 ## 技术栈
 

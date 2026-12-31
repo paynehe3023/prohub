@@ -401,6 +401,18 @@ const routes = [
     meta: { title: '抽奖转盘 / 随机分组 / 投票 - 年会抽奖在线工具 - proHub', description: '免费抽奖转盘：选项可设权重、全屏投屏、抽中移除、分享链接；名单随机分组复制导出；在线投票生成链接和二维码，实时看结果。', keywords: '抽奖转盘,随机抽奖,年会抽奖,随机分组,在线投票,今天吃什么' },
   },
   {
+    path: '/tools/spreadsheet',
+    name: 'Spreadsheet',
+    component: () => import('../views/tools/Spreadsheet.vue'),
+    meta: { title: '表格工作台 - Excel 合并拆分去重对比 - proHub', description: 'Excel/CSV 表格工作台：多表按表头合并、按列拆分打包、去重、xlsx 与 CSV 互转、两表对比找新增删除修改，全程浏览器本地处理不上传，工资表客户名单放心用。', keywords: 'excel合并,表格合并,excel拆分,表格去重,xlsx转csv,excel对比,合并多个excel' },
+  },
+  {
+    path: '/tools/chart',
+    name: 'ChartStudio',
+    component: () => import('../views/tools/ChartStudio.vue'),
+    meta: { title: '数据图表生成器 - 粘贴 Excel 数据出图 - proHub', description: '数据图表生成器：粘贴 Excel/CSV 数据一键生成柱状图、折线图、饼图、雷达图、散点图、漏斗图，导出高清 PNG/SVG 放进 PPT 和周报，本地处理不上传。', keywords: '图表生成器,柱状图,折线图,饼图,数据可视化,excel做图,在线图表' },
+  },
+  {
     path: '/stats',
     name: 'Stats',
     component: () => import('../views/Stats.vue'),
@@ -431,7 +443,7 @@ const router = createRouter({
 
 // 分级预加载：热门/最近/收藏优先，其余分批空闲拉；重型工具（大库 chunk）不空闲预载，只靠触摸预载，
 // 避免 8MB+ 全量 chunk 抢带宽反而拖慢首点。省流量/2G 只预载优先批。
-const HEAVY_PATHS = new Set(['/tools/image-studio', '/tools/pdf-studio', '/tools/mermaid', '/tools/face-blur', '/tools/ocr-tool', '/tools/video-extractor-studio', '/tools/media-convert', '/tools/markdown-studio', '/tools/privacy-mask', '/tools/photo-bg-changer']);
+const HEAVY_PATHS = new Set(['/tools/image-studio', '/tools/pdf-studio', '/tools/mermaid', '/tools/face-blur', '/tools/ocr-tool', '/tools/video-extractor-studio', '/tools/media-convert', '/tools/markdown-studio', '/tools/privacy-mask', '/tools/photo-bg-changer', '/tools/spreadsheet', '/tools/chart']);
 const HOT_PATHS = ['/clipboard', '/tools/secret-message', '/tools/media-downloader', '/tools/privacy-mask', '/tools/hardware-test', '/tools/lottery'];
 function priorityPaths() {
   const paths = [...HOT_PATHS];

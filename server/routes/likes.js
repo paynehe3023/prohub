@@ -4,7 +4,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const FILE = process.env.LIKES_DATA_FILE || path.join(__dirname, '..', 'data', 'likes.json');
-// 工具 id 白名单（与 src/src/config/tools.js 的 38 个工具保持一致，新增工具时同步加一行）
+// 工具 id 白名单（与 src/src/config/tools.js 的 40 个工具保持一致，新增工具时同步加一行）
 const TOOL_IDS = new Set([
   'realtime-clipboard', 'secret-message', 'media-downloader', 'photo-bg-changer',
   'cidr-calculator', 'text-formatter', 'video-extractor-studio', 'image-compress',
@@ -13,7 +13,7 @@ const TOOL_IDS = new Set([
   'kinship', 'finance-tools', 'meme-maker', 'media-convert', 'docker-compose',
   'chmod-calc', 'sql-formatter', 'net-toolbox', 'command-explain', 'cert-parser',
   'dev-toolbox', 'ocr-tool', 'qr-decode', 'code-shot', 'privacy-mask',
-  'photo-privacy', 'face-blur', 'mermaid', 'hardware-test', 'lottery',
+  'photo-privacy', 'face-blur', 'mermaid', 'hardware-test', 'lottery', 'spreadsheet', 'chart',
 ]);
 let store = {};
 try {
