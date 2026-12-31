@@ -26,7 +26,6 @@ User-agent: Diffbot
 Disallow: /
 User-agent: cohere-ai
 Disallow: /
-User-agent: PerplexityBot
-Disallow: /
+# 注：AI 搜索索引爬虫（OAI-SearchBot、Perplexity 等）放行预渲染，不在此封禁名单
 
 Sitemap: https://prohub.paynehe.me/sitemap.xml
