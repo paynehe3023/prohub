@@ -109,6 +109,12 @@ export const TITLE_EN = {
   '一次性加密密信 - 阅后即焚发密码 - proHub': 'One-Time Secret - proHub',
   '硬件检测套件 - 键盘/鼠标/屏幕/摄像头在线测试 - proHub': 'Hardware Tester - proHub',
   '抽奖转盘 / 随机分组 / 投票 - 年会抽奖在线工具 - proHub': 'Lottery / Groups / Polls - proHub',
+  '表格工作台 - Excel 合并拆分去重对比 - proHub': 'Spreadsheet Studio - proHub',
+  '数据图表生成器 - 粘贴 Excel 数据出图 - proHub': 'Chart Maker - proHub',
+  '表格工作台': 'Spreadsheet Studio',
+  '数据图表生成器': 'Chart Maker',
+  'Excel/CSV 多表合并、按列拆分、去重、互转、两表对比找差异，本地处理不上传，工资表名单放心用': 'Merge, split, dedupe, convert and compare Excel/CSV locally, nothing uploaded',
+  '粘贴 Excel 数据一键出柱状/折线/饼图/雷达图，导出高清 PNG 放进 PPT 周报，本地处理不上传': 'Paste Excel data to make bar/line/pie/radar charts, export HD PNG, all local',
   '工具使用统计 - proHub': 'Usage Stats - proHub',
   '页面不存在 - proHub': 'Page Not Found - proHub',
 };

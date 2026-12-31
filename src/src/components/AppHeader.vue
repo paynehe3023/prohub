@@ -194,7 +194,7 @@ const SYNONYMS = {
   '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-blur', '人脸': 'face-blur',
   '互传': 'realtime-clipboard', '传文件': 'realtime-clipboard', '传密码': 'secret-message', '阅后即焚': 'secret-message',
   '缩短链接': 'short-link', '房贷': 'finance-tools', '个税': 'finance-tools', '工资': 'finance-tools',
-  '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery',
+  '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery', 'excel': 'spreadsheet', '表格': 'spreadsheet', '合并表格': 'spreadsheet', '去重': 'spreadsheet', '图表': 'chart', '柱状图': 'chart', '饼图': 'chart', '做图': 'chart',
   '键盘测试': 'hardware-test', '坏点': 'hardware-test', '流程图': 'mermaid', '画图': 'mermaid',
   '识别文字': 'ocr-tool', '提取文字': 'ocr-tool', '扫码': 'qr-decode', '表情包': 'meme-maker',
   '压缩图片': 'image-compress', '图片压缩': 'image-compress', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
