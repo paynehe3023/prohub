@@ -4,6 +4,13 @@
 
     <!-- 输入区 -->
     <div class="liquid-glass p-5 mb-6">
+      <div class="mb-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-inset text-[0.75rem] text-zinc-300 text-glass-sm mb-3">
+          <IconLink class="w-4 h-4 text-ios-blue" /> 小红书 / 抖音 / 微博 · 无水印原图与视频
+        </div>
+        <h1 class="text-2xl font-bold text-white tracking-[-0.03em] text-glass">社交平台无水印解析</h1>
+        <p class="mt-2 text-[0.875rem] text-zinc-400 leading-relaxed text-glass-sm">粘贴小红书、抖音、微博分享链接，提取无水印原图、视频与文案。</p>
+      </div>
       <label class="block text-[0.8125rem] font-medium text-zinc-200 mb-2.5 tracking-[-0.01em] text-glass">粘贴分享链接</label>
       <div class="flex flex-col sm:flex-row gap-2.5">
         <input ref="inputRef" v-model="inputUrl" @keyup.enter="handleParse"

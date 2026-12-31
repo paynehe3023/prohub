@@ -537,6 +537,42 @@ router.afterEach((to) => {
   if (kwTag && to.meta.keywords) {
     kwTag.setAttribute('content', to.meta.keywords);
   }
+  // 分享卡片 meta 同步：微信/QQ 内置浏览器是真用户，不能走服务端预渲染，
+  // 靠这里把 og/canonical 更新成当前工具页的，微信内打开后转发才拿到对的卡片。
+  // （外部把链接粘贴进微信时由微信服务端抓取，仍是首页通用卡，属平台限制。）
+  const SITE = 'https://prohub.paynehe.me';
+  const setMeta = (attr, key, value) => {
+    if (!value) return;
+    let tag = document.querySelector(`meta[${attr}="${key}"]`);
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.setAttribute(attr, key);
+      document.head.appendChild(tag);
+    }
+    tag.setAttribute('content', value);
+  };
+  const shareTitle = to.meta.title ? localizedTitle(to.meta.title, toolMatch ? toolMatch[1] : null) : null;
+  const shareDesc = to.meta.description || null;
+  // 剪贴板房间页 canonical/分享地址统一指回 /clipboard，不带房间号
+  const canonicalPath = to.path.startsWith('/clipboard') ? '/clipboard' : to.path;
+  const ogSlug = to.path === '/clipboard' || to.path.startsWith('/clipboard/')
+    ? 'clipboard'
+    : (toolMatch && toolMatch[1] !== 'coming-soon' ? toolMatch[1] : null);
+  const ogImage = ogSlug ? `${SITE}/og/${ogSlug}.png` : `${SITE}/wallpaper.jpg`;
+  setMeta('property', 'og:title', shareTitle);
+  setMeta('property', 'og:description', shareDesc);
+  setMeta('property', 'og:url', SITE + canonicalPath);
+  setMeta('property', 'og:image', ogImage);
+  setMeta('name', 'twitter:title', shareTitle);
+  setMeta('name', 'twitter:description', shareDesc);
+  setMeta('name', 'twitter:image', ogImage);
+  let canonicalTag = document.querySelector('link[rel="canonical"]');
+  if (!canonicalTag) {
+    canonicalTag = document.createElement('link');
+    canonicalTag.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonicalTag);
+  }
+  canonicalTag.setAttribute('href', SITE + canonicalPath);
 });
 
 
