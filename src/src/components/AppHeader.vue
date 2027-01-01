@@ -5,16 +5,16 @@
   >
     <div class="px-3 sm:px-6">
       <div class="flex items-center justify-between h-14">
-        <router-link to="/" class="flex items-center gap-2.5 group shrink-0">
+        <router-link to="/" class="flex items-center gap-2 group shrink-0">
           <div class="w-8 h-8 rounded-[10px] bg-blue-600 flex items-center justify-center shadow-md">
             <svg class="h-6 w-6" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <path d="M9 4.5h8.1c5.35 0 8.9 3.35 8.9 8.45 0 5.15-3.7 8.55-9.1 8.55H14.5v6H9V4.5Zm5.5 4.8v7.4h2.2c2.45 0 3.8-1.4 3.8-3.75 0-2.3-1.35-3.65-3.8-3.65h-2.2Z" fill="white"/>
             </svg>
           </div>
-          <span class="text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white whitespace-nowrap">proHub</span>
+          <span class="hidden min-[360px]:inline text-[1.0625rem] font-bold tracking-[-0.022em] text-slate-900 dark:text-white whitespace-nowrap">proHub</span>
         </router-link>
 
-        <div class="flex flex-1 min-w-0 items-center justify-end gap-2 sm:gap-4 md:gap-6 pl-2 md:pl-0">
+        <div class="flex flex-1 min-w-0 items-center justify-end gap-1 sm:gap-4 md:gap-6 pl-1 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-[width,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
@@ -48,15 +48,18 @@
               </div>
             </div>
           </Transition>
-          <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-10 w-10 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
+          <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
             <IconSearch class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
+          </button>
+          <button type="button" v-show="!searchOpen" data-refresh-button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive sm:h-10 sm:w-10" :aria-label="lang === 'zh' ? '刷新页面' : 'Refresh page'" :title="lang === 'zh' ? '刷新页面' : 'Refresh page'" :disabled="refreshing" @click="refreshPage">
+            <IconRefresh class="h-4 w-4 text-slate-500 dark:text-zinc-300" :class="{ 'refresh-spin': refreshing }" />
           </button>
           <router-link to="/notifications" v-show="!searchOpen" class="relative flex shrink-0 h-8 w-8 items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive" aria-label="网页通知" title="网页通知">
             <IconBell class="h-4 w-4 text-slate-500 dark:text-zinc-300" />
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
-          <button @click="toggleLang" v-show="!searchOpen" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" v-show="!searchOpen" class="h-10 shrink-0 whitespace-nowrap overflow-hidden px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+          <button @click="toggleLang" v-show="!searchOpen" class="h-8 sm:h-10 shrink-0 whitespace-nowrap overflow-hidden px-1.5 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
+          <button @click="cycleTheme" v-show="!searchOpen" class="h-8 sm:h-10 shrink-0 whitespace-nowrap overflow-hidden px-2 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1 sm:gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
             :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
             <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
@@ -168,7 +171,7 @@ import { useTheme } from '../composables/useTheme';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
 import { tools } from '../config/tools';
 import { apiConfig, apiFetch } from '../config/api';
-import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
+import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell, IconRefresh } from '@tabler/icons-vue';
 import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
 import { useRouter } from 'vue-router';
 
@@ -176,6 +179,12 @@ const { isDark, themeMode, cycleTheme } = useTheme();
 const searchQuery = ref('');
 const searchOpen = ref(false);
 const searchFocused = ref(false);
+const refreshing = ref(false);
+function refreshPage() {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  window.setTimeout(() => window.location.reload(), 350);
+}
 const hotFallback = ['media-downloader','photo-bg-changer','privacy-mask','realtime-clipboard','secret-message'];
 const hotIds = ref(hotFallback);
 async function loadHotSuggestions() {
@@ -347,6 +356,8 @@ onBeforeUnmount(() => {
 .mobile-search-leave-active { transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 .mobile-search-enter-from { opacity: 0; transform: translateX(16px) scale(0.96); transform-origin: right center; }
 .mobile-search-leave-to { opacity: 0; transform: translateX(12px) scale(0.97); transform-origin: right center; }
+.refresh-spin { animation: refresh-spin 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes refresh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .about-modal-enter-active { transition: opacity 240ms cubic-bezier(0.16,1,0.3,1); }
 .about-modal-leave-active { transition: opacity 180ms cubic-bezier(0.4,0,0.2,1); }
 .about-modal-enter-from, .about-modal-leave-to { opacity: 0; }
