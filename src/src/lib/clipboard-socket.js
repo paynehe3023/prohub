@@ -206,6 +206,7 @@ function buildStreamUrl(baseUrl, roomId, clientId, ttlMinutes, options = {}) {
   streamUrl.searchParams.set('roomId', roomId);
   streamUrl.searchParams.set('clientId', clientId);
   streamUrl.searchParams.set('ttlMinutes', String(ttlMinutes));
+  if (options.intent) streamUrl.searchParams.set('intent', String(options.intent));
   if (options.deviceType) streamUrl.searchParams.set('deviceType', String(options.deviceType));
   if (options.deviceLocation) streamUrl.searchParams.set('deviceLocation', String(options.deviceLocation));
   return streamUrl.toString();
@@ -241,6 +242,7 @@ export function io(baseUrl, options = {}) {
     ttlMinutes: normalizeTtlMinutes(options.ttlMinutes, 15),
     clientId: options.query?.clientId || options.auth?.clientId || createClientId(),
     hostToken: options.query?.hostToken || options.auth?.hostToken || '',
+    intent: options.query?.intent || options.intent || '',
     deviceType: options.query?.deviceType || 'PC',
     deviceLocation: options.query?.deviceLocation || '',
     connected: false,
@@ -286,6 +288,7 @@ export function io(baseUrl, options = {}) {
           state.ttlMinutes = connectedPayload.room.ttlMinutes;
         }
         state.clientId = connectedPayload?.clientId || state.clientId;
+        if (connectedPayload?.hostToken) state.hostToken = connectedPayload.hostToken;
 
         if (!state.everConnected) {
           state.everConnected = true;
@@ -350,7 +353,7 @@ export function io(baseUrl, options = {}) {
         transportListeners.emit('reconnect_attempt', state.reconnectAttempt);
       }
 
-      const nextDelay = Math.min(state.reconnectDelay * Math.pow(1.6, Math.max(0, (state.reconnectAttempt || 1) - 1)), 10000) + Math.random() * 600;
+      const nextDelay = Math.min(state.reconnectDelay * Math.pow(1.6, Math.max(0, (state.reconnectAttempt || 1) - 1)), 10000) + Math.random() * 200;
       await waitForMilliseconds(nextDelay, state.connectAbortController?.signal);
     }
   }

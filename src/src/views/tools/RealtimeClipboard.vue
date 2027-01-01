@@ -691,11 +691,11 @@ async function silentRecreateAsHost(nextRoomId) {
   role.value = 'host';
   isHost.value = true;
   persistRoomState(nextRoomId, 'host');
-  await requestRoomSession(nextRoomId, 'create', { forceGuest: false });
+  roomId.value = normalizeRoomId(nextRoomId);
   roomInitialized.value = false;
   clips.value = [];
-  connectSocket();
-  await refreshQr();
+  connectSocket('create');
+  scheduleQrRefresh();
 }
 
 function clearRoomSessionRetry({ resetAttempts = true } = {}) {
@@ -1081,7 +1081,7 @@ function handleRoomJoinFailure(message) {
   showToast('error', '加入房间失败', errorMessage);
 }
 
-function connectSocket() {
+function connectSocket(intent = '') {
   disconnectSocket();
   if (!roomId.value) return;
 
@@ -1091,6 +1091,7 @@ function connectSocket() {
       roomId: roomId.value,
       clientId: selfClientId,
       hostToken: hostToken.value,
+      intent: intent || (isHost.value ? 'create' : 'join'),
       deviceType: getDeviceType(),
       deviceLocation: getDeviceLocation(),
     },
@@ -1098,13 +1099,35 @@ function connectSocket() {
     transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionAttempts: 5,
-    reconnectionDelayMax: 4000,
-    timeout: 15000,
+    reconnectionDelay: 400,
+    reconnectionDelayMax: 2000,
+    timeout: 8000,
   });
 
-  socketInstance.on('connect', () => {
+  socketInstance.on('connect', (payload) => {
     socketState.value = 'connected';
     disconnectSince = 0;
+    // 新链路 connected 已带 role/hostToken/clips/devices，一步到位不再发 room:join
+    if (payload && Array.isArray(payload.clips)) {
+      if (payload.role) {
+        role.value = payload.role === 'host' ? 'host' : 'guest';
+        isHost.value = role.value === 'host';
+      }
+      if (isHost.value && payload.hostToken) {
+        hostToken.value = String(payload.hostToken);
+        rememberHostToken(roomId.value, hostToken.value);
+      } else if (!isHost.value) {
+        hostToken.value = '';
+        forgetHostToken(roomId.value);
+      }
+      persistRoomState(roomId.value, role.value);
+      roomInitialized.value = true;
+      replaceInitialClips(payload.clips || []);
+      syncRoomMeta(payload.room);
+      syncRoomConfig(payload.config);
+      syncOnlineDevices({ devices: payload.devices || [] });
+      return;
+    }
     joinSocketRoom();
   });
 
@@ -1119,16 +1142,16 @@ function connectSocket() {
 
   socketInstance.io.on('reconnect', () => {
     socketState.value = 'connected';
-    joinSocketRoom();
+    // 重连的 connected 同样带全量状态，connect 处理器已应用，不再重复 join
     if (disconnectSince && Date.now() - disconnectSince > 8000) {
       showToast('success', '连接已恢复', '房间已自动重新加入，内容已同步。');
     }
     disconnectSince = 0;
   });
 
-  socketInstance.on('connect_error', (error) => {
-    socketState.value = 'offline';
-    showToast('error', '连接失败', error.message || 'Socket 连接失败');
+  socketInstance.on('connect_error', () => {
+    // 自动重连中（间隔已缩短），先不弹错误吓用户
+    socketState.value = 'reconnecting';
   });
 
   socketInstance.on('room_gone', async () => {
@@ -2213,8 +2236,8 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
         forceGuest: requestedSession.forceGuest,
       });
       roomSessionRetryAttempts = 0;
-      connectSocket();
-      await refreshQr();
+      connectSocket(requestedSession.intent);
+      scheduleQrRefresh();
     } catch (error) {
       if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
         if (isPersistedHost(nextRoomId)) {
@@ -2229,35 +2252,29 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
       socketState.value = 'reconnecting';
       scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId);
     }
-  }, Math.min(3000 * roomSessionRetryAttempts, 12000));
+  }, Math.min(800 * roomSessionRetryAttempts, 4000));
 }
 
 let roomSessionRequestId = 0;
 
 watch(() => route.params.roomId, async (value) => {
   const requestId = ++roomSessionRequestId;
-  const normalized = normalizeRoomId(value);
+  let normalized = normalizeRoomId(value);
   if (!normalized) {
     const persisted = readPersistedRoomState();
     const restoredRoomId = normalizeRoomId(persisted?.roomId);
     const restoredHost = persisted?.role === 'host' && Boolean(restoredRoomId);
     // 本地记录为房主就复用旧房间号以 create 意图进入：房间还在且 token 有效则恢复房主，
     // 部署重启已清空则静默同号重建，不显示销毁提示。
-    const nextRoomId = restoredHost ? restoredRoomId : generateRoomId();
-    pendingRoomNavigation = {
-      roomId: nextRoomId,
-      intent: 'create',
-      forceGuest: false,
-    };
-    await router.replace({ name: 'RealtimeClipboard', params: { roomId: nextRoomId } });
-    return;
+    normalized = restoredHost ? restoredRoomId : generateRoomId();
+    pendingRoomNavigation = { roomId: normalized, intent: 'create', forceGuest: false };
+    // 不走 router.replace：route.path 做 key 会整页重挂+过渡动画，白等一轮。
+    // 直接改地址栏并在本页继续建房。
+    try { window.history.replaceState(window.history.state, '', '/clipboard/' + normalized); } catch {}
   }
 
   const persisted = readPersistedRoomState();
   const hasSavedHostToken = Boolean(readHostToken(normalized));
-  // 页面切换动画按 route.path 做 key，换房间号会整页重挂，pendingRoomNavigation 随之丢失；
-  // 自愈建房前已 persistRoomState(nextRoomId,'host')，据此恢复 create 意图，
-  // 否则新房间会被当访客 join -> ROOM_NOT_FOUND -> 再重置，死循环。
   const persistedAsHost = normalizeRoomId(persisted?.roomId) === normalized && persisted?.role === 'host';
   const shouldCreate = hasSavedHostToken || persistedAsHost;
 
@@ -2271,50 +2288,18 @@ watch(() => route.params.roomId, async (value) => {
 
   pendingRoomNavigation = null;
   clearRoomSessionRetry();
-  try {
-    await requestRoomSession(normalized, requestedSession.intent, { forceGuest: requestedSession.forceGuest });
-    // 成功后，如果设备类型为移动端，再次确保本地状态持久化
-    if (getDeviceType() === 'Mobile') persistRoomState(normalized, role.value);
-  } catch (error) {
-    roomId.value = normalized;
-    const preserveHostIntent = requestedSession.intent === 'create' && !requestedSession.forceGuest;
-    if (preserveHostIntent) {
-      isHost.value = true;
-      role.value = 'host';
-      persistRoomState(normalized, 'host');
-    } else {
-      isHost.value = false;
-      role.value = 'guest';
-      hostToken.value = '';
-    }
-    if (requestId === roomSessionRequestId) {
-      cleanupCurrentRoomConnections();
-      socketState.value = 'offline';
-      if (requestedSession.intent === 'join' && /ROOM_NOT_FOUND|房间不存在/.test(error?.message || '')) {
-        if (isPersistedHost(normalized)) {
-          // 房主（部署重启清空内存房间）：静默同号重建，不弹销毁横幅/倒计时
-          try { await silentRecreateAsHost(normalized); return; } catch { /* 落到访客提示 */ }
-        }
-        // 访客加入不存在/已过期的房间：重试不会让房间出现，直接明确提示
-        socketState.value = 'offline';
-        roomInitialized.value = true;
-        startRoomResetCountdown('房间不存在或已过期');
-        showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
-      } else if (isTransientRoomError(error) || requestedSession.intent === 'join') {
-        socketState.value = 'reconnecting';
-        showToast('info', '正在连接房间', requestedSession.intent === 'create'
-          ? '正在连接信令服务并创建房间，请稍候。'
-          : '正在等待房间服务响应，请稍候。');
-        scheduleRoomSessionRetry(normalized, requestedSession, requestId);
-      } else {
-        showToast('error', '房间身份确认失败', error?.message || '请检查后端服务是否正常。');
-      }
-    }
-    return;
-  }
   if (requestId !== roomSessionRequestId) return;
-  connectSocket();
-  await refreshQr();
+  // 一步到位：流连接带 intent，服务端建房/加入后 connected 直接回 role/token/clips。
+  // 旧链路 session POST -> stream -> room:join POST 三次串行往返，现只剩一次。
+  // 访客房间不存在走 stream 404 -> room_gone 既有提示；网络抖动走自动重连。
+  roomId.value = normalized;
+  const asHost = requestedSession.intent === 'create' && !requestedSession.forceGuest;
+  isHost.value = asHost;
+  role.value = asHost ? 'host' : 'guest';
+  hostToken.value = asHost ? readHostToken(normalized) : '';
+  if (asHost) persistRoomState(normalized, 'host');
+  connectSocket(requestedSession.intent);
+  scheduleQrRefresh();
 }, { immediate: true });
 
 watch(roomUrl, () => {

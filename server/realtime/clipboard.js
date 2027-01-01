@@ -841,7 +841,13 @@ function registerClipboardRealtime(app, httpServer) {
       const roomId = normalizeRoomId(roomSource);
       const clientId = String(clientSource || crypto.randomUUID());
       const requestedTtl = req.query.ttlMinutes;
-      const room = rooms.get(roomId);
+      const intent = String(req.query.intent || '').toLowerCase() === 'create' ? 'create' : 'join';
+      let room = rooms.get(roomId);
+      const created = !room;
+      // 一步建房+加入：房主 intent=create 时流连接直接建房，省掉 session/join 两次串行往返
+      if (!room && intent === 'create') {
+        room = createRoom(roomId, parseTtlMinutes(requestedTtl, DEFAULT_TTL_MINUTES));
+      }
       if (!room) {
         return res.status(404).json({ error: '房间不存在或已销毁' });
       }
@@ -861,6 +867,11 @@ function registerClipboardRealtime(app, httpServer) {
         deviceType: req.query.deviceType,
       });
       const hostToken = String(req.header('x-host-token') || req.query.hostToken || '');
+      const isHost = hasValidHostToken(room, hostToken) || (created && intent === 'create');
+      if (isHost && room.hostDisconnectTimer) {
+        clearTimeout(room.hostDisconnectTimer);
+        room.hostDisconnectTimer = null;
+      }
       registerRoomDevice(room, clientId, {
         clientId,
         hostToken,
@@ -869,9 +880,17 @@ function registerClipboardRealtime(app, httpServer) {
       }, {
         ip: requestIp,
         deviceType: req.query.deviceType,
-      }, hasValidHostToken(room, hostToken));
+      }, isHost);
       void enrichDeviceLocation(room, clientId, requestIp, '未知地区');
-      writeSse(res, 'connected', { room: clipSummary(room), clientId });
+      writeSse(res, 'connected', {
+        room: clipSummary(room),
+        config: roomConfigPayload(room),
+        clientId,
+        role: isHost ? 'host' : 'guest',
+        ...(isHost ? { hostToken: room.hostToken } : {}),
+        clips: room.clips,
+        devices: buildOnlineDevices(room),
+      });
       broadcastOnlineDevices(room);
     } catch (error) {
       console.error('[clipboard/stream] Error:', error.message);
