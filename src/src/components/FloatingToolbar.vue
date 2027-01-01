@@ -5,6 +5,17 @@
   >
     <button
       type="button"
+      data-refresh-button
+      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200/60 bg-white/80 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 active:scale-95 disabled:opacity-70 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      :aria-label="lang === 'zh' ? '刷新页面' : 'Refresh page'"
+      :title="lang === 'zh' ? '刷新页面' : 'Refresh page'"
+      :disabled="refreshing"
+      @click="refreshPage"
+    >
+      <IconRefresh class="h-[18px] w-[18px] text-ios-blue" :class="{ 'refresh-spin': refreshing }" />
+    </button>
+    <button
+      type="button"
       class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       @click="feedbackOpen = true"
     >
@@ -38,12 +49,20 @@
 
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
-import { IconCheck, IconCoffee, IconMessageCircle } from '@tabler/icons-vue';
+import { IconCheck, IconCoffee, IconMessageCircle, IconRefresh } from '@tabler/icons-vue';
 import FeedbackModal from './FeedbackModal.vue';
 import DonateModal from './DonateModal.vue';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
+import { lang } from '../lib/i18n';
 
 const { hidden: scrollHidden } = useHideOnScroll();
+
+const refreshing = ref(false);
+function refreshPage() {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  window.setTimeout(() => window.location.reload(), 350);
+}
 
 // 任一模态框打开时不隐藏
 const feedbackOpen = ref(false);
@@ -84,6 +103,9 @@ onUnmounted(() => {
     transition: none;
   }
 }
+
+.refresh-spin { animation: refresh-spin 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes refresh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 .floating-toast-enter-active,
 .floating-toast-leave-active {
