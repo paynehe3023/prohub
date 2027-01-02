@@ -17,7 +17,7 @@
         <div class="flex flex-1 min-w-0 items-center justify-end gap-1.5 sm:gap-4 md:gap-6 pl-1.5 sm:pl-2 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-[width,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
+            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-64 xl:w-72 transition-[border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
             <kbd v-if="!searchFocused" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-zinc-400">Ctrl K</kbd>
             <div v-if="searchFocused && !searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 dropdown-pop rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <p class="px-3 py-1.5 text-[0.6875rem] font-semibold text-slate-400">{{ t('hot') }}</p>
@@ -30,22 +30,36 @@
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                 <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
               </router-link>
-              <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
+              <div v-if="searchResults.length === 0" class="px-1 py-1">
+                <p class="px-2 py-1.5 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }} · {{ lang === 'zh' ? '换个说法试试，或看看热门工具' : 'Try another keyword, or a popular tool' }}</p>
+                <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''; searchFocused = false; desktopSearchInput?.blur()">
+                  <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
+                </router-link>
+              </div>
             </div>
           </div>
           <Transition name="mobile-search">
-            <div v-if="searchOpen" data-mobile-search class="relative flex-1 min-w-0 md:hidden">
-              <div class="relative">
+            <div v-if="searchOpen" data-mobile-search class="relative flex flex-1 min-w-0 items-center gap-1.5 md:hidden">
+              <div class="relative min-w-0 flex-1">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-10 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <button v-if="searchQuery" type="button" class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400" :aria-label="lang === 'zh' ? '清除搜索' : 'Clear search'" @click="searchQuery = ''; mobileSearchInput?.focus()">
+                  <IconX class="h-4 w-4" />
+                </button>
                 <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] dropdown-pop max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
                     <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                     <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
                   </router-link>
-                  <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
+                  <div v-if="searchResults.length === 0" class="px-1 py-1">
+                    <p class="px-2 py-1.5 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }} · {{ lang === 'zh' ? '换个说法试试，或看看热门工具' : 'Try another keyword, or a popular tool' }}</p>
+                    <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
+                      <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
+                    </router-link>
+                  </div>
                 </div>
               </div>
+              <button type="button" class="shrink-0 whitespace-nowrap px-1 py-2 text-sm font-semibold text-ios-blue" @click="searchOpen = false; searchQuery = ''">{{ lang === 'zh' ? '取消' : 'Cancel' }}</button>
             </div>
           </Transition>
           <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 flex-none items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
@@ -56,12 +70,12 @@
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
           <button @click="toggleLang" v-show="!searchOpen" class="h-9 sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-2 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" v-show="!searchOpen" class="h-9 w-9 min-[420px]:w-auto sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-0 min-[420px]:px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
-            :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
+          <button @click="cycleTheme" v-show="!searchOpen" data-no-translate class="h-9 w-9 min-[420px]:w-auto sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-0 min-[420px]:px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+            :title="t({ system: 'themeTitleSystem', light: 'themeTitleLight', dark: 'themeTitleDark' }[themeMode])">
             <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
             <IconMoon v-else :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
-            <span class="hidden min-[420px]:inline text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ { system: '跟随', light: '浅色', dark: '深色' }[themeMode] }}</span>
+            <span class="hidden min-[420px]:inline text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ t({ system: 'themeSystem', light: 'themeLight', dark: 'themeDark' }[themeMode]) }}</span>
           </button>
         </div>
       </div>
@@ -73,12 +87,12 @@
       <div
         v-if="aboutOpen"
         data-modal-overlay
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 dark:bg-black/55"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/40 p-4 dark:bg-black/60"
         role="presentation"
         @click.self="aboutOpen = false"
       >
         <section
-          class="liquid-glass w-full max-w-lg max-h-[80dvh] overflow-y-auto text-slate-900 dark:text-white"
+          class="liquid-glass about-modal-panel w-full max-w-lg max-h-[80dvh] overflow-y-auto text-slate-900 dark:text-white"
           role="dialog"
           aria-modal="true"
           aria-labelledby="about-title"
@@ -170,6 +184,9 @@ import { tools } from '../config/tools';
 import { apiConfig, apiFetch } from '../config/api';
 import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
 import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
+import { loadStats } from '../lib/stats';
+import { afterLoadIdle } from '../lib/idle';
+import { normalizeToolId } from '../lib/toolIds';
 import { useRouter } from 'vue-router';
 
 const { isDark, themeMode, cycleTheme } = useTheme();
@@ -180,15 +197,15 @@ const hotFallback = ['media-downloader','photo-bg-changer','privacy-mask','realt
 const hotIds = ref(hotFallback);
 async function loadHotSuggestions() {
   try {
-    const res = await fetch('/api/stats');
-    const data = await res.json();
+    // 与 Home 热门行共用同一份 /api/stats 请求（去重，性能审计 P2）
+    const data = await loadStats();
     if (data?.ok && Array.isArray(data.tools)) {
       const ranked = data.tools.filter((t) => (t.count || 0) > 0).sort((a, b) => b.count - a.count).map((t) => t.id);
       hotIds.value = [...ranked, ...hotFallback.filter((id) => !ranked.includes(id))].slice(0, 5);
     }
   } catch {}
 }
-const hotSuggestions = computed(() => hotIds.value.map((id) => tools.find((x) => x.id === id)).filter(Boolean));
+const hotSuggestions = computed(() => hotIds.value.map((id) => tools.find((x) => x.id === normalizeToolId(id))).filter(Boolean));
 const SYNONYMS = {
   '去水印': 'media-downloader', '下载视频': 'media-downloader', '抖音下载': 'media-downloader', '小红书下载': 'media-downloader',
   '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-blur', '人脸': 'face-blur',
@@ -197,7 +214,7 @@ const SYNONYMS = {
   '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery', 'excel': 'spreadsheet', '表格': 'spreadsheet', '合并表格': 'spreadsheet', '去重': 'spreadsheet', '图表': 'chart', '柱状图': 'chart', '饼图': 'chart', '做图': 'chart',
   '键盘测试': 'hardware-test', '坏点': 'hardware-test', '流程图': 'mermaid', '画图': 'mermaid',
   '识别文字': 'ocr-tool', '提取文字': 'ocr-tool', '扫码': 'qr-decode', '表情包': 'meme-maker',
-  '压缩图片': 'image-compress', '图片压缩': 'image-compress', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
+  '压缩图片': 'image-studio', '图片压缩': 'image-studio', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
 };
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase();
@@ -212,6 +229,7 @@ const searchResults = computed(() => {
 });
 const router = useRouter();
 const desktopSearchInput = ref(null);
+const mobileSearchInput = ref(null);
 const activeIndex = ref(0);
 watch(searchQuery, () => { activeIndex.value = 0; });
 function moveActive(d) { activeIndex.value = Math.max(0, Math.min(searchResults.value.length - 1, activeIndex.value + d)); }
@@ -321,9 +339,18 @@ const headerStyle = computed(() => ({
   transition: 'opacity 120ms cubic-bezier(0.16,1,0.3,1), transform 120ms cubic-bezier(0.16,1,0.3,1)',
 }));
 
+// 热门建议只在打开搜索时用得上：idle 预热 + 打开搜索时兜底触发（共享请求去重）
+watch([searchOpen, searchFocused], ([open, focused]) => {
+  if (open || focused) loadHotSuggestions();
+});
+
 onMounted(() => {
-  loadHotSuggestions();
-  loadNotificationStatus();
+  // 次要 API 延迟到 load 后空闲，不占首访连接（性能审计 P2）；
+  // 未读红点晚几百毫秒出现可接受，通知更新事件仍即时刷新
+  afterLoadIdle(() => {
+    loadHotSuggestions();
+    loadNotificationStatus();
+  });
   window.addEventListener('keydown', handleKeydown);
   document.addEventListener('pointerdown', handleDocumentPointerdown);
   window.addEventListener('prohub-open-about', handleAboutRequest);

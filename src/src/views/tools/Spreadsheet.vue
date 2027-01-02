@@ -12,7 +12,7 @@
         </p>
       </div>
 
-      <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist">
+      <div class="scroll-fade-x no-scrollbar flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist">
         <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id"
           class="shrink-0 px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition"
           :class="tab === t.id ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300'"

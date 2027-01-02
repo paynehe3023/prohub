@@ -69,13 +69,17 @@ function installDomMocks() {
     configurable: true,
   });
 
+  // 先捕获原生实现再转发：裸 setTimeout 在 jsdom 全局就是 window.setTimeout，
+  // 直接转发会自递归（BgSwitcher idle 延迟加载壁纸后挂载即调用 setTimeout 暴露）
+  const nativeSetTimeout = window.setTimeout.bind(window);
+  const nativeClearTimeout = window.clearTimeout.bind(window);
   Object.defineProperty(window, 'setTimeout', {
-    value: ((handler: TimerHandler, timeout?: number) => setTimeout(handler, timeout)) as typeof window.setTimeout,
+    value: ((handler: TimerHandler, timeout?: number) => nativeSetTimeout(handler, timeout)) as typeof window.setTimeout,
     configurable: true,
   });
 
   Object.defineProperty(window, 'clearTimeout', {
-    value: ((id: number | undefined) => clearTimeout(id)) as typeof window.clearTimeout,
+    value: ((id: number | undefined) => nativeClearTimeout(id)) as typeof window.clearTimeout,
     configurable: true,
   });
 
@@ -146,7 +150,8 @@ describe('floating buttons', () => {
     ]));
     for (const button of buttons.slice(1)) {
       expect(button.classes()).toEqual(expect.arrayContaining([
-        'rounded-xl',
+        'rounded-full',
+        'h-10',
         'bg-white/80',
         'backdrop-blur-md',
         'inline-flex',

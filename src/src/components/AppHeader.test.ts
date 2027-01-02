@@ -139,10 +139,9 @@ describe('AppHeader notification badge', () => {
       },
     });
 
+    // 通知状态延迟到 load 后空闲才拉（性能审计 P2），等它真正发出
+    await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/notifications'));
     await nextTick();
-    await nextTick();
-
-    expect(apiFetch).toHaveBeenCalledWith('/notifications');
     expect(wrapper.find('[aria-label="有新通知"]').exists()).toBe(true);
 
     window.localStorage.getItem = vi.fn(() => JSON.stringify(['1', '2']));

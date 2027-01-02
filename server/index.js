@@ -22,6 +22,7 @@ const clientErrorsRoute = require('./routes/client-errors');
 const syncRoute = require('./routes/sync');
 const likesRoute = require('./routes/likes');
 const seoPrerender = require('./seo-prerender');
+const { isKnownToolRoute } = require('./utils/tool-registry');
 const clipboardRealtime = require('./realtime/clipboard');
 const { registerClipboardRealtime } = clipboardRealtime;
 const { createAdminRouter } = require('./routes/admin');
@@ -327,10 +328,16 @@ app.use(express.static(publicDir, {
   setHeaders(res, filePath) {
     // index.html 不缓存：部署后旧 index 指向已删除的 chunk 会白屏
     if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
-    // Service Worker 与 manifest 必须每次校验，否则新版提示永远触发不了
-    else if (filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+    // Service Worker 必须每次校验，否则新版提示永远触发不了
+    else if (filePath.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+    // manifest 变化极少：短缓存 1 小时 + 过期后可用旧值后台刷新，
+    // 免得每访都验证（性能审计 P2）；真改了 manifest 最迟 1 小时生效
+    else if (filePath.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     // 带哈希的 assets 可长缓存
     else if (filePath.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // 版本化壁纸变体（wallpaper-v2-1920.webp 等）：文件名即版本，换图升版本号，
+    // immutable 长缓存，免得 4 小时后回访重新下载（性能审计 P0-1）
+    else if (/wallpaper-v\d+-\d+\.(webp|jpg)$/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   },
 }));
 
@@ -354,6 +361,9 @@ app.get(/^(?!\/api).*/, (req, res) => {
       return res.type('html').send(html);
     } catch { /* 读不到就回退普通 index */ }
   }
+  // 不存在的 /tools/<slug> 返回真 404 状态码但仍下发 SPA 壳：站内 404 页照常渲染，
+  // 搜索引擎不再把空壳当软 404 收录（爬虫另有 seo-prerender 的真 404 页）。
+  if (!isKnownToolRoute(req.path)) res.status(404);
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 

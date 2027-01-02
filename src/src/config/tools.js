@@ -84,7 +84,7 @@ export const tools = [
     keywords: ['视频提取', '字幕提取', '语音转录', 'BGM提取', '视频工具', '视频转文字', '提取字幕', '人声分离'],
   },
   {
-    id: 'image-compress',
+    id: 'image-studio',
     mode: 'local',
     title: '全能极速图片处理工作台',
     desc: '压缩到指定 KB、裁剪、格式转换、EXIF、拼长图九宫格、收款码合并、二维码生成，本地处理',

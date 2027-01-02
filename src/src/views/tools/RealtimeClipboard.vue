@@ -1,7 +1,7 @@
 <template>
-  <div class="min-w-0 max-w-full overflow-x-clip px-4 py-8 pb-32 text-slate-900 dark:text-slate-100">
+  <div class="clip-page min-w-0 max-w-full overflow-x-clip px-4 py-8 pb-32 text-slate-900 dark:text-slate-100">
     <div class="mx-auto min-w-0 max-w-7xl space-y-6">
-      <BackButton />
+      <BreadcrumbNav label="极速剪贴板" />
       <div v-if="isRoomDestroyed && !isHost" class="clip-glass-banner rounded-3xl px-5 py-4 text-amber-900 dark:text-amber-100">
         <div class="flex items-start gap-3">
           <IconAlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
@@ -31,14 +31,14 @@
             <IconUsers size="14" /> {{ onlineDevices.length }} 台在线
           </span>
           <span v-if="!isHost" class="text-xs text-slate-500 dark:text-slate-400">访客模式</span>
-          <div class="ml-auto flex items-center gap-2">
-            <button type="button" @click="settingsOpen = true" class="glass-press clip-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <IconQrcode size="14" /> 二维码{{ isHost ? ' / 设置' : '' }}
+          <div class="clip-actions ml-auto flex items-center gap-2">
+            <button type="button" @click="settingsOpen = true" class="glass-press clip-glass-btn inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <IconQrcode size="14" /> 二维码<span class="hidden min-[420px]:inline">{{ isHost ? ' / 设置' : '' }}</span>
             </button>
-            <button type="button" @click="openScanner" class="glass-press clip-glass-btn clip-tone-emerald inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <button type="button" @click="openScanner" class="glass-press clip-glass-btn clip-tone-emerald inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconScan size="14" /> 扫码加入
             </button>
-            <button type="button" @click="openJoinRoomModal" class="glass-press clip-glass-btn clip-tone-sky inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <button type="button" @click="openJoinRoomModal" class="glass-press clip-glass-btn clip-tone-sky inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconDoorEnter size="14" /> 切换/加入
             </button>
           </div>
@@ -211,7 +211,7 @@
       </transition-group>
     </div>
 
-    <div class="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 w-[min(92vw,320px)]">
+    <div class="clip-devices-fab fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 w-[min(92vw,320px)]">
       <section v-if="devicesPanelOpen" class="clip-glass-modal mb-2 rounded-3xl p-3 text-slate-900 dark:text-white" @click.stop>
         <div class="clip-divider flex items-center justify-between gap-3 border-b pb-2">
           <div class="flex items-center gap-2">
@@ -321,6 +321,7 @@
           </div>
           <div class="clip-divider mt-5 space-y-2 border-t pt-4">
             <button type="button" @click="confirmClearRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm"><IconTrash size="16" /> 清空房间内容</button>
+            <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">直接关闭页面不会立即销毁房间，内容会保留到上方倒计时结束；想立即销毁请点下方按钮。</p>
             <button type="button" @click="confirmDestroyRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><IconDoorExit size="16" /> 退出并销毁房间</button>
           </div>
         </template>
@@ -383,7 +384,7 @@ import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
 import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
-import BackButton from '../../components/BackButton.vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import {
   IconAlertTriangle,
   IconCheck,
@@ -458,7 +459,8 @@ const roomMode = ref('temporary');
 const roomExpiresAt = ref(Date.now() + 15 * 60 * 1000);
 const isRoomDestroyed = ref(false);
 const isInputDisabled = ref(false);
-const roomResetCountdown = ref(5);
+const ROOM_RESET_SECONDS = 5; // 销毁后自动重置倒计时（秒），横幅与 toast 共用，避免文案数字不一致
+const roomResetCountdown = ref(ROOM_RESET_SECONDS);
 const roomResetReason = ref('');
 const roomLockOpen = ref(false);
 const joinRoomOpen = ref(false);
@@ -1166,7 +1168,7 @@ function connectSocket(intent = '') {
     socketState.value = 'offline';
     roomInitialized.value = true;
     startRoomResetCountdown('房间不存在或已过期');
-    showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
+    showToast('error', '房间已过期', `该房间不存在或已销毁，${ROOM_RESET_SECONDS} 秒后将自动创建您的独立房间。`);
   });
 
   socketInstance.on('clip:init', (payload) => {
@@ -1432,7 +1434,7 @@ async function startIndependentHostRoom() {
   roomLockOpen.value = false;
   isRoomDestroyed.value = false;
   isInputDisabled.value = false;
-  roomResetCountdown.value = 5;
+  roomResetCountdown.value = ROOM_RESET_SECONDS;
   const nextRoomId = generateRoomId();
   role.value = 'host';
   isHost.value = true;
@@ -1455,7 +1457,7 @@ function startRoomResetCountdown(reason, { openLock = false } = {}) {
   isRoomDestroyed.value = true;
   isInputDisabled.value = true;
   roomResetReason.value = reason;
-  roomResetCountdown.value = 5;
+  roomResetCountdown.value = ROOM_RESET_SECONDS;
   roomLockOpen.value = openLock;
   roomResetTimer = window.setInterval(() => {
     roomResetCountdown.value -= 1;
@@ -1468,14 +1470,14 @@ function startRoomResetCountdown(reason, { openLock = false } = {}) {
 function handleHostDisconnected(payload = {}) {
   if (isHost.value || role.value === 'host') return;
   startRoomResetCountdown(payload.reason || 'Host 已退出，房间已被销毁');
-  showToast('error', '房间已销毁', '当前 Host 已退出，5 秒后将自动创建独立房间。');
+  showToast('error', '房间已销毁', `当前 Host 已退出，${ROOM_RESET_SECONDS} 秒后将自动创建独立房间。`);
 }
 
 function handleKickSignal(payload = {}) {
   const targetClientId = String(payload.targetClientId || payload.clientId || '');
   if (targetClientId && targetClientId !== selfClientId) return;
   startRoomResetCountdown('您已被房主移出房间', { openLock: true });
-  showToast('error', '已被移出房间', '5 秒后将自动创建您的独立 Host 房间。');
+  showToast('error', '已被移出房间', `${ROOM_RESET_SECONDS} 秒后将自动创建您的独立 Host 房间。`);
 }
 
 function kickDevice(device) {
@@ -2246,7 +2248,7 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
         socketState.value = 'offline';
         roomInitialized.value = true;
         startRoomResetCountdown('房间不存在或已过期');
-        showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
+        showToast('error', '房间已过期', `该房间不存在或已销毁，${ROOM_RESET_SECONDS} 秒后将自动创建您的独立房间。`);
         return;
       }
       socketState.value = 'reconnecting';

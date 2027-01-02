@@ -5,15 +5,38 @@ const path = require('path');
 // 轻量使用统计：只记每个工具页的打开次数 + 按天汇总，不记 IP/UA/任何个人信息。
 // 数据存 server/data/stats.json（prohub-data 卷，重启不丢）。
 const DATA_FILE = process.env.STATS_DATA_FILE || path.join(__dirname, '..', 'data', 'stats.json');
-const TOOL_ID_RE = /^[a-z0-9-]{1,64}$/;
+const { TOOL_IDS, normalizeToolId } = require('../utils/tool-registry');
+
+// 计数表归一：旧 id（image-compress）合并到新 id，白名单外的幽灵条目丢弃
+function normalizeCounts(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    const id = normalizeToolId(k);
+    if (!TOOL_IDS.has(id) || !Number.isFinite(v) || v <= 0) continue;
+    out[id] = (out[id] || 0) + Math.floor(v);
+  }
+  return out;
+}
 
 const dayKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(d);
 let store = { tools: {}, daily: {}, uv: {}, sources: {}, since: dayKey() };
 const crypto = require('crypto');
+let storeDirty = false;
 try {
   const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
   if (raw && typeof raw === 'object') store = { tools: {}, daily: {}, uv: {}, sources: {}, ...raw };
 } catch { /* 首次运行无文件 */ }
+{
+  const toolsBefore = JSON.stringify(store.tools);
+  store.tools = normalizeCounts(store.tools);
+  if (JSON.stringify(store.tools) !== toolsBefore) storeDirty = true;
+  for (const day of Object.keys(store.daily || {})) {
+    const before = JSON.stringify(store.daily[day]);
+    store.daily[day] = normalizeCounts(store.daily[day]);
+    if (JSON.stringify(store.daily[day]) !== before) storeDirty = true;
+  }
+}
 
 let saveTimer = null;
 function scheduleSave() {
@@ -29,6 +52,7 @@ function scheduleSave() {
   }, 1000);
 }
 
+if (storeDirty) scheduleSave();
 const adminSession = require('../utils/admin-session');
 const ownerIps = require('../utils/owner-ips');
 const BOT_UA_RE = /bot|crawler|spider|headless|lighthouse|pingdom|uptimerobot/i;
@@ -57,9 +81,9 @@ router.post('/stats/hit', (req, res) => {
   // 站长排除（服务端层）：带有效后台会话 cookie 的请求不计数，换浏览器清缓存也不怕（只要登过后台且会话未过期）
   try { if (adminSession.getSession(req)) return res.json({ ok: true, skipped: 'admin' }); } catch { /* ignore */ }
   if (BOT_UA_RE.test(String(req.headers['user-agent'] || ''))) return res.json({ ok: true, skipped: 'bot' });
-  const tool = String(req.body?.tool || '');
-  if (!TOOL_ID_RE.test(tool) || Object.keys(store.tools).length > 200) {
-    return res.status(400).json({ ok: false });
+  const tool = normalizeToolId(String(req.body?.tool || ''));
+  if (!TOOL_IDS.has(tool)) {
+    return res.status(400).json({ ok: false, error: 'unknown tool' });
   }
   const today = dayKey();
   store.tools[tool] = (store.tools[tool] || 0) + 1;
@@ -109,4 +133,4 @@ function getStats() {
 
 router.get('/stats', (_req, res) => res.json({ ok: true, ...getStats() }));
 
-module.exports = { router, getStats, dayKey };
+module.exports = { router, getStats, dayKey, _test: { normalizeCounts } };

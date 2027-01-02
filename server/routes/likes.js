@@ -4,23 +4,15 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const FILE = process.env.LIKES_DATA_FILE || path.join(__dirname, '..', 'data', 'likes.json');
-// 工具 id 白名单（与 src/src/config/tools.js 的 40 个工具保持一致，新增工具时同步加一行）
-const TOOL_IDS = new Set([
-  'realtime-clipboard', 'secret-message', 'media-downloader', 'photo-bg-changer',
-  'cidr-calculator', 'text-formatter', 'video-extractor-studio', 'image-compress',
-  'color-palette', 'unit-converter', 'pdf-studio', 'time-tools', 'password-tools',
-  'short-link', 'markdown-studio', 'data-studio', 'net-tools', 'diff-tools',
-  'kinship', 'finance-tools', 'meme-maker', 'media-convert', 'docker-compose',
-  'chmod-calc', 'sql-formatter', 'net-toolbox', 'command-explain', 'cert-parser',
-  'dev-toolbox', 'ocr-tool', 'qr-decode', 'code-shot', 'privacy-mask',
-  'photo-privacy', 'face-blur', 'mermaid', 'hardware-test', 'lottery', 'spreadsheet', 'chart',
-]);
+// 工具 id 白名单来自注册表（seo-tools.json 路由派生，与前端 registry 的 id==slug 约定一致）
+const { TOOL_IDS, normalizeToolId } = require('../utils/tool-registry');
 let store = {};
 try {
   const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
   if (raw && typeof raw === 'object') {
     for (const [k, v] of Object.entries(raw)) {
-      if (TOOL_IDS.has(k) && Number.isFinite(v) && v > 0) store[k] = Math.floor(v);
+      const id = normalizeToolId(k); // 旧 id image-compress 的点赞合并到 image-studio
+      if (TOOL_IDS.has(id) && Number.isFinite(v) && v > 0) store[id] = (store[id] || 0) + Math.floor(v);
     }
   }
 } catch { /* 首次运行无文件 */ }
@@ -37,7 +29,7 @@ router.get('/likes', (req, res) => {
   res.json({ ok: true, likes: store });
 });
 router.post('/likes/:toolId', (req, res) => {
-  const toolId = String(req.params.toolId || '');
+  const toolId = normalizeToolId(String(req.params.toolId || '')); // 旧前端缓存发旧 id 也认，计数落新 id
   if (!TOOL_IDS.has(toolId)) return res.status(404).json({ ok: false, error: '工具不存在' });
   const delta = req.body?.delta === -1 ? -1 : req.body?.delta === 1 ? 1 : 0;
   if (!delta) return res.status(422).json({ ok: false, error: 'delta 只能是 1 或 -1' });

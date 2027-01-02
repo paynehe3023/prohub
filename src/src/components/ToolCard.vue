@@ -6,7 +6,7 @@
     <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-[13px] flex items-center justify-center mb-3 sm:mb-4 transition-transform duration-200 ease-out group-hover:scale-[1.02] shadow-sm"
       :class="iconBgClass">
       <component :is="iconComp" class="w-5 h-5" :class="iconColorClass" />
-      <span v-if="isNewTool" class="absolute -top-1.5 -right-2 rounded-full bg-ios-blue px-1 py-px text-[0.5625rem] font-bold leading-none text-white shadow">NEW</span>
+      <span v-if="isNewTool" class="absolute left-full top-0 ml-1.5 whitespace-nowrap rounded-full bg-ios-blue px-1.5 py-[3px] text-[0.5625rem] font-bold leading-none text-white shadow">NEW</span>
     </div>
     <h3 class="text-[0.9375rem] sm:text-base font-semibold text-slate-900 dark:text-white mb-1.5 tracking-[-0.022em] text-glass">
       {{ toolTitle(tool) }}
@@ -14,10 +14,10 @@
     <p class="text-[0.8125rem] sm:text-sm text-slate-700 dark:text-zinc-200 leading-relaxed tracking-[-0.01em] line-clamp-2 text-glass-sm">
       {{ tool.desc }}
     </p>
-    <div class="mt-auto pt-4 pr-16 sm:pr-[4.5rem] flex flex-wrap items-center gap-1.5">
-      <span class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-slate-500 dark:text-zinc-400 text-glass-sm">{{ categoryName(tool.category) }}</span>
-      <span v-if="tool.mode === 'server'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-glass-sm text-ios-orange" :title="t('serverMode')"><span class="sm:hidden">{{ lang === 'zh' ? '需上传服务器' : 'Server-side' }}</span><span class="hidden sm:inline">{{ t('serverMode') }}</span></span>
-      <span v-else-if="tool.mode === 'encrypted'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] rounded-full liquid-glass-inset text-glass-sm text-ios-green">{{ t('encryptedMode') }}</span>
+    <div class="tool-card-tags mt-auto pt-4 pr-16 sm:pr-[4.5rem] flex flex-wrap items-center gap-1.5">
+      <span class="tool-tag max-w-full px-2 py-0.5 text-[0.625rem] font-medium rounded-full liquid-glass-inset text-slate-600 dark:text-zinc-300 text-glass-sm">{{ categoryName(tool.category) }}</span>
+      <span v-if="tool.mode === 'server'" class="tool-tag tool-tag-server max-w-full px-2 py-0.5 text-[0.625rem] font-semibold rounded-full liquid-glass-inset text-glass-sm" :title="t('serverMode')"><span class="sm:hidden">{{ lang === 'zh' ? '需上传服务器' : 'Server-side' }}</span><span class="hidden sm:inline">{{ t('serverMode') }}</span></span>
+      <span v-else-if="tool.mode === 'encrypted'" class="tool-tag tool-tag-encrypted max-w-full px-2 py-0.5 text-[0.625rem] font-semibold rounded-full liquid-glass-inset text-glass-sm" :title="t('encryptedMode')"><span class="sm:hidden">{{ lang === 'zh' ? '浏览器加密' : 'Encrypted' }}</span><span class="hidden sm:inline">{{ t('encryptedMode') }}</span></span>
       <span v-if="tool.status === 'coming_soon'" class="max-w-full truncate px-2 py-0.5 text-[0.625rem] font-semibold rounded-full bg-ios-orange text-white">{{ t('comingSoon') }}</span>
     </div>
   </router-link>
@@ -39,10 +39,11 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { t, lang, toolTitle, categoryName } from '../lib/i18n';
 import { preloadRoute } from '../router/index.js';
 import { likeCounts, likedIds, loadLikes, toggleLike } from '../lib/likes';
+import { readStoredToolIds } from '../lib/toolIds';
 import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask, IconThumbUp, IconFileSpreadsheet, IconChartBar } from '@tabler/icons-vue';
 const props = defineProps({ tool: { type: Object, required: true } });
 const FAV_KEY = 'prohub-favorite-tools';
-const favIds = ref((() => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } })());
+const favIds = ref(readStoredToolIds(FAV_KEY));
 const isFav = computed(() => favIds.value.includes(props.tool.id));
 function toggleFav(id) {
   favIds.value = favIds.value.includes(id) ? favIds.value.filter((x) => x !== id) : [...favIds.value, id];
@@ -50,7 +51,7 @@ function toggleFav(id) {
   window.dispatchEvent(new Event('prohub-favorites-changed'));
 }
 function syncFavIds() {
-  try { favIds.value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch {}
+  favIds.value = readStoredToolIds(FAV_KEY);
 }
 window.addEventListener('prohub-favorites-changed', syncFavIds);
 onBeforeUnmount(() => window.removeEventListener('prohub-favorites-changed', syncFavIds));

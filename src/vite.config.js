@@ -10,12 +10,15 @@ function pwaPlugin() {
     name: 'prohub-pwa-sw',
     apply: 'build',
     generateBundle(_options, bundle) {
+      // 预缓存只放首屏外壳（性能审计 P2）：入口 JS/CSS + vendor。
+      // 工具页 CSS 不预缓存——用到时运行时 cache-first 兜底，首访不白下；
+      // 512 大图标同理（安装时浏览器自取），只留 192 保安装提示。
       const shellAssets = Object.values(bundle)
-        .filter((item) => item.fileName.endsWith('.css')
+        .filter((item) => /^assets\/index-[^/]+\.css$/.test(item.fileName)
           || (item.type === 'chunk' && (item.isEntry || item.name === 'vendor')))
         .map((item) => `/${item.fileName}`);
-      const precache = ['/', '/manifest.webmanifest', '/favicon-192.png', '/favicon-512.png',
-        '/icon-maskable-192.png', '/icon-maskable-512.png', '/admin-offline.html', ...shellAssets];
+      const precache = ['/', '/manifest.webmanifest', '/favicon-192.png',
+        '/icon-maskable-192.png', '/admin-offline.html', ...shellAssets];
       const template = readFileSync(fileURLToPath(new URL('./pwa-sw.js', import.meta.url)), 'utf8');
       const source = template
         .replace('__BUILD_VERSION__', Date.now().toString(36))

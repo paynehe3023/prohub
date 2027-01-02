@@ -3,10 +3,10 @@
     <div class="shrink-0"><BackButton /></div>
     <div class="flex shrink-0 items-center">
       <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white sm:px-2.5" aria-label="反馈" title="反馈" @click="fbOpen = true">
-        <IconMessageReport class="h-4 w-4 shrink-0" /><span class="hidden min-[400px]:inline">反馈</span>
+        <IconMessageReport class="h-4 w-4 shrink-0" /><span>反馈</span>
       </button>
       <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 text-[0.8125rem] text-slate-700 transition hover:text-slate-950 dark:text-zinc-200 dark:hover:text-white sm:px-2.5" aria-label="分享" title="分享" @click="share">
-        <IconShare2 class="h-4 w-4 shrink-0" /><span :class="shareTip ? 'whitespace-nowrap' : 'hidden min-[400px]:inline'">{{ shareTip || '分享' }}</span>
+        <IconShare2 class="h-4 w-4 shrink-0" /><span class="whitespace-nowrap">{{ shareTip || '分享' }}</span>
       </button>
     </div>
   </div>

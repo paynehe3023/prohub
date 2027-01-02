@@ -1,7 +1,7 @@
 <template>
   <div class="theme-page">
-  <section class="relative pt-6 pb-7 md:pt-8 md:pb-8">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-[1]">
+  <section class="home-hero relative pt-6 pb-7 md:pt-8 md:pb-8">
+    <div class="hero-copy max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-[1]">
       <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium hero-text-soft mb-4 md:mb-4 tracking-[-0.01em]">
         <IconSparkles class="w-3.5 h-3.5 text-ios-blue" /> {{ t('heroBadge') }}
       </div>
@@ -26,8 +26,8 @@
         </a>
         <PwaInstall />
       </div>
-      <div class="mt-5 flex flex-nowrap items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-        <span class="shrink-0 inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-amber-400"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
+      <div class="hot-row scroll-fade-x mt-5 flex flex-nowrap items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+        <span class="hot-label shrink-0 inline-flex items-center gap-1 text-[0.8125rem] font-semibold"><IconFlame class="w-4 h-4" />{{ t('hot') }}</span>
         <router-link v-for="tool in hotTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
           class="glass-press hot-pill shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-[0.8125rem] font-semibold shadow-sm active:scale-[0.96] transition">
           {{ tool.short }}
@@ -37,7 +37,7 @@
   </section>
 
   <section id="tools" class="home-tools max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 relative z-[1] scroll-mt-16 sm:scroll-mt-20">
-    <div v-if="recentTools.length" :class="{ invisible: activeCategory !== 'all' }" class="flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+    <div v-if="recentTools.length" :class="{ invisible: activeCategory !== 'all' }" class="scroll-fade-x flex flex-nowrap items-center gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
       <span class="shrink-0 text-[0.8125rem] font-medium hero-text-soft">{{ t('recent') }}</span>
       <router-link v-for="tool in recentTools" :key="tool.id" :to="tool.route" @click="rememberTool(tool.id)"
         class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full liquid-glass-inset text-[0.8125rem] font-medium text-slate-700 dark:text-zinc-200 active:scale-[0.96] transition text-glass-sm">
@@ -54,7 +54,7 @@
         <span v-if="syncMsg" class="text-slate-500 dark:text-zinc-400">{{ syncMsg }}</span>
       </template>
     </div>
-    <div ref="catRow" data-glass-refract="cat" class="cat-row relative flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
+    <div ref="catRow" data-glass-refract="cat" class="cat-row scroll-fade-x relative flex flex-nowrap items-center gap-2 mb-6 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
       @pointerdown="onCatPointerDown" @pointermove="onCatPointerMove"
       @pointerup="onCatPointerUp" @pointercancel="onCatPointerCancel">
       <div ref="catLens" class="cat-spring-lens" aria-hidden="true"></div>
@@ -117,12 +117,14 @@ import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@vueuse/head';
 import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
+import { normalizeToolId, normalizeToolIdList, readStoredToolIds } from '../lib/toolIds';
 import ToolCard from '../components/ToolCard.vue';
 import PwaInstall from '../components/PwaInstall.vue';
 import { t, categoryLabel } from '../lib/i18n';
 import { SPRING_STYLES, getSpringStyle } from '../lib/springStyle';
 import { nearestIndex, interpWidth, clampCenter, isTap, coverRatio, resolveCatIndex } from '../lib/catLensDrag';
 import { setLensRefraction } from '../lib/liquidRefraction';
+import { loadStats } from '../lib/stats';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const route = useRoute();
 const router = useRouter();
@@ -388,10 +390,11 @@ onMounted(async () => {
   window.addEventListener('prohub:glass-tier', onGlassTier);
   window.addEventListener('resize', onGlassTier);
   try {
-    const res = await fetch('/api/stats');
-    const data = await res.json();
+    // 与 AppHeader 共用同一份 /api/stats 请求（去重，性能审计 P2）
+    const data = await loadStats();
     if (data?.ok && Array.isArray(data.tools)) {
-      const counts = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
+      const counts = {};
+      for (const t of data.tools) counts[normalizeToolId(t.id)] = (counts[normalizeToolId(t.id)] || 0) + (t.count || 0);
       usageCounts.value = counts;
       try { sessionStorage.setItem('prohub-usage-counts', JSON.stringify(counts)); } catch {}
     }
@@ -405,9 +408,9 @@ const hotTools = computed(() => {
   return ids.map((id) => { const t = tools.find((x) => x.id === id); return t && { ...t, short: HOT_SHORT[id] || t.title }; }).filter(Boolean);
 });
 // 工具墙固定配置顺序，不随使用量变化
-const favIds = ref((() => { try { return JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch { return []; } })());
+const favIds = ref(readStoredToolIds('prohub-favorite-tools'));
 window.addEventListener('prohub-favorites-changed', () => {
-  try { favIds.value = JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch {}
+  favIds.value = readStoredToolIds('prohub-favorite-tools');
 });
 const filteredTools = computed(() => {
   const list = getToolsByCategory(activeCategory.value);
@@ -415,7 +418,7 @@ const filteredTools = computed(() => {
   return [...list].sort((a, b) => (favIds.value.includes(b.id) ? 1 : 0) - (favIds.value.includes(a.id) ? 1 : 0));
 });
 const RECENT_KEY = 'prohub-recent-tools';
-const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
+const recentIds = ref(readStoredToolIds(RECENT_KEY));
 const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));
 function rememberTool(id) {
   recentIds.value = [id, ...recentIds.value.filter((x) => x !== id)].slice(0, 5);
@@ -435,8 +438,8 @@ async function pullSync() {
   try {
     const r = await fetch('/api/sync/' + code); const d = await r.json();
     if (!d.ok) throw new Error(d.error || '同步码不存在');
-    favIds.value = [...new Set([...favIds.value, ...(d.favorites || [])])];
-    recentIds.value = [...new Set([...(d.recent || []), ...recentIds.value])].slice(0, 5);
+    favIds.value = normalizeToolIdList([...favIds.value, ...(d.favorites || [])]);
+    recentIds.value = normalizeToolIdList([...(d.recent || []), ...recentIds.value]).slice(0, 5);
     localStorage.setItem('prohub-favorite-tools', JSON.stringify(favIds.value));
     localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds.value));
     window.dispatchEvent(new Event('prohub-favorites-changed'));
