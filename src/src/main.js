@@ -44,7 +44,14 @@ app.mount('#app');
 initTieredRefraction(() => getGlassTierState().tier);
 import { lang, localizedTitle } from './lib/i18n';
 document.documentElement.lang = lang.value === 'zh' ? 'zh-CN' : 'en';
-const syncTranslation = () => import('./lib/dom-translate').then((m) => m.syncDomTranslation());
+// 中文用户不下载 dom-translate chunk（性能审计 P2）；切到 EN 才加载，
+// 加载过后切回中文仍需它恢复原文，故用标记记住
+let domTranslateLoaded = false;
+const syncTranslation = () => {
+  if (lang.value === 'zh' && !domTranslateLoaded) return;
+  domTranslateLoaded = true;
+  import('./lib/dom-translate').then((m) => m.syncDomTranslation());
+};
 syncTranslation();
 // 语言响应式切换：等 Vue 用新语言重渲染框架文案后，再启停 DOM 翻译，不刷新页面
 watch(lang, () => nextTick(() => {

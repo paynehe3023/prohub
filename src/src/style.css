@@ -76,6 +76,12 @@ body {
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
+  /* 默认壁纸首访 idle 低优先级加载（不抢 LCP），到位后淡入而非硬切 */
+  opacity: var(--prohub-background-opacity, 1);
+  transition: opacity 800ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-bg-canvas { transition: none; }
 }
 
 .app-page-background::after {
@@ -687,14 +693,23 @@ header.liquid-glass-strong {
    性能自适应分档（html[data-glass-tier]，只变材质不变尺寸/位置）
    tier0 省电 / tier1 标准（上方默认）/ tier2 增强
    ============================================================= */
-/* tier0：全部关 backdrop-filter，半透明实底+高光，阴影最小 */
+/* tier0：全部关 backdrop-filter，半透明实底+高光，阴影最小。
+   含裸 backdrop-blur、响应式变体，以及 DragDiagram/ImageStudio 的局部
+   scoped blur（性能审计 P2-8：省电档在这些工具页也要真省电） */
 html[data-glass-tier="0"] .liquid-glass,
 html[data-glass-tier="0"] .liquid-glass-strong,
 html[data-glass-tier="0"] .liquid-glass-inset,
 html[data-glass-tier="0"] .cat-lens,
 html[data-glass-tier="0"] .btn-ios-glass,
+html[data-glass-tier="0"] .backdrop-blur,
 html[data-glass-tier="0"] .backdrop-blur-md,
-html[data-glass-tier="0"] .backdrop-blur-sm {
+html[data-glass-tier="0"] .backdrop-blur-sm,
+html[data-glass-tier="0"] .md\:backdrop-blur-sm,
+html[data-glass-tier="0"] .mobile-sheet,
+html[data-glass-tier="0"] .mobile-bottom-bar,
+html[data-glass-tier="0"] .shape-bar,
+html[data-glass-tier="0"] .exif-date-picker,
+html[data-glass-tier="0"] .liquid-glass-select {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

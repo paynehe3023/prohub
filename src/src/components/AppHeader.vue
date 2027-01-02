@@ -170,6 +170,8 @@ import { tools } from '../config/tools';
 import { apiConfig, apiFetch } from '../config/api';
 import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, IconMail, IconCopy, IconCheck, IconSearch, IconBell } from '@tabler/icons-vue';
 import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
+import { loadStats } from '../lib/stats';
+import { afterLoadIdle } from '../lib/idle';
 import { useRouter } from 'vue-router';
 
 const { isDark, themeMode, cycleTheme } = useTheme();
@@ -180,8 +182,8 @@ const hotFallback = ['media-downloader','photo-bg-changer','privacy-mask','realt
 const hotIds = ref(hotFallback);
 async function loadHotSuggestions() {
   try {
-    const res = await fetch('/api/stats');
-    const data = await res.json();
+    // 与 Home 热门行共用同一份 /api/stats 请求（去重，性能审计 P2）
+    const data = await loadStats();
     if (data?.ok && Array.isArray(data.tools)) {
       const ranked = data.tools.filter((t) => (t.count || 0) > 0).sort((a, b) => b.count - a.count).map((t) => t.id);
       hotIds.value = [...ranked, ...hotFallback.filter((id) => !ranked.includes(id))].slice(0, 5);
@@ -321,9 +323,18 @@ const headerStyle = computed(() => ({
   transition: 'opacity 120ms cubic-bezier(0.16,1,0.3,1), transform 120ms cubic-bezier(0.16,1,0.3,1)',
 }));
 
+// 热门建议只在打开搜索时用得上：idle 预热 + 打开搜索时兜底触发（共享请求去重）
+watch([searchOpen, searchFocused], ([open, focused]) => {
+  if (open || focused) loadHotSuggestions();
+});
+
 onMounted(() => {
-  loadHotSuggestions();
-  loadNotificationStatus();
+  // 次要 API 延迟到 load 后空闲，不占首访连接（性能审计 P2）；
+  // 未读红点晚几百毫秒出现可接受，通知更新事件仍即时刷新
+  afterLoadIdle(() => {
+    loadHotSuggestions();
+    loadNotificationStatus();
+  });
   window.addEventListener('keydown', handleKeydown);
   document.addEventListener('pointerdown', handleDocumentPointerdown);
   window.addEventListener('prohub-open-about', handleAboutRequest);

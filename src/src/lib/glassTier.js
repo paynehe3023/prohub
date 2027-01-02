@@ -41,6 +41,17 @@ export function resolveTier({ manual = 'auto', cap = null, detected = 1 } = {}) 
   return Math.max(0, Math.min(2, capped));
 }
 
+// 冷窗保护（性能审计 P1-3）：首访前约 10 秒是壁纸解码+预载解析+玻璃重绘的
+// 拥塞期，此时滚动掉帧是瞬时拥塞不是设备不行。load 后 10s 内不采样降档，
+// 避免把 cap 误持久化；cap 持久化本身保留（稳态真掉帧仍记住）。
+export const DOWNGRADE_GRACE_MS = 10000;
+export function isInDowngradeGrace(now, loadAt) {
+  // loadAt 为 null 表示 load 尚未触发，同样在拥塞期；但慢网 load 可能迟迟不来，
+  // 导航后 30s 封顶，避免保护期无限延长、真掉帧永远不降
+  if (loadAt === null || loadAt === undefined) return now < 30000;
+  return now - loadAt < DOWNGRADE_GRACE_MS;
+}
+
 // intervals: 帧间隔 ms 数组（滚动/交互期间采样）。持续掉帧才降，防误判。
 export function shouldDowngrade(intervals) {
   if (!Array.isArray(intervals) || intervals.length < 30) return false;
@@ -103,10 +114,23 @@ function initFrameMonitor() {
   let intervals = [];
   let activeUntil = 0;
   let cooldownUntil = 0;
+  // 冷窗保护：load 时刻起 10s 内不采样（见 isInDowngradeGrace）
+  let loadAt = document.readyState === 'complete' ? performance.now() : null;
+  if (loadAt === null) {
+    window.addEventListener('load', () => { loadAt = performance.now(); }, { once: true });
+  }
 
   const loop = (now) => {
     rafId = 0;
     if (document.hidden) { intervals = []; last = 0; return; }
+    if (isInDowngradeGrace(now, loadAt)) {
+      // 拥塞期帧间隔不计入样本，免得保护期一过就拿旧样本误降
+      intervals = [];
+      last = now;
+      if (now < activeUntil) rafId = requestAnimationFrame(loop);
+      else last = 0;
+      return;
+    }
     if (last) {
       const dt = now - last;
       if (dt > 0 && dt < 250) intervals.push(dt); // >250ms 是切后台/卡死恢复，不计

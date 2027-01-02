@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectTier, resolveTier, shouldDowngrade } from './glassTier';
+import { detectTier, resolveTier, shouldDowngrade, isInDowngradeGrace } from './glassTier';
 
 describe('detectTier 初始判定', () => {
   it('低配（2核/2GB）→ 0', () => {
@@ -47,5 +47,19 @@ describe('shouldDowngrade 掉帧降档', () => {
   it('采样太短不降（防误判）', () => {
     expect(shouldDowngrade(Array(10).fill(50))).toBe(false);
     expect(shouldDowngrade([])).toBe(false);
+  });
+});
+
+describe('isInDowngradeGrace 冷窗保护（P1-3）', () => {
+  it('load 后 10s 内不降档，10s 后恢复采样', () => {
+    expect(isInDowngradeGrace(5000, 2000)).toBe(true);
+    expect(isInDowngradeGrace(11999, 2000)).toBe(true);
+    expect(isInDowngradeGrace(12000, 2000)).toBe(false);
+    expect(isInDowngradeGrace(60000, 2000)).toBe(false);
+  });
+  it('load 未触发时在保护期，但导航后 30s 封顶', () => {
+    expect(isInDowngradeGrace(5000, null)).toBe(true);
+    expect(isInDowngradeGrace(29999, null)).toBe(true);
+    expect(isInDowngradeGrace(30000, null)).toBe(false);
   });
 });

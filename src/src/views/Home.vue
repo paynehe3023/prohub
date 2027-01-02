@@ -123,6 +123,7 @@ import { t, categoryLabel } from '../lib/i18n';
 import { SPRING_STYLES, getSpringStyle } from '../lib/springStyle';
 import { nearestIndex, interpWidth, clampCenter, isTap, coverRatio, resolveCatIndex } from '../lib/catLensDrag';
 import { setLensRefraction } from '../lib/liquidRefraction';
+import { loadStats } from '../lib/stats';
 useHead({ title: 'proHub - 全能在线工具箱' });
 const route = useRoute();
 const router = useRouter();
@@ -388,8 +389,8 @@ onMounted(async () => {
   window.addEventListener('prohub:glass-tier', onGlassTier);
   window.addEventListener('resize', onGlassTier);
   try {
-    const res = await fetch('/api/stats');
-    const data = await res.json();
+    // 与 AppHeader 共用同一份 /api/stats 请求（去重，性能审计 P2）
+    const data = await loadStats();
     if (data?.ok && Array.isArray(data.tools)) {
       const counts = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
       usageCounts.value = counts;

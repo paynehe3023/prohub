@@ -10,7 +10,7 @@ describe('router share meta sync', () => {
       <meta property="og:title" content="proHub - 全能在线工具箱" />
       <meta property="og:description" content="首页描述" />
       <meta property="og:url" content="https://prohub.paynehe.me/" />
-      <meta property="og:image" content="https://prohub.paynehe.me/wallpaper.jpg" />
+      <meta property="og:image" content="https://prohub.paynehe.me/wallpaper-v2-1920.jpg" />
       <meta name="description" content="首页描述" />
       <meta name="keywords" content="工具箱" />`;
     router = (await import('./index.js')).default;
@@ -45,7 +45,7 @@ describe('router share meta sync', () => {
 
   it('回首页恢复通用卡', async () => {
     await router.push('/');
-    expect(meta('meta[property="og:image"]')).toBe('https://prohub.paynehe.me/wallpaper.jpg');
+    expect(meta('meta[property="og:image"]')).toBe('https://prohub.paynehe.me/wallpaper-v2-1920.jpg');
     expect(document.querySelector('link[rel="canonical"]').getAttribute('href'))
       .toBe('https://prohub.paynehe.me/');
   });

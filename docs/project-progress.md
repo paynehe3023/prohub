@@ -45,7 +45,7 @@ D:\pythonWorkspace\prohub/
 │   │   ├── favicon.svg
 │   │   ├── robots.txt
 │   │   ├── sitemap.xml
-│   │   ├── wallpaper.jpg
+│   │   ├── wallpaper-v2-{1920,1280}.{webp,jpg}（默认壁纸响应式变体）
 │   │   └── donate-qr.jpg
 │   └── src/
 │       ├── main.js

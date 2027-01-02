@@ -97,9 +97,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { IconPhoto } from '@tabler/icons-vue';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
+import { DEFAULT_WALLPAPER_ID, defaultWallpaperUrl, isDefaultWallpaper } from '../lib/wallpaper';
+import { afterLoadIdle } from '../lib/idle';
 
 const BACKGROUND_STORAGE_KEY = 'prohub-background';
 const emit = defineEmits(['change']);
@@ -122,16 +124,17 @@ const solidPresets = [
   { id: 'solid-black', label: '纯黑', color: '#000000', textColor: '#FFFFFF' },
 ];
 
-const defaultWallpaper = {
-  id: 'local-space',
+// 默认壁纸按视口选响应式变体（1920/1280，WebP 优先），不再下发 943KB 原图
+const defaultWallpaper = computed(() => ({
+  id: DEFAULT_WALLPAPER_ID,
   label: '太空壁纸',
-  imageUrl: '/wallpaper.jpg',
+  imageUrl: defaultWallpaperUrl(),
   textColor: '#FFFFFF',
-};
+}));
 
 const allKnownBackgrounds = computed(() => [
   ...solidPresets,
-  defaultWallpaper,
+  defaultWallpaper.value,
   ...bingWallpapers.value,
 ]);
 
@@ -162,6 +165,9 @@ function applyBodyBackground(background) {
 
 function applyBackground(background, options = {}) {
   if (!background) return;
+  // 存量默认壁纸（旧地址 /wallpaper.jpg 或别的视口档变体）统一映射到当前视口变体
+  if (isDefaultWallpaper(background)) background = { ...background, ...defaultWallpaper.value };
+  document.documentElement.style.setProperty('--prohub-background-opacity', '1');
   applyBodyBackground(background);
   activeBackgroundId.value = background.id;
   if (options.persist !== false) {
@@ -203,13 +209,16 @@ function onCustom(event) {
   event.target.value = '';
   if (!file) return;
   const imageUrl = URL.createObjectURL(file);
+  document.documentElement.style.setProperty('--prohub-background-opacity', '1');
   applyBodyBackground({ id: 'custom', imageUrl, textColor: '#FFFFFF' });
   activeBackgroundId.value = 'custom';
   window.localStorage.removeItem(BACKGROUND_STORAGE_KEY);
   emit('change', { id: 'custom', imageUrl });
 }
 
+let bingLoaded = false;
 async function loadBingWallpapers() {
+  if (bingLoading.value) return;
   bingLoading.value = true;
   bingError.value = '';
   try {
@@ -228,6 +237,7 @@ async function loadBingWallpapers() {
     // 只需同步高亮选中项，不再重新 applyBackground（避免二次闪烁）
     const stored = parseStoredBackground();
     if (stored) activeBackgroundId.value = stored.id;
+    bingLoaded = true;
   } catch (error) {
     bingError.value = error.message || '壁纸加载失败';
   } finally {
@@ -241,16 +251,51 @@ function onClickOutside(event) {
   }
 }
 
+// 默认壁纸首访不抢 LCP：先深色占位（与太空图同色系，Hero 白字可读），
+// load 后空闲时以低优先级预加载变体图，解码完成再淡入。
+// 用户在此期间自己换了背景则放弃（activeBackgroundId 已不是默认）。
+function deferDefaultWallpaper() {
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--prohub-background-image', 'none');
+  rootStyle.setProperty('--prohub-background-color', '#111827');
+  rootStyle.setProperty('--prohub-hero-text', '#FFFFFF');
+  rootStyle.setProperty('--prohub-background-opacity', '0');
+  document.body.dataset.backgroundId = DEFAULT_WALLPAPER_ID;
+  activeBackgroundId.value = DEFAULT_WALLPAPER_ID;
+  afterLoadIdle(() => {
+    if (activeBackgroundId.value !== DEFAULT_WALLPAPER_ID) return;
+    const url = defaultWallpaperUrl();
+    const img = new Image();
+    img.fetchPriority = 'low';
+    img.decoding = 'async';
+    const show = () => {
+      if (activeBackgroundId.value !== DEFAULT_WALLPAPER_ID) return;
+      rootStyle.setProperty('--prohub-background-image', `url("${url}")`);
+      // 下一帧再恢复不透明度，让 800ms 淡入过渡生效
+      requestAnimationFrame(() => rootStyle.setProperty('--prohub-background-opacity', '1'));
+      emit('change', defaultWallpaper.value);
+    };
+    img.onload = () => { (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(show); };
+    img.onerror = show; // 图挂了也恢复不透明度，别把背景层永久藏起来
+    img.src = url;
+  });
+}
+
+// Bing 壁纸列表延迟到面板首次打开才拉（挂载即拉是白占首访连接，性能审计 P2）
+watch(open, (isOpen) => {
+  if (isOpen && !bingLoaded) loadBingWallpapers();
+});
+
 onMounted(() => {
   // 直接从 localStorage JSON 恢复壁纸（index.html 内联 JS 已先行设好 CSS 变量，
-  // 此处同步应用状态 + 高亮，无需等 Bing 数据加载，消除闪烁）
+  // 此处同步应用状态 + 高亮，无需等 Bing 数据加载，消除闪烁）。
+  // 例外：默认壁纸（含存量旧地址）走 idle 延迟加载，不抢首屏。
   const stored = parseStoredBackground();
-  if (stored && (stored.imageUrl || stored.color)) {
+  if (stored && (stored.imageUrl || stored.color) && !isDefaultWallpaper(stored)) {
     applyBackground(stored, { persist: false });
   } else {
-    applyBackground(defaultWallpaper, { persist: false });
+    deferDefaultWallpaper();
   }
-  loadBingWallpapers();
   document.addEventListener('click', onClickOutside);
   document.addEventListener('keydown', onEsc);
 });

@@ -217,20 +217,28 @@ export function initTieredRefraction(getTier) {
   refresh();
   window.addEventListener('prohub:glass-tier', refresh);
   window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(refresh, 250); });
-  // 路由切换后分类栏/浮动组会重挂：只在目标元素身份变化时补挂，避免频繁重生成位移图
+  // 路由切换后分类栏/浮动组会重挂：只在目标元素身份变化时补挂，避免频繁重生成位移图。
+  // 性能审计 P2-9：观察范围收窄到 #app（目标都在里面，排除 body 上 Teleport
+  // 弹窗/SVG defs 的变更），且签名检查节流到最多 2 次/秒——DOM 密集工具页
+  // 每次变更都跑 querySelectorAll 是纯浪费，目标重挂晚 500ms 补上无感知。
   const sig = () => {
     const cat = document.querySelector('[data-glass-refract="cat"]');
     const floats = document.querySelectorAll('.float-glass-btn');
     return [cat, floats.length, floats[0] || null];
   };
   let last = sig();
-  const observer = new MutationObserver(() => {
+  let checkTimer = 0;
+  const check = () => {
+    checkTimer = 0;
     const now = sig();
     if (now[0] !== last[0] || now[1] !== last[1] || now[2] !== last[2]) {
       last = now; clearTimeout(timer); timer = setTimeout(refresh, 60);
     }
+  };
+  const observer = new MutationObserver(() => {
+    if (!checkTimer) checkTimer = setTimeout(check, 500);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
 }
 
 // 拖拽透镜真折射+色散（Chromium）：位移图按名义尺寸生成一次，透镜形变时拉伸复用；

@@ -327,10 +327,16 @@ app.use(express.static(publicDir, {
   setHeaders(res, filePath) {
     // index.html 不缓存：部署后旧 index 指向已删除的 chunk 会白屏
     if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
-    // Service Worker 与 manifest 必须每次校验，否则新版提示永远触发不了
-    else if (filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+    // Service Worker 必须每次校验，否则新版提示永远触发不了
+    else if (filePath.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+    // manifest 变化极少：短缓存 1 小时 + 过期后可用旧值后台刷新，
+    // 免得每访都验证（性能审计 P2）；真改了 manifest 最迟 1 小时生效
+    else if (filePath.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     // 带哈希的 assets 可长缓存
     else if (filePath.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // 版本化壁纸变体（wallpaper-v2-1920.webp 等）：文件名即版本，换图升版本号，
+    // immutable 长缓存，免得 4 小时后回访重新下载（性能审计 P0-1）
+    else if (/wallpaper-v\d+-\d+\.(webp|jpg)$/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   },
 }));
 

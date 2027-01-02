@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import Home from '../views/Home.vue';
 import Notifications from '../views/Notifications.vue';
 import { localizedTitle } from '../lib/i18n';
+import { planPreload } from '../lib/preloadPolicy';
+import { afterLoadIdle, scheduleIdle } from '../lib/idle';
 
 const routes = [
   {
@@ -441,8 +443,9 @@ const router = createRouter({
   },
 });
 
-// 分级预加载：热门/最近/收藏优先，其余分批空闲拉；重型工具（大库 chunk）不空闲预载，只靠触摸预载，
-// 避免 8MB+ 全量 chunk 抢带宽反而拖慢首点。省流量/2G 只预载优先批。
+// 分级预加载（性能审计 P0-2）：等 load 完成后空闲才启动，不与首屏/LCP 抢带宽和主线程；
+// 按 effectiveType 分级（见 preloadPolicy）：saveData/2G 不预载、3G 只热门、
+// 4G 热门+轻量且限并发。重型工具（大库 chunk）任何档都不空闲预载，只靠触摸/悬停意图预载。
 const HEAVY_PATHS = new Set(['/tools/image-studio', '/tools/pdf-studio', '/tools/mermaid', '/tools/face-blur', '/tools/ocr-tool', '/tools/video-extractor-studio', '/tools/media-convert', '/tools/markdown-studio', '/tools/privacy-mask', '/tools/photo-bg-changer', '/tools/spreadsheet', '/tools/chart']);
 const HOT_PATHS = ['/clipboard', '/tools/secret-message', '/tools/media-downloader', '/tools/privacy-mask', '/tools/hardware-test', '/tools/lottery'];
 function priorityPaths() {
@@ -458,38 +461,48 @@ function priorityPaths() {
 }
 function loadRecord(record) {
   const comp = record.components && record.components.default;
-  if (typeof comp === 'function') Promise.resolve(comp()).catch(() => {});
+  if (typeof comp !== 'function') return Promise.resolve();
+  return Promise.resolve(comp()).catch(() => {});
+}
+// 限并发队列：同时最多 concurrency 个 chunk 在下载+解析，
+// 每个空闲帧才启动下一批，避免解析执行堵主线程（空闲回调只保证启动时机空闲）。
+function preloadQueue(records, concurrency) {
+  let i = 0;
+  let inflight = 0;
+  const pump = () => {
+    while (i < records.length && inflight < concurrency) {
+      const record = records[i];
+      i += 1;
+      inflight += 1;
+      loadRecord(record).finally(() => {
+        inflight -= 1;
+        if (i < records.length) scheduleIdle(pump, { timeout: 3000 });
+      });
+    }
+  };
+  scheduleIdle(pump, { timeout: 3000 });
 }
 function preloadLazyRoutes() {
+  const plan = planPreload(navigator.connection);
+  if (!plan.hot) return; // saveData/2G：只保留触摸/悬停意图预载
   const byPath = new Map(router.getRoutes().map((r) => [r.path, r]));
   const done = new Set();
-  // 第一批：热门/最近/收藏，立即拉
+  const hot = [];
   for (const path of priorityPaths()) {
     const rec = byPath.get(path) || byPath.get(`${path}/:roomId?`);
-    if (rec && !done.has(rec.path)) { done.add(rec.path); loadRecord(rec); }
+    if (rec && !done.has(rec.path)) { done.add(rec.path); hot.push(rec); }
   }
-  const conn = navigator.connection;
-  if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
-  // 第二批：其余轻量路由，每空闲帧拉 3 个，不阻塞交互
+  if (!plan.rest) { // 3G：只热门批
+    preloadQueue(hot, plan.concurrency);
+    return;
+  }
   const rest = router.getRoutes().filter((r) => !done.has(r.path) && !r.meta?.noPreload && !HEAVY_PATHS.has(r.path) && !r.path.includes(':'));
-  let i = 0;
-  const step = (deadline) => {
-    let n = 0;
-    while (i < rest.length && n < 3 && (!deadline || deadline.timeRemaining() > 5)) {
-      loadRecord(rest[i]); i += 1; n += 1;
-    }
-    if (i < rest.length) scheduleIdle(step);
-  };
-  scheduleIdle(step);
+  preloadQueue([...hot, ...rest], plan.concurrency);
 }
-const scheduleIdle = typeof window !== 'undefined' && window.requestIdleCallback
-  ? (cb) => window.requestIdleCallback(cb, { timeout: 1500 })
-  : (cb) => window.setTimeout(() => cb(null), 300);
 
 if (typeof window !== 'undefined') {
-  // 不等 load 事件：首屏渲染后立刻开始，热门批抢在用户点击前就绪
-  if (document.readyState === 'complete') scheduleIdle(preloadLazyRoutes);
-  else requestAnimationFrame(() => scheduleIdle(preloadLazyRoutes));
+  // load 后空闲再启动（maxWait 兜底慢网 load 迟迟不触发）；意图预载不受此限
+  afterLoadIdle(preloadLazyRoutes, { timeout: 3000 });
 }
 
 // 全局路由守卫：自动更新 Head meta
@@ -558,7 +571,7 @@ router.afterEach((to) => {
   const ogSlug = to.path === '/clipboard' || to.path.startsWith('/clipboard/')
     ? 'clipboard'
     : (toolMatch && toolMatch[1] !== 'coming-soon' ? toolMatch[1] : null);
-  const ogImage = ogSlug ? `${SITE}/og/${ogSlug}.png` : `${SITE}/wallpaper.jpg`;
+  const ogImage = ogSlug ? `${SITE}/og/${ogSlug}.png` : `${SITE}/wallpaper-v2-1920.jpg`;
   setMeta('property', 'og:title', shareTitle);
   setMeta('property', 'og:description', shareDesc);
   setMeta('property', 'og:url', SITE + canonicalPath);
