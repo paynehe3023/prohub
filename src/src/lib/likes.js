@@ -1,12 +1,11 @@
 // 工具卡点赞共享状态：全站只拉一次 /api/likes，所有卡片共用同一份计数。
 // 本浏览器点过哪些存 localStorage，同一工具只能点一次，再点取消。
 import { reactive } from 'vue';
+import { normalizeToolId, readStoredToolIds } from './toolIds';
 
 const LIKED_KEY = 'prohub-liked-tools';
 export const likeCounts = reactive({});
-export const likedIds = reactive(new Set((() => {
-  try { return JSON.parse(localStorage.getItem(LIKED_KEY) || '[]'); } catch { return []; }
-})()));
+export const likedIds = reactive(new Set(readStoredToolIds(LIKED_KEY)));
 let loaded = false;
 let loading = null;
 
@@ -17,7 +16,7 @@ export function loadLikes() {
     .then((r) => r.json())
     .then((data) => {
       if (data?.ok && data.likes) {
-        for (const [k, v] of Object.entries(data.likes)) likeCounts[k] = v;
+        for (const [k, v] of Object.entries(data.likes)) likeCounts[normalizeToolId(k)] = (likeCounts[normalizeToolId(k)] || 0) + v;
       }
       loaded = true;
     })
@@ -30,7 +29,8 @@ function persistLiked() {
   try { localStorage.setItem(LIKED_KEY, JSON.stringify([...likedIds])); } catch {}
 }
 
-export async function toggleLike(toolId) {
+export async function toggleLike(rawToolId) {
+  const toolId = normalizeToolId(rawToolId);
   const liked = likedIds.has(toolId);
   const delta = liked ? -1 : 1;
   // 乐观更新，失败回滚

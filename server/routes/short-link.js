@@ -48,6 +48,24 @@ function createId() {
   return id;
 }
 
+// 主机名有效性：拒绝无点号的裸词（not-a-url 会被补成 https://not-a-url 指向不存在主机）、
+// 下划线/连字符开头结尾等非法域名、纯数字 TLD。合法长链（含子域名、端口、IDN/punycode、
+// IPv4/IPv6 字面量）不受影响。URL 解析器已做 punycode 与 IP 归一，这里只验形态。
+function isValidHostname(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  if (!host || host.length > 253) return false;
+  if (host.includes(':')) return true; // IPv6 字面量，URL 解析器已校验
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true; // IPv4，URL 解析器已校验每段范围
+  const labels = host.split('.');
+  if (labels.length < 2) return false; // 无点号：裸词/localhost/内网单标签名
+  for (const label of labels) {
+    if (!label || label.length > 63) return false;
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) return false;
+  }
+  const tld = labels[labels.length - 1];
+  return /^[a-z]{2,}$/.test(tld) || tld.startsWith('xn--');
+}
+
 // 校验并归一化待缩短链接，返回 { url } 或 { error }
 function validateShortUrl(input) {
   let raw = String(input || '').trim();
@@ -71,6 +89,9 @@ function validateShortUrl(input) {
   }
   if (!/^https?:$/.test(url.protocol)) {
     return { error: '只支持 http/https 链接' };
+  }
+  if (!isValidHostname(url.hostname)) {
+    return { error: '链接的域名不正确，请粘贴完整的链接，如 https://example.com/xxx' };
   }
   // 防自引用死循环：只拦本站域名本身的短链路径。
   // 子域名（如 x.prohub.paynehe.me、evilprohub.paynehe.me）并不由本站短链服务应答，
@@ -151,4 +172,4 @@ function listEntries() {
 }
 function deleteEntry(id) { const ok = store.delete(id); if (ok) persistStore(); return ok; }
 
-module.exports = { router, redirectHandler, listEntries, deleteEntry, DATA_FILE, _test: { validateShortUrl } };
+module.exports = { router, redirectHandler, listEntries, deleteEntry, DATA_FILE, _test: { validateShortUrl, isValidHostname } };

@@ -321,6 +321,7 @@
           </div>
           <div class="clip-divider mt-5 space-y-2 border-t pt-4">
             <button type="button" @click="confirmClearRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm"><IconTrash size="16" /> 清空房间内容</button>
+            <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">直接关闭页面不会立即销毁房间，内容会保留到上方倒计时结束；想立即销毁请点下方按钮。</p>
             <button type="button" @click="confirmDestroyRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><IconDoorExit size="16" /> 退出并销毁房间</button>
           </div>
         </template>
@@ -458,7 +459,8 @@ const roomMode = ref('temporary');
 const roomExpiresAt = ref(Date.now() + 15 * 60 * 1000);
 const isRoomDestroyed = ref(false);
 const isInputDisabled = ref(false);
-const roomResetCountdown = ref(5);
+const ROOM_RESET_SECONDS = 5; // 销毁后自动重置倒计时（秒），横幅与 toast 共用，避免文案数字不一致
+const roomResetCountdown = ref(ROOM_RESET_SECONDS);
 const roomResetReason = ref('');
 const roomLockOpen = ref(false);
 const joinRoomOpen = ref(false);
@@ -1166,7 +1168,7 @@ function connectSocket(intent = '') {
     socketState.value = 'offline';
     roomInitialized.value = true;
     startRoomResetCountdown('房间不存在或已过期');
-    showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
+    showToast('error', '房间已过期', `该房间不存在或已销毁，${ROOM_RESET_SECONDS} 秒后将自动创建您的独立房间。`);
   });
 
   socketInstance.on('clip:init', (payload) => {
@@ -1432,7 +1434,7 @@ async function startIndependentHostRoom() {
   roomLockOpen.value = false;
   isRoomDestroyed.value = false;
   isInputDisabled.value = false;
-  roomResetCountdown.value = 5;
+  roomResetCountdown.value = ROOM_RESET_SECONDS;
   const nextRoomId = generateRoomId();
   role.value = 'host';
   isHost.value = true;
@@ -1455,7 +1457,7 @@ function startRoomResetCountdown(reason, { openLock = false } = {}) {
   isRoomDestroyed.value = true;
   isInputDisabled.value = true;
   roomResetReason.value = reason;
-  roomResetCountdown.value = 5;
+  roomResetCountdown.value = ROOM_RESET_SECONDS;
   roomLockOpen.value = openLock;
   roomResetTimer = window.setInterval(() => {
     roomResetCountdown.value -= 1;
@@ -1468,14 +1470,14 @@ function startRoomResetCountdown(reason, { openLock = false } = {}) {
 function handleHostDisconnected(payload = {}) {
   if (isHost.value || role.value === 'host') return;
   startRoomResetCountdown(payload.reason || 'Host 已退出，房间已被销毁');
-  showToast('error', '房间已销毁', '当前 Host 已退出，5 秒后将自动创建独立房间。');
+  showToast('error', '房间已销毁', `当前 Host 已退出，${ROOM_RESET_SECONDS} 秒后将自动创建独立房间。`);
 }
 
 function handleKickSignal(payload = {}) {
   const targetClientId = String(payload.targetClientId || payload.clientId || '');
   if (targetClientId && targetClientId !== selfClientId) return;
   startRoomResetCountdown('您已被房主移出房间', { openLock: true });
-  showToast('error', '已被移出房间', '5 秒后将自动创建您的独立 Host 房间。');
+  showToast('error', '已被移出房间', `${ROOM_RESET_SECONDS} 秒后将自动创建您的独立 Host 房间。`);
 }
 
 function kickDevice(device) {
@@ -2246,7 +2248,7 @@ function scheduleRoomSessionRetry(nextRoomId, requestedSession, requestId) {
         socketState.value = 'offline';
         roomInitialized.value = true;
         startRoomResetCountdown('房间不存在或已过期');
-        showToast('error', '房间已过期', '该房间不存在或已销毁，5 秒后将自动创建您的独立房间。');
+        showToast('error', '房间已过期', `该房间不存在或已销毁，${ROOM_RESET_SECONDS} 秒后将自动创建您的独立房间。`);
         return;
       }
       socketState.value = 'reconnecting';

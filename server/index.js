@@ -22,6 +22,7 @@ const clientErrorsRoute = require('./routes/client-errors');
 const syncRoute = require('./routes/sync');
 const likesRoute = require('./routes/likes');
 const seoPrerender = require('./seo-prerender');
+const { isKnownToolRoute } = require('./utils/tool-registry');
 const clipboardRealtime = require('./realtime/clipboard');
 const { registerClipboardRealtime } = clipboardRealtime;
 const { createAdminRouter } = require('./routes/admin');
@@ -354,6 +355,9 @@ app.get(/^(?!\/api).*/, (req, res) => {
       return res.type('html').send(html);
     } catch { /* 读不到就回退普通 index */ }
   }
+  // 不存在的 /tools/<slug> 返回真 404 状态码但仍下发 SPA 壳：站内 404 页照常渲染，
+  // 搜索引擎不再把空壳当软 404 收录（爬虫另有 seo-prerender 的真 404 页）。
+  if (!isKnownToolRoute(req.path)) res.status(404);
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 

@@ -39,10 +39,11 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { t, lang, toolTitle, categoryName } from '../lib/i18n';
 import { preloadRoute } from '../router/index.js';
 import { likeCounts, likedIds, loadLikes, toggleLike } from '../lib/likes';
+import { readStoredToolIds } from '../lib/toolIds';
 import { IconDownload, IconFileText, IconPhoto, IconPalette, IconArrowsExchange, IconCamera, IconNetwork, IconClipboardText, IconVideo, IconSparkles, IconFileTypePdf, IconClock, IconKey, IconLink, IconMarkdown, IconTable, IconWorld, IconGitCompare, IconUsers, IconHome, IconMoodSmile, IconTransform, IconBrandDocker, IconLock, IconDatabase, IconTerminal2, IconCertificate, IconCode, IconTextScan2, IconQrcode, IconPhotoCode, IconShieldLock, IconSitemap, IconMapPinOff, IconLockCheck, IconKeyboard, IconGift, IconStar, IconFaceMask, IconThumbUp, IconFileSpreadsheet, IconChartBar } from '@tabler/icons-vue';
 const props = defineProps({ tool: { type: Object, required: true } });
 const FAV_KEY = 'prohub-favorite-tools';
-const favIds = ref((() => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } })());
+const favIds = ref(readStoredToolIds(FAV_KEY));
 const isFav = computed(() => favIds.value.includes(props.tool.id));
 function toggleFav(id) {
   favIds.value = favIds.value.includes(id) ? favIds.value.filter((x) => x !== id) : [...favIds.value, id];
@@ -50,7 +51,7 @@ function toggleFav(id) {
   window.dispatchEvent(new Event('prohub-favorites-changed'));
 }
 function syncFavIds() {
-  try { favIds.value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch {}
+  favIds.value = readStoredToolIds(FAV_KEY);
 }
 window.addEventListener('prohub-favorites-changed', syncFavIds);
 onBeforeUnmount(() => window.removeEventListener('prohub-favorites-changed', syncFavIds));

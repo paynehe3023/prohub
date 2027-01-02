@@ -70,7 +70,13 @@
             <label v-if="type === 'line' || type === 'area'" class="flex items-center gap-1.5 cursor-pointer"><input v-model="smooth" type="checkbox" class="w-4 h-4 accent-[#0a84ff]" /> 平滑曲线</label>
           </div>
 
-          <div ref="chartEl" data-testid="chart-box" class="w-full h-[380px] sm:h-[440px] rounded-2xl bg-white overflow-hidden"></div>
+          <div class="relative">
+            <div ref="chartEl" data-testid="chart-box" class="w-full h-[380px] sm:h-[440px] rounded-2xl bg-white overflow-hidden"></div>
+            <div v-if="chartLoading" role="status" aria-live="polite" class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/80 text-slate-500">
+              <span class="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-ios-blue" aria-hidden="true"></span>
+              <span class="text-[0.8125rem]">图表加载中…</span>
+            </div>
+          </div>
           <p v-if="!series.length" class="text-[0.8125rem] text-zinc-500 text-center">还没有可画的数据：粘贴数据或点「载入示例数据」</p>
 
           <div class="flex flex-wrap gap-2">
@@ -103,6 +109,7 @@ const theme = ref('prohub'); const legend = ref(true); const labels = ref(false)
 const horizontal = ref(false); const stack = ref(false); const smooth = ref(true);
 const error = ref(''); const notice = ref('');
 const chartEl = ref(null);
+const chartLoading = ref(true); // echarts 懒加载 chunk 到达前占位，慢网不白屏
 let chart = null; let echarts = null; let resizeObs = null;
 
 const rows = computed(() => parseDelimited(rawText.value));
@@ -144,6 +151,8 @@ function pickFile() {
 
 async function render() {
   if (!chartEl.value) return;
+  if (!echarts) chartLoading.value = true;
+  try {
   if (!echarts) {
     const core = await import('echarts/core');
     const charts = await import('echarts/charts');
@@ -167,6 +176,11 @@ async function render() {
     legend: legend.value, labels: labels.value, horizontal: horizontal.value,
     stack: stack.value, smooth: smooth.value,
   }), { notMerge: true });
+  } catch {
+    error.value = '图表组件加载失败，请检查网络后刷新页面重试';
+  } finally {
+    chartLoading.value = false;
+  }
 }
 
 watch([rawText, type, title, subtitle, theme, legend, labels, horizontal, stack, smooth], () => { notice.value = ''; render(); });
