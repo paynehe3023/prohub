@@ -56,12 +56,12 @@
             <span v-if="hasUnreadNotifications" class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" aria-label="有新通知"></span>
           </router-link>
           <button @click="toggleLang" v-show="!searchOpen" class="h-9 sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-2 sm:px-3 rounded-full liquid-glass-inset flex items-center justify-center text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200 hover:shadow-md active:scale-[0.95] motion-interactive" :title="lang === 'zh' ? 'Switch to English' : '切换中文'">{{ lang === 'zh' ? 'EN' : '中文' }}</button>
-          <button @click="cycleTheme" v-show="!searchOpen" class="h-9 w-9 min-[420px]:w-auto sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-0 min-[420px]:px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
-            :title="`当前：${{ system: '跟随系统', light: '浅色', dark: '深色' }[themeMode]}，点击切换`">
+          <button @click="cycleTheme" v-show="!searchOpen" data-no-translate class="h-9 w-9 min-[420px]:w-auto sm:h-10 shrink-0 flex-none whitespace-nowrap overflow-hidden px-0 min-[420px]:px-2.5 sm:px-3 rounded-full liquid-glass-inset flex items-center gap-1.5 justify-center hover:shadow-md active:scale-[0.95] motion-interactive"
+            :title="t({ system: 'themeTitleSystem', light: 'themeTitleLight', dark: 'themeTitleDark' }[themeMode])">
             <IconDeviceMobile v-if="themeMode === 'system'" :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
             <IconSun v-else-if="themeMode === 'light'" :key="themeMode" class="icon-pop w-4 h-4 text-yellow-500" />
             <IconMoon v-else :key="themeMode" class="icon-pop w-4 h-4 text-slate-500 dark:text-white/70" />
-            <span class="hidden min-[420px]:inline text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ { system: '跟随', light: '浅色', dark: '深色' }[themeMode] }}</span>
+            <span class="hidden min-[420px]:inline text-[0.8125rem] font-semibold text-slate-600 dark:text-zinc-200">{{ t({ system: 'themeSystem', light: 'themeLight', dark: 'themeDark' }[themeMode]) }}</span>
           </button>
         </div>
       </div>
@@ -172,6 +172,7 @@ import { IconSun, IconMoon, IconDeviceMobile, IconX, IconShieldCheck, IconBolt, 
 import { lang, toggleLang, t, toolTitle } from '../lib/i18n';
 import { loadStats } from '../lib/stats';
 import { afterLoadIdle } from '../lib/idle';
+import { normalizeToolId } from '../lib/toolIds';
 import { useRouter } from 'vue-router';
 
 const { isDark, themeMode, cycleTheme } = useTheme();
@@ -190,7 +191,7 @@ async function loadHotSuggestions() {
     }
   } catch {}
 }
-const hotSuggestions = computed(() => hotIds.value.map((id) => tools.find((x) => x.id === id)).filter(Boolean));
+const hotSuggestions = computed(() => hotIds.value.map((id) => tools.find((x) => x.id === normalizeToolId(id))).filter(Boolean));
 const SYNONYMS = {
   '去水印': 'media-downloader', '下载视频': 'media-downloader', '抖音下载': 'media-downloader', '小红书下载': 'media-downloader',
   '换底': 'photo-bg-changer', '证件照换底': 'photo-bg-changer', '打码': 'privacy-mask', '遮脸': 'face-blur', '人脸': 'face-blur',
@@ -199,7 +200,7 @@ const SYNONYMS = {
   '子网': 'net-toolbox', '网段': 'cidr-calculator', '抽奖': 'lottery', '分组': 'lottery', '投票': 'lottery', 'excel': 'spreadsheet', '表格': 'spreadsheet', '合并表格': 'spreadsheet', '去重': 'spreadsheet', '图表': 'chart', '柱状图': 'chart', '饼图': 'chart', '做图': 'chart',
   '键盘测试': 'hardware-test', '坏点': 'hardware-test', '流程图': 'mermaid', '画图': 'mermaid',
   '识别文字': 'ocr-tool', '提取文字': 'ocr-tool', '扫码': 'qr-decode', '表情包': 'meme-maker',
-  '压缩图片': 'image-compress', '图片压缩': 'image-compress', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
+  '压缩图片': 'image-studio', '图片压缩': 'image-studio', '转格式': 'media-convert', '提取音频': 'video-extractor-studio',
 };
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase();

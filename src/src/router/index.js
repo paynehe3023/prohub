@@ -4,6 +4,8 @@ import Notifications from '../views/Notifications.vue';
 import { localizedTitle } from '../lib/i18n';
 import { planPreload } from '../lib/preloadPolicy';
 import { afterLoadIdle, scheduleIdle } from '../lib/idle';
+import { tools } from '../config/tools';
+import { readStoredToolIds, trackedToolIdForPath } from '../lib/toolIds';
 
 const routes = [
   {
@@ -452,8 +454,9 @@ function priorityPaths() {
   const paths = [...HOT_PATHS];
   try {
     for (const key of ['prohub-recent-tools', 'prohub-favorite-tools']) {
-      for (const id of JSON.parse(localStorage.getItem(key) || '[]')) {
-        paths.push(id === 'realtime-clipboard' ? '/clipboard' : `/tools/${id}`);
+      for (const id of readStoredToolIds(key)) {
+        const tool = tools.find((t) => t.id === id);
+        if (tool) paths.push(tool.route);
       }
     }
   } catch { /* ignore */ }
@@ -507,8 +510,10 @@ if (typeof window !== 'undefined') {
 
 // 全局路由守卫：自动更新 Head meta
 router.afterEach((to) => {
-  // 轻量使用统计：工具页打开计数（只发工具 id，不带任何个人信息）
-  const toolMatch = to.path.match(/^\/tools\/([a-z0-9-]+)$/) || (to.path === '/clipboard' ? [null, 'realtime-clipboard'] : null);
+  // 轻量使用统计：工具页打开计数（只发工具 id，不带任何个人信息）。
+  // 只认 registry 里真实存在的工具路由，不存在的 slug 不发 hit（服务端另有白名单兜底）。
+  const trackedToolId = trackedToolIdForPath(to.path, tools);
+  const toolMatch = trackedToolId ? [null, trackedToolId] : null;
   // 站长自测排除：?notrack=1 开启 / ?notrack=0 关闭，存 localStorage；登录过后台的浏览器自动开启
   try {
     const nt = new URLSearchParams(window.location.search).get('notrack');

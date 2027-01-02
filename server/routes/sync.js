@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const FILE = process.env.SYNC_DATA_FILE || path.join(__dirname, '..', 'data', 'sync.json');
 const ID_RE = /^[a-z0-9-]{1,64}$/;
+const { normalizeToolId } = require('../utils/tool-registry');
 let store = {};
 try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* 首次 */ }
 function save() {
@@ -12,7 +13,7 @@ function save() {
 }
 function clean(arr, max) {
   if (!Array.isArray(arr)) return [];
-  return [...new Set(arr.filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, max);
+  return [...new Set(arr.filter((x) => typeof x === 'string' && ID_RE.test(x)).map(normalizeToolId))].slice(0, max);
 }
 const router = express.Router();
 router.post('/sync', (req, res) => {

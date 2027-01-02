@@ -117,6 +117,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@vueuse/head';
 import { IconSparkles, IconBrandGithub, IconMoodEmpty, IconShieldCheck, IconBolt, IconDeviceMobile, IconFlame } from '@tabler/icons-vue';
 import { tools, categories, getToolsByCategory } from '../config/tools';
+import { normalizeToolId, normalizeToolIdList, readStoredToolIds } from '../lib/toolIds';
 import ToolCard from '../components/ToolCard.vue';
 import PwaInstall from '../components/PwaInstall.vue';
 import { t, categoryLabel } from '../lib/i18n';
@@ -392,7 +393,8 @@ onMounted(async () => {
     // 与 AppHeader 共用同一份 /api/stats 请求（去重，性能审计 P2）
     const data = await loadStats();
     if (data?.ok && Array.isArray(data.tools)) {
-      const counts = Object.fromEntries(data.tools.map((t) => [t.id, t.count || 0]));
+      const counts = {};
+      for (const t of data.tools) counts[normalizeToolId(t.id)] = (counts[normalizeToolId(t.id)] || 0) + (t.count || 0);
       usageCounts.value = counts;
       try { sessionStorage.setItem('prohub-usage-counts', JSON.stringify(counts)); } catch {}
     }
@@ -406,9 +408,9 @@ const hotTools = computed(() => {
   return ids.map((id) => { const t = tools.find((x) => x.id === id); return t && { ...t, short: HOT_SHORT[id] || t.title }; }).filter(Boolean);
 });
 // 工具墙固定配置顺序，不随使用量变化
-const favIds = ref((() => { try { return JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch { return []; } })());
+const favIds = ref(readStoredToolIds('prohub-favorite-tools'));
 window.addEventListener('prohub-favorites-changed', () => {
-  try { favIds.value = JSON.parse(localStorage.getItem('prohub-favorite-tools') || '[]'); } catch {}
+  favIds.value = readStoredToolIds('prohub-favorite-tools');
 });
 const filteredTools = computed(() => {
   const list = getToolsByCategory(activeCategory.value);
@@ -416,7 +418,7 @@ const filteredTools = computed(() => {
   return [...list].sort((a, b) => (favIds.value.includes(b.id) ? 1 : 0) - (favIds.value.includes(a.id) ? 1 : 0));
 });
 const RECENT_KEY = 'prohub-recent-tools';
-const recentIds = ref((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } })());
+const recentIds = ref(readStoredToolIds(RECENT_KEY));
 const recentTools = computed(() => recentIds.value.map((id) => tools.find((t) => t.id === id)).filter(Boolean).slice(0, 5));
 function rememberTool(id) {
   recentIds.value = [id, ...recentIds.value.filter((x) => x !== id)].slice(0, 5);
@@ -436,8 +438,8 @@ async function pullSync() {
   try {
     const r = await fetch('/api/sync/' + code); const d = await r.json();
     if (!d.ok) throw new Error(d.error || '同步码不存在');
-    favIds.value = [...new Set([...favIds.value, ...(d.favorites || [])])];
-    recentIds.value = [...new Set([...(d.recent || []), ...recentIds.value])].slice(0, 5);
+    favIds.value = normalizeToolIdList([...favIds.value, ...(d.favorites || [])]);
+    recentIds.value = normalizeToolIdList([...(d.recent || []), ...recentIds.value]).slice(0, 5);
     localStorage.setItem('prohub-favorite-tools', JSON.stringify(favIds.value));
     localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds.value));
     window.dispatchEvent(new Event('prohub-favorites-changed'));
