@@ -1,6 +1,6 @@
 <template>
   <div
-    class="floating-bar-root fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-[80] flex items-center gap-2"
+    class="floating-bar-root floating-toolbar fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-[80] flex items-center gap-2"
     :class="{ 'floating-bar-hidden': barHidden }"
   >
     <button
@@ -17,15 +17,15 @@
     <div class="relative">
       <button
         type="button"
-        class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+        class="float-glass-btn inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/60 bg-white/80 px-3.5 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
         :aria-expanded="tierOpen"
         title="液体玻璃性能档位"
         @click="tierOpen = !tierOpen"
       >
         <IconSparkles class="h-4 w-4 text-ios-blue" />
-        <span>玻璃·{{ tierLabel }}</span>
+        <span class="hidden min-[420px]:inline">玻璃·{{ tierLabel }}</span><span class="min-[420px]:hidden">玻璃·{{ tierNames[tierCurrent] }}</span>
       </button>
-      <div v-if="tierOpen" class="liquid-glass absolute bottom-full right-0 mb-2 w-44 p-2 flex flex-col gap-1">
+      <div v-if="tierOpen" class="liquid-glass tier-menu absolute bottom-full right-0 mb-2 w-52 max-w-[calc(100vw-1.5rem)] p-2 flex flex-col gap-1">
         <button v-for="opt in tierOptions" :key="opt.value" type="button"
           class="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-left motion-interactive"
           :class="tierManual === opt.value ? 'bg-ios-blue text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10'"
@@ -33,12 +33,12 @@
           <span>{{ opt.label }}</span>
           <span v-if="opt.value === 'auto'" class="opacity-70">当前{{ tierNames[tierCurrent] }}</span>
         </button>
-        <p class="px-3 pb-1 text-[0.625rem] leading-relaxed text-slate-500 dark:text-zinc-400">自动按设备性能选档，滚动掉帧会自动降档</p>
+        <p class="px-3 pb-1 text-[0.625rem] leading-relaxed text-slate-500 dark:text-zinc-400">自动按设备性能选档；<br />滚动掉帧时会自动降档。</p>
       </div>
     </div>
     <button
       type="button"
-      class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      class="float-glass-btn inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/60 bg-white/80 px-3.5 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       @click="feedbackOpen = true"
     >
       <IconMessageCircle class="h-4 w-4 text-ios-blue" />
@@ -46,7 +46,7 @@
     </button>
     <button
       type="button"
-      class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      class="float-glass-btn inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/60 bg-white/80 px-3.5 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       @click="donateOpen = true"
     >
       <IconCoffee class="h-4 w-4 text-orange-500" />

@@ -146,7 +146,8 @@ describe('floating buttons', () => {
     ]));
     for (const button of buttons.slice(1)) {
       expect(button.classes()).toEqual(expect.arrayContaining([
-        'rounded-xl',
+        'rounded-full',
+        'h-10',
         'bg-white/80',
         'backdrop-blur-md',
         'inline-flex',
