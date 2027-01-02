@@ -48,7 +48,7 @@ const UI = {
   glassStandard: ['标准', 'Standard'],
   glassEnhanced: ['增强', 'Enhanced'],
   glassCurrent: ['当前', 'Current'],
-  glassTierHint: ['自动按设备性能选档，滚动掉帧会自动降档', 'Auto-picks a tier for your device; drops a tier if scrolling stutters'],
+  glassTierHint: ['自动按设备性能选档；\n滚动掉帧时会自动降档。', 'Auto-picks a tier for your device;\ndrops a tier if scrolling stutters'],
 };
 export function t(key) { const v = UI[key]; return v ? v[lang.value === 'zh' ? 0 : 1] : key; }
 export const CATEGORY_EN = {

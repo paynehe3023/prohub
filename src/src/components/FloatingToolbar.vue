@@ -33,7 +33,7 @@
           <span>{{ opt.label }}</span>
           <span v-if="opt.value === 'auto'" class="opacity-70">{{ t('glassCurrent') }}{{ lang === 'zh' ? '' : ' ' }}{{ tierNames[tierCurrent] }}</span>
         </button>
-        <p class="px-3 pb-1 text-[0.625rem] leading-relaxed text-slate-500 dark:text-zinc-400">{{ t('glassTierHint') }}</p>
+        <p class="px-3 pb-1 text-[0.625rem] leading-relaxed whitespace-pre-line text-slate-500 dark:text-zinc-400">{{ t('glassTierHint') }}</p>
       </div>
     </div>
     <button
