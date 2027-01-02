@@ -1,7 +1,7 @@
 <template>
-  <div class="min-w-0 max-w-full overflow-x-clip px-4 py-8 pb-32 text-slate-900 dark:text-slate-100">
+  <div class="clip-page min-w-0 max-w-full overflow-x-clip px-4 py-8 pb-32 text-slate-900 dark:text-slate-100">
     <div class="mx-auto min-w-0 max-w-7xl space-y-6">
-      <BackButton />
+      <BreadcrumbNav label="极速剪贴板" />
       <div v-if="isRoomDestroyed && !isHost" class="clip-glass-banner rounded-3xl px-5 py-4 text-amber-900 dark:text-amber-100">
         <div class="flex items-start gap-3">
           <IconAlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
@@ -31,14 +31,14 @@
             <IconUsers size="14" /> {{ onlineDevices.length }} 台在线
           </span>
           <span v-if="!isHost" class="text-xs text-slate-500 dark:text-slate-400">访客模式</span>
-          <div class="ml-auto flex items-center gap-2">
-            <button type="button" @click="settingsOpen = true" class="glass-press clip-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <IconQrcode size="14" /> 二维码{{ isHost ? ' / 设置' : '' }}
+          <div class="clip-actions ml-auto flex items-center gap-2">
+            <button type="button" @click="settingsOpen = true" class="glass-press clip-glass-btn inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <IconQrcode size="14" /> 二维码<span class="hidden min-[420px]:inline">{{ isHost ? ' / 设置' : '' }}</span>
             </button>
-            <button type="button" @click="openScanner" class="glass-press clip-glass-btn clip-tone-emerald inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <button type="button" @click="openScanner" class="glass-press clip-glass-btn clip-tone-emerald inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconScan size="14" /> 扫码加入
             </button>
-            <button type="button" @click="openJoinRoomModal" class="glass-press clip-glass-btn clip-tone-sky inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <button type="button" @click="openJoinRoomModal" class="glass-press clip-glass-btn clip-tone-sky inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconDoorEnter size="14" /> 切换/加入
             </button>
           </div>
@@ -211,7 +211,7 @@
       </transition-group>
     </div>
 
-    <div class="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 w-[min(92vw,320px)]">
+    <div class="clip-devices-fab fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 w-[min(92vw,320px)]">
       <section v-if="devicesPanelOpen" class="clip-glass-modal mb-2 rounded-3xl p-3 text-slate-900 dark:text-white" @click.stop>
         <div class="clip-divider flex items-center justify-between gap-3 border-b pb-2">
           <div class="flex items-center gap-2">
@@ -384,7 +384,7 @@ import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
 import { apiConfig } from '../../config/api';
 import { saveBlob } from '../../lib/download';
-import BackButton from '../../components/BackButton.vue';
+import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import {
   IconAlertTriangle,
   IconCheck,

@@ -17,7 +17,7 @@
         <div class="flex flex-1 min-w-0 items-center justify-end gap-1.5 sm:gap-4 md:gap-6 pl-1.5 sm:pl-2 md:pl-0">
           <div class="relative hidden md:block md:ml-6" data-desktop-search>
             <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-52 focus:w-80 transition-[width,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
+            <input ref="desktopSearchInput" v-model="searchQuery" type="search" :placeholder="t('searchPlaceholder')" @keydown.enter="goFirstResult" @keydown.down.prevent="moveActive(1)" @keydown.up.prevent="moveActive(-1)" aria-label="搜索功能" class="w-64 xl:w-72 transition-[border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-slate-200 bg-white/70 py-2 pl-10 pr-12 text-sm text-slate-800 outline-none focus:border-ios-blue focus:ring-4 focus:ring-ios-blue/20 focus:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900" @focus="searchFocused = true" @blur="setTimeout(() => searchFocused = false, 150)" />
             <kbd v-if="!searchFocused" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-zinc-400">Ctrl K</kbd>
             <div v-if="searchFocused && !searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 dropdown-pop rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <p class="px-3 py-1.5 text-[0.6875rem] font-semibold text-slate-400">{{ t('hot') }}</p>
@@ -30,22 +30,36 @@
                 <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                 <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
               </router-link>
-              <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
+              <div v-if="searchResults.length === 0" class="px-1 py-1">
+                <p class="px-2 py-1.5 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }} · {{ lang === 'zh' ? '换个说法试试，或看看热门工具' : 'Try another keyword, or a popular tool' }}</p>
+                <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchQuery = ''; searchFocused = false; desktopSearchInput?.blur()">
+                  <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
+                </router-link>
+              </div>
             </div>
           </div>
           <Transition name="mobile-search">
-            <div v-if="searchOpen" data-mobile-search class="relative flex-1 min-w-0 md:hidden">
-              <div class="relative">
+            <div v-if="searchOpen" data-mobile-search class="relative flex flex-1 min-w-0 items-center gap-1.5 md:hidden">
+              <div class="relative min-w-0 flex-1">
                 <IconSearch class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <input ref="mobileSearchInput" v-model="searchQuery" type="search" autofocus  :placeholder="t('searchMobile')" @keydown.enter="goFirstResult" aria-label="搜索功能" class="w-full rounded-full border border-slate-200 bg-white/95 py-2.5 pl-10 pr-10 text-sm text-slate-800 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900/95 dark:text-white" />
+                <button v-if="searchQuery" type="button" class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400" :aria-label="lang === 'zh' ? '清除搜索' : 'Clear search'" @click="searchQuery = ''; mobileSearchInput?.focus()">
+                  <IconX class="h-4 w-4" />
+                </button>
                 <div v-if="searchQuery" class="absolute left-0 right-0 top-[calc(100%+0.5rem)] dropdown-pop max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   <router-link v-for="tool in searchResults" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
                     <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
                     <span class="block truncate text-xs text-slate-500 dark:text-zinc-400">{{ tool.desc }}</span>
                   </router-link>
-                  <p v-if="searchResults.length === 0" class="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }}</p>
+                  <div v-if="searchResults.length === 0" class="px-1 py-1">
+                    <p class="px-2 py-1.5 text-xs text-slate-500 dark:text-zinc-400">{{ t('noResults') }} · {{ lang === 'zh' ? '换个说法试试，或看看热门工具' : 'Try another keyword, or a popular tool' }}</p>
+                    <router-link v-for="tool in hotSuggestions" :key="tool.id" :to="tool.route" class="block rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="searchOpen = false; searchQuery = ''">
+                      <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ toolTitle(tool) }}</span>
+                    </router-link>
+                  </div>
                 </div>
               </div>
+              <button type="button" class="shrink-0 whitespace-nowrap px-1 py-2 text-sm font-semibold text-ios-blue" @click="searchOpen = false; searchQuery = ''">{{ lang === 'zh' ? '取消' : 'Cancel' }}</button>
             </div>
           </Transition>
           <button v-if="!searchOpen" type="button" data-mobile-search-trigger class="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 flex-none items-center justify-center rounded-full liquid-glass-inset hover:shadow-md active:scale-[0.95] motion-interactive md:hidden" aria-label="搜索功能" title="搜索功能" @click="toggleMobileSearch">
@@ -73,12 +87,12 @@
       <div
         v-if="aboutOpen"
         data-modal-overlay
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 dark:bg-black/55"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/40 p-4 dark:bg-black/60"
         role="presentation"
         @click.self="aboutOpen = false"
       >
         <section
-          class="liquid-glass w-full max-w-lg max-h-[80dvh] overflow-y-auto text-slate-900 dark:text-white"
+          class="liquid-glass about-modal-panel w-full max-w-lg max-h-[80dvh] overflow-y-auto text-slate-900 dark:text-white"
           role="dialog"
           aria-modal="true"
           aria-labelledby="about-title"
@@ -215,6 +229,7 @@ const searchResults = computed(() => {
 });
 const router = useRouter();
 const desktopSearchInput = ref(null);
+const mobileSearchInput = ref(null);
 const activeIndex = ref(0);
 watch(searchQuery, () => { activeIndex.value = 0; });
 function moveActive(d) { activeIndex.value = Math.max(0, Math.min(searchResults.value.length - 1, activeIndex.value + d)); }

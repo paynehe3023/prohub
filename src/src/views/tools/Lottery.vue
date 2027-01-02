@@ -12,11 +12,11 @@
         </p>
       </div>
 
-      <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist">
+      <div class="scroll-fade-x no-scrollbar flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist">
         <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id"
-          class="shrink-0 px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition"
+          class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 min-h-[40px] rounded-full text-[0.875rem] font-medium transition"
           :class="tab === t.id ? 'bg-ios-blue text-white' : 'liquid-glass-inset text-zinc-300'"
-          @click="tab = t.id">{{ t.label }}</button>
+          @click="tab = t.id"><component :is="t.icon" class="h-4 w-4" />{{ t.label }}</button>
       </div>
 
       <!-- 转盘 -->
@@ -48,7 +48,7 @@
         <div class="flex justify-center">
           <button type="button" data-testid="spin-btn-big" :disabled="spinning || options.length < 2"
             class="px-10 min-h-[52px] rounded-full bg-ios-blue text-white font-bold text-[1.0625rem] shadow-lg disabled:opacity-50"
-            @click="spin">{{ spinning ? '转动中…' : '🎡 开始抽奖' }}</button>
+            @click="spin"><span class="inline-flex items-center gap-2"><IconDice class="h-5 w-5" />{{ spinning ? '转动中…' : '开始抽奖' }}</span></button>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <label class="flex items-center gap-1.5 text-[0.8125rem] text-zinc-300 cursor-pointer">
@@ -213,7 +213,7 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
-import { IconGift } from '@tabler/icons-vue';
+import { IconGift, IconDice, IconUsers, IconChartBar } from '@tabler/icons-vue';
 import BreadcrumbNav from '../../components/BreadcrumbNav.vue';
 import {
   weightedPickIndex, segmentAngles, targetRotation, spinRotationAt, parseNames, groupNames, encodeShare, decodeShare,
@@ -223,9 +223,9 @@ import { saveBlob } from '../../lib/download.ts';
 import QRCode from 'qrcode/lib/browser.js';
 
 const tabs = [
-  { id: 'wheel', label: '🎡 抽奖转盘' },
-  { id: 'group', label: '👥 随机分组' },
-  { id: 'poll', label: '🗳️ 投票' },
+  { id: 'wheel', label: '抽奖转盘', icon: IconDice },
+  { id: 'group', label: '随机分组', icon: IconUsers },
+  { id: 'poll', label: '投票', icon: IconChartBar },
 ];
 const tab = ref('wheel');
 const colors = ['#0a84ff', '#ff453a', '#30d158', '#ffd60a', '#bf5af2', '#ff9f0a', '#64d2ff', '#ff6482', '#ac8e68', '#5e5ce6'];

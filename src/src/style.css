@@ -1779,3 +1779,252 @@ html[data-glass-tier="2"] .cat-row button.cat-lens {
     background-color: rgba(15,23,42,.88) !important;
   }
 }
+
+/* =============================================================
+   UI 审计修复（2027-01-02，parts-20270102/UI.md P1+P2）
+   集中追加段：只改材质/尺寸/避让，不改玻璃分档逻辑。
+   ============================================================= */
+
+/* --- P1-1 关于弹窗：实底磨砂（保留玻璃高光边，正文可读；各档一致） --- */
+.liquid-glass.about-modal-panel,
+html[data-glass-tier] .liquid-glass.about-modal-panel {
+  background-image: linear-gradient(150deg, rgba(255,255,255,.95), rgba(248,250,252,.89)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.4), 0 24px 60px rgba(15,23,42,.28) !important;
+}
+.dark .liquid-glass.about-modal-panel,
+html[data-glass-tier].dark .liquid-glass.about-modal-panel {
+  background-image: linear-gradient(150deg, rgba(30,41,59,.95), rgba(15,23,42,.92)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 24px 60px rgba(0,0,0,.55) !important;
+}
+.about-modal-panel .liquid-glass-inset,
+html[data-glass-tier] .about-modal-panel .liquid-glass-inset {
+  background-image: linear-gradient(150deg, rgba(255,255,255,.72), rgba(241,245,249,.6)) !important;
+}
+.dark .about-modal-panel .liquid-glass-inset,
+html[data-glass-tier].dark .about-modal-panel .liquid-glass-inset {
+  background-image: linear-gradient(150deg, rgba(51,65,85,.66), rgba(30,41,59,.56)) !important;
+}
+/* 档位菜单同理给实底（窄菜单文字不透底） */
+.liquid-glass.tier-menu,
+html[data-glass-tier] .liquid-glass.tier-menu {
+  background-image: linear-gradient(150deg, rgba(255,255,255,.95), rgba(248,250,252,.9)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+}
+.dark .liquid-glass.tier-menu,
+html[data-glass-tier].dark .liquid-glass.tier-menu {
+  background-image: linear-gradient(150deg, rgba(30,41,59,.95), rgba(15,23,42,.92)) !important;
+}
+
+/* --- P1-2 Hero 对比：底衬光晕 + 强阴影，按壁纸文字色取反（亮壁纸深字→浅衬） --- */
+.hero-copy::before {
+  content: ""; position: absolute; inset: -1.5rem -7rem; z-index: -1;
+  border-radius: 2.5rem; pointer-events: none;
+  background: radial-gradient(ellipse 58% 66% at 50% 40%, rgba(15,23,42,.36), rgba(15,23,42,.15) 55%, rgba(15,23,42,0) 78%);
+}
+.hero-text { text-shadow: 0 1px 2px rgba(15,23,42,.55), 0 2px 18px rgba(15,23,42,.45); }
+.hero-text-soft { opacity: .97; text-shadow: 0 1px 2px rgba(15,23,42,.55), 0 1px 12px rgba(15,23,42,.45); }
+@supports (color: rgb(from red r g b)) {
+  .hero-copy::before {
+    background: radial-gradient(ellipse 58% 66% at 50% 40%,
+      rgb(from var(--prohub-hero-text) calc(255 - r) calc(255 - g) calc(255 - b) / .36),
+      rgb(from var(--prohub-hero-text) calc(255 - r) calc(255 - g) calc(255 - b) / .16) 55%,
+      rgb(from var(--prohub-hero-text) calc(255 - r) calc(255 - g) calc(255 - b) / 0) 78%);
+  }
+  .hero-text, .hero-text-soft {
+    text-shadow:
+      0 1px 2px rgb(from var(--prohub-hero-text) calc(255 - r) calc(255 - g) calc(255 - b) / .55),
+      0 2px 16px rgb(from var(--prohub-hero-text) calc(255 - r) calc(255 - g) calc(255 - b) / .42);
+  }
+}
+.hot-label {
+  color: #fbbf24; background: rgba(15,23,42,.48);
+  padding: .32rem .62rem; border-radius: 9999px;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  text-shadow: 0 1px 4px rgba(0,0,0,.45);
+}
+/* 工具页副标题浅色加深（灰蓝压玻璃偏淡） */
+:root:not(.dark) .theme-page .text-zinc-300 { color: #334155; }
+:root:not(.dark) .theme-page .text-zinc-400 { color: #475569; }
+:root:not(.dark) .theme-page .text-zinc-500 { color: #64748b; }
+
+/* --- P1-5 横向标签行滑动提示：右缘渐隐 + 末端留白可滑出渐隐区 --- */
+@media (max-width: 767px) {
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent);
+    padding-right: 3rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent);
+  }
+}
+
+/* --- P2 分类栏：桌面收窄居中（不再右半空玻璃）；降档保留容器条，跳变减小 --- */
+@media (min-width: 768px) {
+  .cat-row { width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+}
+html[data-glass-tier="0"] .cat-row,
+html[data-glass-tier="1"] .cat-row {
+  background: linear-gradient(135deg, rgba(255,255,255,.36), rgba(255,255,255,.18) 50%, rgba(255,255,255,.28));
+  border: 1px solid rgba(255,255,255,.5);
+  border-radius: 9999px;
+  padding-top: .375rem; padding-bottom: .375rem;
+  margin-top: -.375rem; margin-bottom: calc(1.5rem - .375rem);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 4px 16px rgba(15,23,42,.08);
+}
+html[data-glass-tier="0"].dark .cat-row,
+html[data-glass-tier="1"].dark .cat-row {
+  background: linear-gradient(135deg, rgba(51,65,85,.42), rgba(15,23,42,.26) 50%, rgba(51,65,85,.34));
+  border-color: rgba(255,255,255,.2);
+}
+/* 降档外观平滑：材质属性过渡（背景图渐变本身不可插值，靠底色/阴影/模糊过渡缓和） */
+.liquid-glass, .liquid-glass-strong, .liquid-glass-inset,
+.hot-pill, .float-glass-btn, .tool-card-link, .cat-row {
+  transition: background-color .45s ease, border-color .45s ease, box-shadow .45s ease,
+    color .3s ease, opacity .3s ease, transform .18s cubic-bezier(.16,1,.3,1),
+    -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease;
+}
+.cat-row { transition-property: background-color, border-color, box-shadow, padding; transition-duration: .45s; }
+
+/* --- P1-4/P2 浮动组：三形态统一胶囊；移动收窄贴边+安全区；换背景同规格 --- */
+.floating-bar-root:not(.floating-toolbar) > button {
+  height: 2.5rem; border-radius: 9999px; padding-inline: 1rem; white-space: nowrap;
+}
+.app-footer { margin-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+@media (max-width: 639px) {
+  .floating-toolbar {
+    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    right: calc(.75rem + env(safe-area-inset-right));
+    gap: .375rem;
+  }
+  .floating-toolbar .float-glass-btn { height: 2.25rem; padding-inline: .625rem; }
+  .floating-toolbar [data-refresh-button] { width: 2.25rem; padding-inline: 0; }
+  html[data-glass-tier] .floating-toolbar .float-glass-btn { background-color: rgba(255,255,255,.84) !important; }
+  html[data-glass-tier].dark .floating-toolbar .float-glass-btn { background-color: rgba(15,23,42,.84) !important; }
+  .floating-bar-root:not(.floating-toolbar) {
+    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    left: calc(.75rem + env(safe-area-inset-left));
+  }
+  .floating-bar-root:not(.floating-toolbar) > button { height: 2.25rem; padding-inline: .625rem; }
+  .clip-devices-fab {
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    right: calc(.75rem + env(safe-area-inset-right));
+  }
+}
+/* 回顶按钮实底（不透出卡片星标） */
+.liquid-glass.back-to-top-btn,
+html[data-glass-tier] .liquid-glass.back-to-top-btn {
+  background-image: none !important;
+  background-color: rgba(255,255,255,.86) !important;
+}
+.dark .liquid-glass.back-to-top-btn,
+html[data-glass-tier].dark .liquid-glass.back-to-top-btn {
+  background-color: rgba(15,23,42,.86) !important;
+}
+
+/* --- P1-7 移动顶栏与内容同宽对齐（内容 px-4） --- */
+@media (max-width: 767px) {
+  header.liquid-glass-strong { width: calc(100% - 2rem); max-width: calc(100% - 2rem); }
+}
+
+/* --- P1-3 横屏首屏压缩：顶栏/子栏/标题/面板/浮动组 --- */
+@media (orientation: landscape) and (max-height: 500px) {
+  header.liquid-glass-strong { top: calc(.375rem + env(safe-area-inset-top)); }
+  header.liquid-glass-strong .h-14 { height: 2.75rem; }
+  .breadcrumb-bar {
+    top: calc(3.625rem + env(safe-area-inset-top));
+    margin-bottom: .5rem; padding-top: .25rem; padding-bottom: .25rem;
+  }
+  .theme-page { padding-top: .75rem; }
+  .theme-page .liquid-glass { padding: 1rem 1.25rem; }
+  .theme-page .liquid-glass h1 { font-size: 1.375rem; line-height: 1.2; }
+  .theme-page .liquid-glass .mb-3 { margin-bottom: .375rem; }
+  .theme-page .liquid-glass p.mt-2 { margin-top: .375rem; font-size: .8125rem; line-height: 1.5; }
+  .home-hero { padding-top: .75rem; padding-bottom: .75rem; }
+  .home-hero h1 { font-size: 2rem; }
+  .home-hero .mb-4 { margin-bottom: .5rem; }
+  .home-hero .mt-5 { margin-top: .75rem; }
+  .home-hero p.mt-3 { margin-top: .5rem; }
+  .clip-page { padding-top: .75rem; }
+  .clip-page .space-y-6 > * + * { margin-top: 1rem; }
+  .floating-toolbar {
+    bottom: calc(.5rem + env(safe-area-inset-bottom));
+    right: calc(.5rem + env(safe-area-inset-right));
+    gap: .375rem;
+  }
+  .floating-toolbar .float-glass-btn { height: 2.25rem; padding-inline: .625rem; }
+  .floating-toolbar [data-refresh-button] { width: 2.25rem; padding-inline: 0; }
+  .floating-bar-root:not(.floating-toolbar) {
+    bottom: calc(.5rem + env(safe-area-inset-bottom));
+    left: calc(.5rem + env(safe-area-inset-left));
+  }
+  .floating-bar-root:not(.floating-toolbar) > button { height: 2.25rem; padding-inline: .625rem; }
+  .clip-devices-fab {
+    bottom: calc(3.25rem + env(safe-area-inset-bottom));
+    right: calc(.5rem + env(safe-area-inset-right));
+  }
+}
+
+/* --- P1-6 剪贴板胶囊：不折行，窄屏整行均分 --- */
+.clip-actions button { white-space: nowrap; }
+.clip-glass-chip { white-space: nowrap; }
+@media (max-width: 520px) {
+  .clip-actions { flex: 1 1 100%; margin-left: 0; flex-wrap: nowrap; }
+  .clip-actions button { flex: 1 1 0; min-width: 0; padding-inline: .5rem; }
+}
+/* --- P2 剪贴板深色主按钮保留蓝（压过 .dark .clip-glass-btn 的深色玻璃） --- */
+.dark .clip-glass-btn.clip-btn-primary,
+html[data-glass-tier].dark .clip-glass-btn.clip-btn-primary {
+  background: linear-gradient(135deg, rgba(0,122,255,.96), rgba(0,100,220,.92)) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px rgba(0,122,255,.35) !important;
+}
+.dark .clip-glass-btn.clip-btn-dark,
+html[data-glass-tier].dark .clip-glass-btn.clip-btn-dark {
+  background: linear-gradient(135deg, rgba(15,23,42,.9), rgba(15,23,42,.76)) !important;
+  color: #fff !important;
+}
+
+/* --- P2 文本/密信按钮胶囊化 + 密信禁用 CTA 可读 --- */
+.btn-ios { border-radius: 9999px; }
+.btn-ios-primary:disabled, .btn-ios-primary:disabled:hover {
+  opacity: 1; cursor: not-allowed;
+  background: linear-gradient(135deg, #bfdbfe, #dbeafe);
+  color: #1e40af; box-shadow: none; text-shadow: none;
+}
+.dark .btn-ios-primary:disabled, .dark .btn-ios-primary:disabled:hover {
+  background: rgba(0,122,255,.34); color: #dbeafe;
+}
+
+/* --- P2 卡片小标签：实底+深字，不截断（换行代替省略） --- */
+.tool-tag, html[data-glass-tier] .liquid-glass-inset.tool-tag {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background-image: none !important;
+  background-color: rgba(255,255,255,.74) !important;
+}
+.dark .tool-tag, html[data-glass-tier].dark .liquid-glass-inset.tool-tag {
+  background-color: rgba(15,23,42,.58) !important;
+}
+.tool-tag-server { color: #c2410c !important; }
+.dark .tool-tag-server { color: #fdba74 !important; }
+.tool-tag-encrypted { color: #047857 !important; }
+.dark .tool-tag-encrypted { color: #6ee7b7 !important; }
+
+/* 搜索框原生清除钮与自绘 × 二选一：隐藏原生，避免双 × */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+/* 在线设备胶囊移动端缩小+实底，减少压内容面积 */
+@media (max-width: 639px) {
+  .clip-devices-fab > button {
+    padding: .4rem .65rem; font-size: .6875rem; gap: .35rem;
+    background: rgba(236,253,245,.92) !important;
+    box-shadow: 0 4px 14px rgba(15,23,42,.16) !important;
+  }
+  .dark .clip-devices-fab > button { background: rgba(6,40,30,.92) !important; }
+}
