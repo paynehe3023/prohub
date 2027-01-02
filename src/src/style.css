@@ -548,3 +548,1219 @@ label > *,
   .liquid-glass-inset { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
   .liquid-glass-strong { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 }
+
+/* =============================================================
+   液体玻璃（Kyant 配方，2026-12-31 原型轻量版落地）
+   性能红线：卡片无 backdrop-filter、背景静态、真折射仅顶栏一处
+   ============================================================= */
+:root {
+  --prohub-surface: rgba(250, 250, 250, 0.45);
+  --prohub-surface-strong: rgba(250, 250, 250, 0.55);
+  --prohub-surface-inset: rgba(255, 255, 255, 0.38);
+  --prohub-border: rgba(255, 255, 255, 0.55);
+  --prohub-border-strong: rgba(255, 255, 255, 0.8);
+}
+.dark {
+  --prohub-surface: rgba(30, 41, 59, 0.45);
+  --prohub-surface-strong: rgba(30, 41, 59, 0.55);
+  --prohub-surface-inset: rgba(51, 65, 85, 0.42);
+  --prohub-border: rgba(255, 255, 255, 0.18);
+  --prohub-border-strong: rgba(255, 255, 255, 0.32);
+}
+
+.liquid-glass,
+.liquid-glass-strong,
+.liquid-glass-inset {
+  background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.30) 45%, rgba(255,255,255,.42));
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 -1px 0 rgba(255,255,255,.28),
+    inset 1px 0 0 rgba(255,255,255,.45),
+    inset -1px 0 0 rgba(255,255,255,.18),
+    0 8px 24px rgba(15,23,42,.10);
+}
+.liquid-glass-inset {
+  background: linear-gradient(135deg, rgba(255,255,255,.48), rgba(255,255,255,.26) 50%, rgba(255,255,255,.36));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.8),
+    inset 0 -1px 0 rgba(255,255,255,.22),
+    0 2px 10px rgba(15,23,42,.06);
+}
+.dark .liquid-glass,
+.dark .liquid-glass-strong,
+.dark .liquid-glass-inset {
+  background: linear-gradient(135deg, rgba(51,65,85,.55), rgba(15,23,42,.38) 50%, rgba(51,65,85,.45));
+  border-color: rgba(255,255,255,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 0 -1px 0 rgba(255,255,255,.10),
+    inset 1px 0 0 rgba(255,255,255,.16),
+    0 8px 24px rgba(0,0,0,.35);
+}
+
+/* 顶栏胶囊：压过 bg-white/80 与 border-b */
+header.liquid-glass-strong {
+  background: linear-gradient(135deg, rgba(255,255,255,.58), rgba(255,255,255,.34) 45%, rgba(255,255,255,.46));
+  border-bottom-color: rgba(255,255,255,.55);
+}
+.dark header.liquid-glass-strong {
+  background: linear-gradient(135deg, rgba(51,65,85,.58), rgba(15,23,42,.40) 50%, rgba(51,65,85,.48));
+  border-bottom-color: rgba(255,255,255,.18);
+}
+
+/* 工具卡片：无 backdrop-filter（同时带 liquid-glass 类，必须显式关掉），
+   半透明渐变底 + 边缘高光 + 小阴影，保留 content-visibility */
+.tool-card-link.liquid-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(150deg, rgba(255,255,255,.88), rgba(255,255,255,.60));
+  border: 1px solid rgba(255,255,255,.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(255,255,255,.35),
+    0 6px 20px rgba(15,23,42,.07);
+}
+.dark .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(51,65,85,.72), rgba(15,23,42,.58));
+  border-color: rgba(255,255,255,.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(255,255,255,.08),
+    0 6px 20px rgba(0,0,0,.30);
+}
+
+/* 分类选中态：液态透镜胶囊（半透明高光，不再实心蓝） */
+.cat-lens {
+  background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.38) 50%, rgba(255,255,255,.55));
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.75);
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(255,255,255,.35),
+    inset 0 0 0 1px rgba(0,122,255,.18),
+    0 4px 14px rgba(15,23,42,.12);
+}
+.dark .cat-lens {
+  background: linear-gradient(135deg, rgba(100,116,139,.62), rgba(51,65,85,.42) 50%, rgba(100,116,139,.52));
+  border-color: rgba(255,255,255,.35);
+  color: #f8fafc;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 0 0 1px rgba(0,122,255,.35),
+    0 4px 14px rgba(0,0,0,.35);
+}
+
+.btn-ios-glass {
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+}
+
+
+/* 移动端：blur 再降一档保帧率（压过上方移动端 !important 规则） */
+@media (max-width: 767px) {
+  .liquid-glass, .liquid-glass-strong {
+    background: linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.42) 50%, rgba(255,255,255,.52)) !important;
+    -webkit-backdrop-filter: blur(6px) saturate(140%) !important;
+    backdrop-filter: blur(6px) saturate(140%) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 6px 18px rgba(15,23,42,.10) !important;
+  }
+  .liquid-glass-inset {
+    background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.34) 50%, rgba(255,255,255,.44)) !important;
+    -webkit-backdrop-filter: blur(5px) saturate(140%) !important;
+    backdrop-filter: blur(5px) saturate(140%) !important;
+  }
+  .dark .liquid-glass, .dark .liquid-glass-strong, .dark .liquid-glass-inset {
+    background: linear-gradient(135deg, rgba(51,65,85,.62), rgba(15,23,42,.46) 50%, rgba(51,65,85,.54)) !important;
+  }
+  .tool-card-link.liquid-glass {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* =============================================================
+   性能自适应分档（html[data-glass-tier]，只变材质不变尺寸/位置）
+   tier0 省电 / tier1 标准（上方默认）/ tier2 增强
+   ============================================================= */
+/* tier0：全部关 backdrop-filter，半透明实底+高光，阴影最小 */
+html[data-glass-tier="0"] .liquid-glass,
+html[data-glass-tier="0"] .liquid-glass-strong,
+html[data-glass-tier="0"] .liquid-glass-inset,
+html[data-glass-tier="0"] .cat-lens,
+html[data-glass-tier="0"] .btn-ios-glass,
+html[data-glass-tier="0"] .backdrop-blur-md,
+html[data-glass-tier="0"] .backdrop-blur-sm {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-glass-tier="0"] .liquid-glass,
+html[data-glass-tier="0"] .liquid-glass-strong,
+html[data-glass-tier="0"] header.liquid-glass-strong {
+  background: linear-gradient(150deg, rgba(255,255,255,.94), rgba(248,250,252,.90)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px rgba(15,23,42,.06) !important;
+}
+html[data-glass-tier="0"] .liquid-glass-inset,
+html[data-glass-tier="0"] .cat-lens {
+  background: linear-gradient(150deg, rgba(255,255,255,.92), rgba(248,250,252,.86)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 1px 4px rgba(15,23,42,.05) !important;
+}
+html[data-glass-tier="0"].dark .liquid-glass,
+html[data-glass-tier="0"].dark .liquid-glass-strong,
+html[data-glass-tier="0"].dark .liquid-glass-inset,
+html[data-glass-tier="0"].dark .cat-lens,
+html[data-glass-tier="0"].dark header.liquid-glass-strong {
+  background: linear-gradient(150deg, rgba(51,65,85,.94), rgba(15,23,42,.92)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.30) !important;
+}
+
+/* tier2：磨砂加厚（折射由 liquidRefraction.js 叠加在顶栏+分类栏） */
+html[data-glass-tier="2"] .liquid-glass,
+html[data-glass-tier="2"] .liquid-glass-strong {
+  backdrop-filter: blur(12px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(180%) !important;
+}
+html[data-glass-tier="2"] .liquid-glass-inset,
+html[data-glass-tier="2"] .btn-ios-glass {
+  backdrop-filter: blur(8px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(170%) !important;
+}
+/* 分类栏容器（tier2 折射载体）：只加材质，不加 padding/border 防布局跳动 */
+html[data-glass-tier="2"] [data-glass-refract="cat"] {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(255,255,255,.34), rgba(255,255,255,.16) 50%, rgba(255,255,255,.26));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.25), 0 4px 16px rgba(15,23,42,.08);
+}
+html[data-glass-tier="2"].dark [data-glass-refract="cat"] {
+  background: linear-gradient(135deg, rgba(51,65,85,.40), rgba(15,23,42,.24) 50%, rgba(51,65,85,.32));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 4px 16px rgba(0,0,0,.30);
+}
+/* tier2 分类弹簧透镜：选中按钮本体透明，透镜在按钮下层滑动（JS rAF 弹簧） */
+.cat-spring-lens { display: none; }
+html[data-glass-tier="2"] .cat-spring-lens {
+  display: block;
+  position: absolute; left: 0; top: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.42) 50%, rgba(255,255,255,.60));
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(0,122,255,.20), 0 4px 14px rgba(15,23,42,.14);
+  will-change: transform, width;
+}
+html[data-glass-tier="2"].dark .cat-spring-lens {
+  background: linear-gradient(135deg, rgba(100,116,139,.66), rgba(51,65,85,.46) 50%, rgba(100,116,139,.56));
+}
+html[data-glass-tier="2"] .cat-lens {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+/* tier2 卡片 hover 高光跟随（无 backdrop-filter，纯渐变层） */
+@media (hover: hover) and (pointer: fine) {
+  html[data-glass-tier="2"] .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.65), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(255,255,255,.88), rgba(255,255,255,.60));
+  }
+  html[data-glass-tier="2"].dark .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.18), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(51,65,85,.72), rgba(15,23,42,.58));
+  }
+}
+
+/* =============================================================
+   拟真度补强（增强档为主，标准档不加重；卡片仍无 backdrop-filter）
+   动态镜面高光（仿）+ 按压膨胀（仿）+ 透镜厚度内阴影（仿）
+   ============================================================= */
+html[data-glass-tier="2"] header.liquid-glass-strong,
+html[data-glass-tier="2"] [data-glass-refract="cat"],
+html[data-glass-tier="2"] .liquid-glass:not(.tool-card-link),
+html[data-glass-tier="2"] .liquid-glass-inset {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.55), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.30) 45%, rgba(255,255,255,.42));
+}
+html[data-glass-tier="2"].dark header.liquid-glass-strong,
+html[data-glass-tier="2"].dark [data-glass-refract="cat"],
+html[data-glass-tier="2"].dark .liquid-glass:not(.tool-card-link),
+html[data-glass-tier="2"].dark .liquid-glass-inset {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.22), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(51,65,85,.55), rgba(15,23,42,.38) 50%, rgba(51,65,85,.45));
+}
+/* 透镜：高光随速度增强（--lens-glow 由弹簧写入）+ 边缘内阴影做厚度感 */
+html[data-glass-tier="2"] .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.35 + var(--lens-glow, 0) * .45)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.42) 50%, rgba(255,255,255,.60));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    inset 0 10px 14px rgba(255,255,255,.38),
+    inset 0 -10px 16px rgba(0,122,255,.14),
+    inset 0 0 0 1px rgba(0,122,255,.24),
+    inset 0 0 14px rgba(15,23,42,.14),
+    0 6px 18px rgba(15,23,42,.16);
+}
+html[data-glass-tier="2"] header.liquid-glass-strong,
+html[data-glass-tier="2"] [data-glass-refract="cat"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 12px 18px rgba(255,255,255,.30),
+    inset 0 -12px 20px rgba(15,23,42,.10),
+    inset 0 0 16px rgba(15,23,42,.08),
+    0 8px 24px rgba(15,23,42,.12);
+}
+/* 按压膨胀：按下放大+高光增强，松开弹簧回弹（transform 过渡，reduced-motion 下只是无动画不影响功能） */
+html[data-glass-tier="2"] .glass-press {
+  transition: transform .38s cubic-bezier(.34,1.45,.64,1), box-shadow .25s ease, background-color .25s ease;
+}
+html[data-glass-tier="2"] .glass-press:active {
+  transform: scale(1.08);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 18px rgba(255,255,255,.45), 0 10px 24px rgba(15,23,42,.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-glass-tier="2"] .glass-press { transition-duration: .01ms; }
+}
+
+/* =============================================================
+   按压选字修复：玻璃按钮/胶囊/分类/热门/Hero/顶栏可点件不可选字、
+   无长按菜单、无点按高亮；输入框/文本域/可编辑区保持可选可复制
+   ============================================================= */
+button,
+[role="button"],
+a.glass-press,
+a.liquid-glass-inset,
+a.cat-lens,
+header a,
+.cat-row,
+.cat-label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button svg, a.glass-press svg, header a svg {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* =============================================================
+   Apple 分段拖拽（增强档）：分类行接管横向手势不滚页面，
+   透镜浮起变清、最近分类文字放大加粗
+   ============================================================= */
+html[data-glass-tier="2"] .cat-row {
+  touch-action: none; /* 横向拖透镜不触发页面滚动/行原生滚动，边缘自动滚动由 JS 做 */
+  cursor: grab;
+}
+html[data-glass-tier="2"] .cat-row.cat-dragging { cursor: grabbing; }
+html[data-glass-tier="2"] .cat-row.cat-dragging .glass-press {
+  transition: none;
+}
+html[data-glass-tier="2"] .cat-row.cat-dragging .glass-press:active {
+  transform: none; /* 拖拽中透镜是主角，按钮自身不再按压膨胀 */
+  box-shadow: none;
+}
+.cat-label {
+  display: inline-block;
+  pointer-events: none;
+  transition: transform .16s ease, color .16s ease;
+}
+html[data-glass-tier="2"] .cat-row button.cat-drag-near .cat-label {
+  transform: scale(1.16);
+  font-weight: 800;
+  color: #0f172a;
+}
+html[data-glass-tier="2"].dark .cat-row button.cat-drag-near .cat-label {
+  color: #f8fafc;
+}
+/* 拖拽中透镜变清：模糊降低、饱和与高光增强、阴影加深（浮起感） */
+html[data-glass-tier="2"] .cat-spring-lens.cat-lens-dragging {
+  backdrop-filter: blur(3px) saturate(210%);
+  -webkit-backdrop-filter: blur(3px) saturate(210%);
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.55 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.30) 50%, rgba(255,255,255,.48));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 10px 14px rgba(255,255,255,.5),
+    inset 0 -10px 16px rgba(0,122,255,.18),
+    inset 0 0 0 1px rgba(0,122,255,.35),
+    inset 0 0 14px rgba(15,23,42,.10),
+    0 14px 30px rgba(15,23,42,.24);
+}
+html[data-glass-tier="2"].dark .cat-spring-lens.cat-lens-dragging {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.35 + var(--lens-glow, 0) * .35)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.55), rgba(51,65,85,.34) 50%, rgba(100,116,139,.46));
+}
+
+/* =============================================================
+   对照 Apple 相册视频拟真（增强档分类栏）：
+   整条容器玻璃 + 分段无自身胶囊（修双高亮 bug）+ 透镜静止内嵌、
+   拖时溢出容器且内部变清。行上下留 padding 给溢出透镜，负边距补偿布局。
+   ============================================================= */
+html[data-glass-tier="2"] .cat-row {
+  gap: 2px;
+  padding-top: 18px; padding-bottom: 18px;
+  margin-top: -18px; margin-bottom: calc(1.5rem - 18px);
+  background: none !important; box-shadow: none !important;
+}
+html[data-glass-tier="2"] .cat-row::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 18px; bottom: 18px;
+  border-radius: 9999px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.34), rgba(255,255,255,.16) 50%, rgba(255,255,255,.26));
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.25), 0 4px 16px rgba(15,23,42,.08);
+}
+html[data-glass-tier="2"].dark .cat-row::before {
+  background: linear-gradient(135deg, rgba(51,65,85,.40), rgba(15,23,42,.24) 50%, rgba(51,65,85,.32));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 4px 16px rgba(0,0,0,.30);
+}
+/* 分段按钮无自身胶囊底：全行只有一个高亮（透镜），修拖拽中间双胶囊 */
+html[data-glass-tier="2"] .cat-row button {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border-color: transparent !important; box-shadow: none !important;
+}
+html[data-glass-tier="2"] .cat-row .glass-press:active { transform: none; box-shadow: none; }
+/* 文字放大由 JS 按覆盖度逐帧写 transform，不要 CSS 过渡造成滞后跳变 */
+html[data-glass-tier="2"] .cat-row .cat-label { transition: none; will-change: transform; }
+/* 拖拽透镜：内部几乎无模糊变清，边缘色散仿边（iPhone 无真折射时靠这圈） */
+html[data-glass-tier="2"] .cat-spring-lens.cat-lens-dragging {
+  -webkit-backdrop-filter: blur(0.5px) saturate(215%);
+  backdrop-filter: blur(0.5px) saturate(215%);
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.45 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.30), rgba(255,255,255,.08) 50%, rgba(255,255,255,.22));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 2px 0 3px rgba(255,45,85,.28),
+    inset -2px 0 3px rgba(0,180,255,.28),
+    inset 0 -2px 4px rgba(255,170,0,.18),
+    inset 0 0 0 1px rgba(255,255,255,.55),
+    inset 0 0 18px rgba(15,23,42,.10),
+    0 16px 34px rgba(15,23,42,.28);
+}
+html[data-glass-tier="2"].dark .cat-spring-lens.cat-lens-dragging {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.30 + var(--lens-glow, 0) * .35)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.34), rgba(51,65,85,.14) 50%, rgba(100,116,139,.26));
+}
+
+/* =============================================================
+   截图 bug 修复 + 增强档 clear glass（向 Apple 透明度靠）
+   Bug1：分类容器条 ::before 原 left:0/right:0 只按可视宽，
+   横滚后条断截、后半分类裸奔。改按滚动内容全宽
+   （--cat-track-w 由 Home.vue placeCatLens 写 scrollWidth）。
+   透明度：只降底色 alpha，不加大 blur 半径/面积，无性能增量；
+   可读性靠边缘高光 + 文字阴影。标准/省电档不动。
+   ============================================================= */
+html[data-glass-tier="2"] .cat-row::before {
+  right: auto;
+  width: var(--cat-track-w, 100%);
+  background: linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.08) 50%, rgba(255,255,255,.14));
+}
+html[data-glass-tier="2"].dark .cat-row::before {
+  background: linear-gradient(135deg, rgba(51,65,85,.22), rgba(15,23,42,.10) 50%, rgba(51,65,85,.16));
+}
+/* 顶栏/浮动玻璃/胶囊：底色 alpha 约减半，壁纸纹理透出来 */
+html[data-glass-tier="2"] header.liquid-glass-strong,
+html[data-glass-tier="2"] .liquid-glass:not(.tool-card-link),
+html[data-glass-tier="2"] .liquid-glass-inset {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.38), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.12) 45%, rgba(255,255,255,.20)) !important;
+}
+html[data-glass-tier="2"].dark header.liquid-glass-strong,
+html[data-glass-tier="2"].dark .liquid-glass:not(.tool-card-link),
+html[data-glass-tier="2"].dark .liquid-glass-inset {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.16), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(51,65,85,.26), rgba(15,23,42,.14) 50%, rgba(51,65,85,.20)) !important;
+}
+html[data-glass-tier="2"] header.liquid-glass-strong { text-shadow: 0 1px 6px rgba(255,255,255,.35); }
+html[data-glass-tier="2"].dark header.liquid-glass-strong { text-shadow: 0 1px 6px rgba(0,0,0,.45); }
+/* 分类透镜：静止更透，拖拽几乎全清 */
+html[data-glass-tier="2"] .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.30 + var(--lens-glow, 0) * .45)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.38), rgba(255,255,255,.16) 50%, rgba(255,255,255,.28));
+}
+html[data-glass-tier="2"].dark .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.22 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.34), rgba(51,65,85,.16) 50%, rgba(100,116,139,.26));
+}
+html[data-glass-tier="2"] .cat-spring-lens.cat-lens-dragging {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.38 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 50%, rgba(255,255,255,.16));
+}
+html[data-glass-tier="2"].dark .cat-spring-lens.cat-lens-dragging {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.24 + var(--lens-glow, 0) * .35)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.24), rgba(51,65,85,.08) 50%, rgba(100,116,139,.18));
+}
+/* 工具卡片：仍无 backdrop-filter，只降 alpha + 高光描边撑形 + 文字阴影保可读 */
+html[data-glass-tier="2"] .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(255,255,255,.42), rgba(255,255,255,.24)) !important;
+  border-color: rgba(255,255,255,.55);
+  text-shadow: 0 1px 8px rgba(255,255,255,.50);
+}
+html[data-glass-tier="2"].dark .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(51,65,85,.34), rgba(15,23,42,.22)) !important;
+  border-color: rgba(255,255,255,.22);
+  text-shadow: 0 1px 8px rgba(0,0,0,.50);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-glass-tier="2"] .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.45), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(255,255,255,.42), rgba(255,255,255,.24)) !important;
+  }
+  html[data-glass-tier="2"].dark .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.14), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(51,65,85,.34), rgba(15,23,42,.22)) !important;
+  }
+}
+/* Hero GitHub/安装应用：黑底 25% -> 14% tint + 高光边 */
+html[data-glass-tier="2"] .hero-glass-btn {
+  background-color: rgba(15,23,42,.14) !important;
+  border-color: rgba(255,255,255,.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 16px rgba(15,23,42,.12);
+  text-shadow: 0 1px 6px rgba(0,0,0,.35);
+}
+html[data-glass-tier="2"] .hero-glass-btn:hover { background-color: rgba(15,23,42,.22) !important; }
+/* 热门胶囊：白 90% -> 38%（不新增 backdrop-filter，靠边框/阴影撑形） */
+html[data-glass-tier="2"] .hot-pill {
+  background-color: rgba(255,255,255,.38) !important;
+  border: 1px solid rgba(255,255,255,.55);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 10px rgba(15,23,42,.10);
+  text-shadow: 0 1px 6px rgba(255,255,255,.55);
+}
+/* 右下浮动组：白/深 80% -> 36%/34% */
+html[data-glass-tier="2"] .float-glass-btn {
+  background-color: rgba(255,255,255,.36) !important;
+  border-color: rgba(255,255,255,.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 6px 18px rgba(15,23,42,.12);
+  text-shadow: 0 1px 6px rgba(255,255,255,.45);
+}
+html[data-glass-tier="2"].dark .float-glass-btn {
+  background-color: rgba(15,23,42,.34) !important;
+  border-color: rgba(255,255,255,.22) !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,.5);
+}
+
+/* =============================================================
+   录屏四问题整段重查（增强档，2027-01-01 晚）
+   1 按钮浅白椭圆框：clear-glass 的 .liquid-glass-inset background-image
+     !important 在后面盖过了「分段透明」规则，每颗按钮又长出椭圆 tint。
+     本段以更高特异性彻底清掉：无底/无图/无框/无影，只有透镜有形。
+   2 文字双影：text-glass-sm 阴影 + label scale 叠加。分类文字去阴影。
+   3 卡顿：砍 backdrop 面积/数量——全宽容器条 blur12（面积超屏）改纯 tint；
+     每卡 3 个 inset 小件（收藏/点赞/分类签）blur8 全关；顶栏/透镜 blur 12->7；
+     Hero/浮动组 backdrop-blur-md 关；卡片桌面也被 tier2 blur12 误伤，一并关死。
+   4 不透明：壁纸暗罩 .28 + 卡片 alpha .34 合成仍是实色块。卡片/顶栏/容器/
+     透镜 alpha 再降一档，壁纸纹理透出来；可读靠高光边+文字阴影。
+   ============================================================= */
+html[data-glass-tier="2"] .cat-row button.liquid-glass-inset,
+html[data-glass-tier="2"] .cat-row button.cat-lens,
+html[data-glass-tier="2"].dark .cat-row button.liquid-glass-inset,
+html[data-glass-tier="2"].dark .cat-row button.cat-lens {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+html[data-glass-tier="2"] .cat-row .cat-label { text-shadow: none !important; }
+
+/* 卡顿：容器条只留 tint 无 blur（全宽 blur 是最大单块开销） */
+html[data-glass-tier="2"] .cat-row::before {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.06) 50%, rgba(255,255,255,.11));
+}
+html[data-glass-tier="2"].dark .cat-row::before {
+  background: linear-gradient(135deg, rgba(51,65,85,.18), rgba(15,23,42,.08) 50%, rgba(51,65,85,.13));
+}
+/* 小件 inset（卡内签/收藏/点赞/顶栏圆钮/最近胶囊）全关 backdrop，只留 tint+边 */
+html[data-glass-tier="2"] .liquid-glass-inset {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-image: linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.09) 50%, rgba(255,255,255,.15)) !important;
+}
+html[data-glass-tier="2"].dark .liquid-glass-inset {
+  background-image: linear-gradient(135deg, rgba(51,65,85,.20), rgba(15,23,42,.10) 50%, rgba(51,65,85,.15)) !important;
+}
+/* 顶栏/大玻璃 blur 12->7 saturate 180->150；卡片任何宽度都无 backdrop */
+html[data-glass-tier="2"] .liquid-glass,
+html[data-glass-tier="2"] .liquid-glass-strong {
+  -webkit-backdrop-filter: blur(7px) saturate(150%) !important;
+  backdrop-filter: blur(7px) saturate(150%) !important;
+}
+html[data-glass-tier="2"] .tool-card-link.liquid-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-glass-tier="2"] .cat-spring-lens {
+  -webkit-backdrop-filter: blur(7px) saturate(160%);
+  backdrop-filter: blur(7px) saturate(160%);
+}
+html[data-glass-tier="2"] .hero-glass-btn,
+html[data-glass-tier="2"] .float-glass-btn {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 不透明：alpha 再降一档（合成实际值：壁纸暗罩之上只剩淡 tint） */
+html[data-glass-tier="2"] .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(255,255,255,.26), rgba(255,255,255,.14)) !important;
+}
+html[data-glass-tier="2"].dark .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(51,65,85,.18), rgba(15,23,42,.10)) !important;
+}
+html[data-glass-tier="2"] header.liquid-glass-strong,
+html[data-glass-tier="2"] .liquid-glass:not(.tool-card-link) {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.30), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.08) 45%, rgba(255,255,255,.14)) !important;
+}
+html[data-glass-tier="2"].dark header.liquid-glass-strong,
+html[data-glass-tier="2"].dark .liquid-glass:not(.tool-card-link) {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.12), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(51,65,85,.19), rgba(15,23,42,.09) 50%, rgba(51,65,85,.14)) !important;
+}
+html[data-glass-tier="2"] .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.26 + var(--lens-glow, 0) * .45)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.30), rgba(255,255,255,.12) 50%, rgba(255,255,255,.21));
+}
+html[data-glass-tier="2"].dark .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.18 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.26), rgba(51,65,85,.12) 50%, rgba(100,116,139,.20));
+}
+
+/* 按压/拖拽透镜再调透（2027-01-01 用户实测：整体对味，按压玻璃框不够透）
+   对照 Apple 相册：按住时内部几乎全清，底下内容清晰可见，
+   只靠边缘折射/色散/高光勾形。拖拽态底色 alpha 砍半以上、blur 归零，
+   高光洗白层同步减弱；边缘色散边/描边略加强防透到看不见边界。
+   静止态只略降，保持选中可辨。blur 只降不升，性能不加重。 */
+html[data-glass-tier="2"] .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.22 + var(--lens-glow, 0) * .45)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.26), rgba(255,255,255,.10) 50%, rgba(255,255,255,.18));
+}
+html[data-glass-tier="2"].dark .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.15 + var(--lens-glow, 0) * .4)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.22), rgba(51,65,85,.10) 50%, rgba(100,116,139,.17));
+}
+html[data-glass-tier="2"] .cat-spring-lens.cat-lens-dragging {
+  -webkit-backdrop-filter: blur(0px) saturate(185%);
+  backdrop-filter: blur(0px) saturate(185%);
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.14 + var(--lens-glow, 0) * .25)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.02) 50%, rgba(255,255,255,.06));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 2px 0 3px rgba(255,45,85,.35),
+    inset -2px 0 3px rgba(0,180,255,.35),
+    inset 0 -2px 4px rgba(255,170,0,.22),
+    inset 0 0 0 1px rgba(255,255,255,.65),
+    inset 0 0 18px rgba(15,23,42,.06),
+    0 16px 34px rgba(15,23,42,.28);
+}
+html[data-glass-tier="2"].dark .cat-spring-lens.cat-lens-dragging {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.10 + var(--lens-glow, 0) * .2)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.09), rgba(51,65,85,.03) 50%, rgba(100,116,139,.07));
+}
+
+/* PC 录屏修复 + 按钮透明度再降一档（增强档，2027-01-01 深夜）
+   彩虹团根因在 liquidRefraction/Home：点按挂强色散。CSS 侧同步：
+   静止透镜/热门/Hero/顶栏/卡片 alpha 再降，壁纸纹理透出；
+   热门胶囊深色主题改深 tint+浅字（白实心是录屏里最扎眼的）。blur 不加大。 */
+html[data-glass-tier="2"] .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.14 + var(--lens-glow, 0) * .35)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.06) 50%, rgba(255,255,255,.11));
+}
+html[data-glass-tier="2"].dark .cat-spring-lens {
+  background-image:
+    radial-gradient(140px circle at 50% 0%, rgba(255,255,255,calc(.09 + var(--lens-glow, 0) * .3)), rgba(255,255,255,0) 65%),
+    linear-gradient(135deg, rgba(100,116,139,.14), rgba(51,65,85,.06) 50%, rgba(100,116,139,.10));
+}
+html[data-glass-tier="2"] .hot-pill {
+  background-color: rgba(255,255,255,.18) !important;
+  border-color: rgba(255,255,255,.42);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 10px rgba(15,23,42,.08);
+}
+html[data-glass-tier="2"].dark .hot-pill {
+  background-color: rgba(15,23,42,.16) !important;
+  color: #f8fafc;
+  border-color: rgba(255,255,255,.30);
+  text-shadow: 0 1px 6px rgba(0,0,0,.55);
+}
+html[data-glass-tier="2"] .hero-glass-btn { background-color: rgba(15,23,42,.07) !important; }
+html[data-glass-tier="2"] .hero-glass-btn:hover { background-color: rgba(15,23,42,.13) !important; }
+html[data-glass-tier="2"] header.liquid-glass-strong,
+html[data-glass-tier="2"] .liquid-glass:not(.tool-card-link) {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.18), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.05) 45%, rgba(255,255,255,.09)) !important;
+}
+html[data-glass-tier="2"].dark header.liquid-glass-strong,
+html[data-glass-tier="2"].dark .liquid-glass:not(.tool-card-link) {
+  background-image:
+    radial-gradient(320px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255,255,255,.08), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(51,65,85,.11), rgba(15,23,42,.05) 50%, rgba(51,65,85,.08)) !important;
+}
+html[data-glass-tier="2"] .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(255,255,255,.16), rgba(255,255,255,.08)) !important;
+}
+html[data-glass-tier="2"].dark .tool-card-link.liquid-glass {
+  background: linear-gradient(150deg, rgba(51,65,85,.11), rgba(15,23,42,.06)) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-glass-tier="2"] .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.28), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(255,255,255,.16), rgba(255,255,255,.08)) !important;
+  }
+  html[data-glass-tier="2"].dark .tool-card-link.liquid-glass:hover {
+    background:
+      radial-gradient(260px circle at var(--glass-mx, 50%) var(--glass-my, 50%), rgba(255,255,255,.09), rgba(255,255,255,0) 62%),
+      linear-gradient(150deg, rgba(51,65,85,.11), rgba(15,23,42,.06)) !important;
+  }
+}
+html[data-glass-tier="2"] .liquid-glass-inset {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.05) 50%, rgba(255,255,255,.09)) !important;
+}
+html[data-glass-tier="2"].dark .liquid-glass-inset {
+  background-image: linear-gradient(135deg, rgba(51,65,85,.12), rgba(15,23,42,.06) 50%, rgba(51,65,85,.09)) !important;
+}
+html[data-glass-tier="2"] .cat-row::before {
+  background: linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.04) 50%, rgba(255,255,255,.07));
+}
+html[data-glass-tier="2"].dark .cat-row::before {
+  background: linear-gradient(135deg, rgba(51,65,85,.11), rgba(15,23,42,.05) 50%, rgba(51,65,85,.08));
+}
+html[data-glass-tier="2"] .float-glass-btn { background-color: rgba(255,255,255,.18) !important; }
+html[data-glass-tier="2"].dark .float-glass-btn { background-color: rgba(15,23,42,.16) !important; }
+
+/* =============================================================
+   极速剪贴板页液态玻璃统一（test 版，2027-01-02）
+   与首页同语言：胶囊按钮 + glass-press 按压膨胀 + 高光边；
+   性能红线：大面板/同步列表卡片/输入区一律无 backdrop-filter
+   （低 alpha tint + 高光边撑形），只有弹窗/toast/设备面板
+   这类小面积浮层用 blur。tier0 省电近实底无 blur；
+   tier1 标准磨砂 tint；tier2 增强 clear 低 alpha 壁纸透出
+   + 文字阴影保可读。输入/同步内容保持可选字（.clip-selectable）。
+   ============================================================= */
+.clip-glass-panel,
+.clip-glass-card {
+  background: linear-gradient(150deg, rgba(255,255,255,.58), rgba(255,255,255,.34)) !important;
+  border: 1px solid rgba(255,255,255,.60) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.90),
+    inset 0 -1px 0 rgba(255,255,255,.28),
+    0 8px 24px rgba(15,23,42,.10) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.dark .clip-glass-panel,
+.dark .clip-glass-card {
+  background: linear-gradient(150deg, rgba(51,65,85,.58), rgba(15,23,42,.40)) !important;
+  border-color: rgba(255,255,255,.18) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 0 -1px 0 rgba(255,255,255,.10),
+    0 8px 24px rgba(0,0,0,.35) !important;
+}
+.clip-glass-dashed { border-style: dashed !important; }
+.clip-dragging {
+  border-color: rgba(14,165,233,.75) !important;
+  background: linear-gradient(150deg, rgba(224,242,254,.62), rgba(186,230,253,.38)) !important;
+}
+.dark .clip-dragging {
+  background: linear-gradient(150deg, rgba(12,74,110,.55), rgba(8,47,73,.40)) !important;
+}
+/* 内嵌面：输入框/文本域/同步内容/文件行，无 backdrop，alpha 略高于面板保长文可读 */
+.clip-glass-inset {
+  background: linear-gradient(150deg, rgba(255,255,255,.66), rgba(255,255,255,.44)) !important;
+  border: 1px solid rgba(255,255,255,.62) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 2px 8px rgba(15,23,42,.05),
+    0 2px 10px rgba(15,23,42,.05) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.dark .clip-glass-inset {
+  background: linear-gradient(150deg, rgba(51,65,85,.62), rgba(15,23,42,.46)) !important;
+  border-color: rgba(255,255,255,.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 2px 8px rgba(0,0,0,.25),
+    0 2px 10px rgba(0,0,0,.25) !important;
+}
+/* 弹窗/toast/设备面板：小面积浮层，允许 blur（tier0 关、tier2 clear+blur7） */
+.clip-glass-modal,
+.clip-glass-toast {
+  background: linear-gradient(150deg, rgba(255,255,255,.72), rgba(255,255,255,.50)) !important;
+  border: 1px solid rgba(255,255,255,.65) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(255,255,255,.30),
+    0 18px 44px rgba(15,23,42,.18) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+}
+.dark .clip-glass-modal,
+.dark .clip-glass-toast {
+  background: linear-gradient(150deg, rgba(51,65,85,.72), rgba(15,23,42,.54)) !important;
+  border-color: rgba(255,255,255,.20) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    0 18px 44px rgba(0,0,0,.45) !important;
+}
+.clip-modal-danger {
+  background: linear-gradient(150deg, rgba(255,241,242,.78), rgba(255,228,230,.55)) !important;
+  border-color: rgba(254,205,211,.80) !important;
+}
+.dark .clip-modal-danger {
+  background: linear-gradient(150deg, rgba(76,5,25,.66), rgba(15,23,42,.56)) !important;
+  border-color: rgba(251,113,133,.40) !important;
+}
+/* 提示条（房间销毁/警告/错误）：彩色 tint 玻璃，无 backdrop */
+.clip-glass-banner {
+  background: linear-gradient(120deg, rgba(245,158,11,.20), rgba(244,63,94,.16)) !important;
+  border: 1px solid rgba(245,158,11,.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 24px rgba(15,23,42,.10) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.dark .clip-glass-banner {
+  background: linear-gradient(120deg, rgba(245,158,11,.16), rgba(244,63,94,.14)) !important;
+  border-color: rgba(245,158,11,.38) !important;
+}
+/* 胶囊按钮：中性玻璃（首页 hot-pill/liquid-glass-inset 同族），无 backdrop */
+.clip-glass-btn {
+  background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.32) 50%, rgba(255,255,255,.44)) !important;
+  border: 1px solid rgba(255,255,255,.60) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 2px 10px rgba(15,23,42,.08) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition: background-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.clip-glass-btn:hover { background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.48) 50%, rgba(255,255,255,.60)) !important; }
+.dark .clip-glass-btn {
+  background: linear-gradient(135deg, rgba(51,65,85,.60), rgba(15,23,42,.42) 50%, rgba(51,65,85,.52)) !important;
+  border-color: rgba(255,255,255,.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 2px 10px rgba(0,0,0,.30) !important;
+}
+.dark .clip-glass-btn:hover { background: linear-gradient(135deg, rgba(71,85,105,.66), rgba(30,41,59,.50) 50%, rgba(71,85,105,.58)) !important; }
+/* 主按钮：首页 Hero 主胶囊同族蓝（高光边+蓝影），不做全透保主操作辨识 */
+.clip-btn-primary {
+  background: linear-gradient(135deg, rgba(0,122,255,.94), rgba(0,100,220,.90)) !important;
+  border-color: rgba(255,255,255,.38) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px rgba(0,122,255,.30) !important;
+}
+.clip-btn-primary:hover { background: linear-gradient(135deg, rgba(10,132,255,.96), rgba(0,110,235,.92)) !important; }
+/* 深色胶囊（房号/文件图标块）：首页 hero-glass-btn 同族深 tint */
+.clip-btn-dark {
+  background: linear-gradient(135deg, rgba(15,23,42,.82), rgba(15,23,42,.68)) !important;
+  border-color: rgba(255,255,255,.28) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 14px rgba(15,23,42,.22) !important;
+}
+.clip-btn-dark:hover { background: linear-gradient(135deg, rgba(30,41,59,.86), rgba(15,23,42,.74)) !important; }
+/* 色调胶囊/chip：底色由文字色 currentColor 派生低 alpha tint，
+   脚本里 statusBadgeClass/clipBadgeClass 的色调类因此原样保留、零逻辑改动 */
+.clip-glass-chip {
+  background: color-mix(in srgb, currentColor 13%, rgba(255,255,255,.30)) !important;
+  border: 1px solid color-mix(in srgb, currentColor 34%, rgba(255,255,255,.45)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 2px 8px rgba(15,23,42,.06) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.dark .clip-glass-chip {
+  background: color-mix(in srgb, currentColor 18%, rgba(15,23,42,.34)) !important;
+  border-color: color-mix(in srgb, currentColor 40%, rgba(255,255,255,.14)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 2px 8px rgba(0,0,0,.28) !important;
+}
+.clip-tone-sky { color: #0369a1 !important; }
+.clip-tone-emerald { color: #047857 !important; }
+.clip-tone-violet { color: #6d28d9 !important; }
+.clip-tone-danger { color: #be123c !important; }
+.dark .clip-tone-sky { color: #7dd3fc !important; }
+.dark .clip-tone-emerald { color: #6ee7b7 !important; }
+.dark .clip-tone-violet { color: #c4b5fd !important; }
+.dark .clip-tone-danger { color: #fda4af !important; }
+button.clip-tone-sky, button.clip-tone-emerald, button.clip-tone-violet, button.clip-tone-danger {
+  background: color-mix(in srgb, currentColor 13%, rgba(255,255,255,.34)) !important;
+  border-color: color-mix(in srgb, currentColor 34%, rgba(255,255,255,.45)) !important;
+}
+button.clip-tone-sky:hover, button.clip-tone-emerald:hover, button.clip-tone-violet:hover, button.clip-tone-danger:hover {
+  background: color-mix(in srgb, currentColor 22%, rgba(255,255,255,.40)) !important;
+}
+.dark button.clip-tone-sky, .dark button.clip-tone-emerald, .dark button.clip-tone-violet, .dark button.clip-tone-danger {
+  background: color-mix(in srgb, currentColor 18%, rgba(15,23,42,.36)) !important;
+  border-color: color-mix(in srgb, currentColor 40%, rgba(255,255,255,.14)) !important;
+}
+.dark button.clip-tone-sky:hover, .dark button.clip-tone-emerald:hover, .dark button.clip-tone-violet:hover, .dark button.clip-tone-danger:hover {
+  background: color-mix(in srgb, currentColor 28%, rgba(15,23,42,.40)) !important;
+}
+.clip-divider { border-color: rgba(148,163,184,.28) !important; }
+.dark .clip-divider { border-color: rgba(255,255,255,.14) !important; }
+.clip-skeleton { background: rgba(148,163,184,.32) !important; }
+.dark .clip-skeleton { background: rgba(148,163,184,.24) !important; }
+/* 二维码底保持纯白：扫码静区/对比度是功能要求，不做透明玻璃 */
+.clip-qr-box {
+  background: #fff !important;
+  border: 1px solid rgba(255,255,255,.70) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 6px 18px rgba(15,23,42,.12) !important;
+}
+/* 传输遮罩内盒：深色玻璃（压在内容上保进度可读），小面积 */
+.clip-transfer-box {
+  background: linear-gradient(150deg, rgba(15,23,42,.86), rgba(15,23,42,.74)) !important;
+  border: 1px solid rgba(255,255,255,.18) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 12px 30px rgba(0,0,0,.35) !important;
+}
+/* 同步内容/链接/文件名可选字可复制（按钮禁选字由全站规则管） */
+.clip-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* tier0 省电：全部无 backdrop、近实底（与首页 tier0 同口径） */
+html[data-glass-tier="0"] .clip-glass-panel,
+html[data-glass-tier="0"] .clip-glass-card,
+html[data-glass-tier="0"] .clip-glass-modal,
+html[data-glass-tier="0"] .clip-glass-toast {
+  background: linear-gradient(150deg, rgba(255,255,255,.96), rgba(248,250,252,.93)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px rgba(15,23,42,.06) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-glass-tier="0"] .clip-glass-inset,
+html[data-glass-tier="0"] .clip-glass-btn {
+  background: linear-gradient(150deg, rgba(255,255,255,.94), rgba(248,250,252,.90)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 1px 4px rgba(15,23,42,.05) !important;
+}
+html[data-glass-tier="0"].dark .clip-glass-panel,
+html[data-glass-tier="0"].dark .clip-glass-card,
+html[data-glass-tier="0"].dark .clip-glass-modal,
+html[data-glass-tier="0"].dark .clip-glass-toast,
+html[data-glass-tier="0"].dark .clip-glass-inset,
+html[data-glass-tier="0"].dark .clip-glass-btn {
+  background: linear-gradient(150deg, rgba(51,65,85,.96), rgba(15,23,42,.94)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.30) !important;
+}
+html[data-glass-tier="0"] .clip-btn-primary {
+  background: linear-gradient(135deg, #007aff, #0064dc) !important;
+}
+html[data-glass-tier="0"] .clip-btn-dark {
+  background: linear-gradient(135deg, #1e293b, #0f172a) !important;
+}
+
+/* tier2 增强 clear：低 alpha 壁纸透出 + 高光边 + 文字阴影；
+   面板/卡片 alpha 对齐首页工具卡片一档略高（长文可读），仍无 backdrop；
+   弹窗/toast 小面积 blur7（对齐首页顶栏），按钮 tint 对齐 hot-pill */
+html[data-glass-tier="2"] .clip-glass-panel,
+html[data-glass-tier="2"] .clip-glass-card {
+  background: linear-gradient(150deg, rgba(255,255,255,.22), rgba(255,255,255,.11)) !important;
+  border-color: rgba(255,255,255,.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.80),
+    inset 0 -1px 0 rgba(255,255,255,.24),
+    0 8px 24px rgba(15,23,42,.10) !important;
+  text-shadow: 0 1px 8px rgba(255,255,255,.50);
+}
+html[data-glass-tier="2"].dark .clip-glass-panel,
+html[data-glass-tier="2"].dark .clip-glass-card {
+  background: linear-gradient(150deg, rgba(51,65,85,.20), rgba(15,23,42,.11)) !important;
+  border-color: rgba(255,255,255,.22) !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,.50);
+}
+html[data-glass-tier="2"] .clip-glass-inset {
+  background: linear-gradient(150deg, rgba(255,255,255,.30), rgba(255,255,255,.16)) !important;
+  border-color: rgba(255,255,255,.50) !important;
+  text-shadow: 0 1px 8px rgba(255,255,255,.45);
+}
+html[data-glass-tier="2"].dark .clip-glass-inset {
+  background: linear-gradient(150deg, rgba(51,65,85,.26), rgba(15,23,42,.15)) !important;
+  border-color: rgba(255,255,255,.20) !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,.50);
+}
+html[data-glass-tier="2"] .clip-glass-modal,
+html[data-glass-tier="2"] .clip-glass-toast {
+  background: linear-gradient(150deg, rgba(255,255,255,.34), rgba(255,255,255,.20)) !important;
+  border-color: rgba(255,255,255,.55) !important;
+  -webkit-backdrop-filter: blur(7px) saturate(150%);
+  backdrop-filter: blur(7px) saturate(150%);
+  text-shadow: 0 1px 8px rgba(255,255,255,.45);
+}
+html[data-glass-tier="2"].dark .clip-glass-modal,
+html[data-glass-tier="2"].dark .clip-glass-toast {
+  background: linear-gradient(150deg, rgba(51,65,85,.32), rgba(15,23,42,.20)) !important;
+  border-color: rgba(255,255,255,.24) !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,.50);
+}
+html[data-glass-tier="2"] .clip-modal-danger {
+  background: linear-gradient(150deg, rgba(255,228,230,.42), rgba(254,205,211,.26)) !important;
+}
+html[data-glass-tier="2"].dark .clip-modal-danger {
+  background: linear-gradient(150deg, rgba(76,5,25,.44), rgba(15,23,42,.24)) !important;
+}
+html[data-glass-tier="2"] .clip-glass-btn {
+  background: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.12) 50%, rgba(255,255,255,.18)) !important;
+  border-color: rgba(255,255,255,.48) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.70), 0 2px 10px rgba(15,23,42,.08) !important;
+  text-shadow: 0 1px 6px rgba(255,255,255,.55);
+}
+html[data-glass-tier="2"] .clip-glass-btn:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,.34), rgba(255,255,255,.20) 50%, rgba(255,255,255,.27)) !important;
+}
+html[data-glass-tier="2"].dark .clip-glass-btn {
+  background: linear-gradient(135deg, rgba(51,65,85,.26), rgba(15,23,42,.14) 50%, rgba(51,65,85,.20)) !important;
+  border-color: rgba(255,255,255,.24) !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,.55);
+}
+html[data-glass-tier="2"].dark .clip-glass-btn:hover {
+  background: linear-gradient(135deg, rgba(71,85,105,.34), rgba(30,41,59,.20) 50%, rgba(71,85,105,.27)) !important;
+}
+html[data-glass-tier="2"] .clip-btn-primary {
+  background: linear-gradient(135deg, rgba(0,122,255,.88), rgba(0,100,220,.82)) !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,.30);
+}
+html[data-glass-tier="2"] .clip-btn-primary:hover {
+  background: linear-gradient(135deg, rgba(10,132,255,.92), rgba(0,110,235,.86)) !important;
+}
+html[data-glass-tier="2"] .clip-btn-dark {
+  background: linear-gradient(135deg, rgba(15,23,42,.58), rgba(15,23,42,.42)) !important;
+  border-color: rgba(255,255,255,.38) !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,.40);
+}
+html[data-glass-tier="2"] .clip-btn-dark:hover {
+  background: linear-gradient(135deg, rgba(30,41,59,.66), rgba(15,23,42,.50)) !important;
+}
+html[data-glass-tier="2"] .clip-glass-chip,
+html[data-glass-tier="2"] button.clip-tone-sky,
+html[data-glass-tier="2"] button.clip-tone-emerald,
+html[data-glass-tier="2"] button.clip-tone-violet,
+html[data-glass-tier="2"] button.clip-tone-danger {
+  background: color-mix(in srgb, currentColor 12%, rgba(255,255,255,.14)) !important;
+  border-color: color-mix(in srgb, currentColor 36%, rgba(255,255,255,.40)) !important;
+  text-shadow: 0 1px 6px rgba(255,255,255,.50);
+}
+html[data-glass-tier="2"].dark .clip-glass-chip,
+html[data-glass-tier="2"].dark button.clip-tone-sky,
+html[data-glass-tier="2"].dark button.clip-tone-emerald,
+html[data-glass-tier="2"].dark button.clip-tone-violet,
+html[data-glass-tier="2"].dark button.clip-tone-danger {
+  background: color-mix(in srgb, currentColor 16%, rgba(15,23,42,.16)) !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,.55);
+}
+html[data-glass-tier="2"] .clip-glass-banner {
+  background: linear-gradient(120deg, rgba(245,158,11,.16), rgba(244,63,94,.12)) !important;
+  text-shadow: 0 1px 8px rgba(255,255,255,.45);
+}
+html[data-glass-tier="2"].dark .clip-glass-banner { text-shadow: 0 1px 8px rgba(0,0,0,.50); }
+html[data-glass-tier="2"] .clip-dragging {
+  background: linear-gradient(150deg, rgba(224,242,254,.36), rgba(186,230,253,.20)) !important;
+}
+html[data-glass-tier="2"].dark .clip-dragging {
+  background: linear-gradient(150deg, rgba(12,74,110,.36), rgba(8,47,73,.22)) !important;
+}
+
+/* 证件照页复用 clip-glass 共用类（2027-01-02），仅补橙色调 chip；
+   底色色块/成品照片底/透明棋盘格为功能实色，不玻璃化 */
+.clip-tone-amber { color: #c2410c !important; }
+.dark .clip-tone-amber { color: #fdba74 !important; }
+
+/* =============================================================
+   浮动玻璃形变加强（2027-01-02，对照 Apple 滚动视频）
+   Apple 玻璃非纯透明：内部轻微模糊+饱和，边缘把底下画面掰弯，
+   滚动时画面在玻璃下流动变形。Chromium 真形变在 liquidRefraction.js
+   （顶栏/浮动组 SDF 位移，blur 降到 3 保弯曲锐利）；
+   iPhone Safari 无 SVG 折射，本段做模拟：内部 blur+饱和加强、
+   边缘高光/色散描边/内阴影厚度，像厚玻璃但底下画面不真弯。
+   范围只限浮动件：顶栏、分类容器/透镜、右下浮动组、弹窗/toast。
+   卡片绝不加 backdrop（末尾重申关死）。alpha 不堆回闷实。
+   面积量化（390px 宽手机）：顶栏 ~390x56=21.8k px²（原有，blur 7->3
+   反而更省）；新增分类 strip 可视段 ~390x44=17.2k（blur6）+
+   浮动组 3 颗 ~9.7k（blur6/Chromium 位移）；弹窗/toast 仅打开时
+   blur 7->10。自动降档阈值不变（滚动 <45fps 降档）。
+   ============================================================= */
+/* tier2 顶栏：Safari 模拟内部 blur3+饱和175（Chromium 由 JS 内联真折射覆盖） */
+html[data-glass-tier="2"] header.liquid-glass-strong {
+  -webkit-backdrop-filter: blur(3px) saturate(175%) !important;
+  backdrop-filter: blur(3px) saturate(175%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 2px 0 4px rgba(255,45,85,.16),
+    inset -2px 0 4px rgba(0,180,255,.16),
+    inset 0 -10px 18px rgba(15,23,42,.10),
+    inset 0 10px 16px rgba(255,255,255,.26),
+    0 8px 24px rgba(15,23,42,.12) !important;
+}
+/* tier2 分类容器 strip：恢复 blur6+饱和170（此前为治卡顿砍为纯 tint；
+   本次形变需求加回，面积仅可视段，降档兜底），alpha 不变 */
+html[data-glass-tier="2"] .cat-row::before {
+  -webkit-backdrop-filter: blur(6px) saturate(170%) !important;
+  backdrop-filter: blur(6px) saturate(170%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.75),
+    inset 0 -1px 0 rgba(255,255,255,.30),
+    inset 2px 0 4px rgba(255,45,85,.12),
+    inset -2px 0 4px rgba(0,180,255,.12),
+    0 4px 16px rgba(15,23,42,.08);
+}
+/* tier2 静止透镜：blur 7->5 饱和 160->175，边缘厚度/色散描边加强，内部非纯透 */
+html[data-glass-tier="2"] .cat-spring-lens {
+  -webkit-backdrop-filter: blur(5px) saturate(175%);
+  backdrop-filter: blur(5px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    inset 2px 0 3px rgba(255,45,85,.20),
+    inset -2px 0 3px rgba(0,180,255,.20),
+    inset 0 -8px 14px rgba(0,122,255,.12),
+    inset 0 8px 12px rgba(255,255,255,.30),
+    inset 0 0 0 1px rgba(255,255,255,.45),
+    0 6px 18px rgba(15,23,42,.16);
+}
+/* tier2 右下浮动组：blur6+饱和170+色散描边（Chromium JS 真折射覆盖） */
+html[data-glass-tier="2"] .float-glass-btn {
+  -webkit-backdrop-filter: blur(6px) saturate(170%) !important;
+  backdrop-filter: blur(6px) saturate(170%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.80),
+    inset 1px 0 3px rgba(255,45,85,.16),
+    inset -1px 0 3px rgba(0,180,255,.16),
+    inset 0 -6px 10px rgba(15,23,42,.08),
+    0 6px 18px rgba(15,23,42,.12) !important;
+}
+/* tier2 弹窗/toast/档位菜单：blur 7->10 饱和 175，边缘厚度 */
+html[data-glass-tier="2"] .clip-glass-modal,
+html[data-glass-tier="2"] .clip-glass-toast,
+html[data-glass-tier="2"] .floating-bar-root .liquid-glass {
+  -webkit-backdrop-filter: blur(10px) saturate(175%) !important;
+  backdrop-filter: blur(10px) saturate(175%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.90),
+    inset 2px 0 5px rgba(255,45,85,.12),
+    inset -2px 0 5px rgba(0,180,255,.12),
+    inset 0 -12px 22px rgba(15,23,42,.08),
+    0 18px 44px rgba(15,23,42,.18) !important;
+}
+/* tier1 标准弱一档：顶栏 blur5/160、strip 与浮动组 blur4/155、弹窗 blur8/155 */
+html[data-glass-tier="1"] header.liquid-glass-strong {
+  -webkit-backdrop-filter: blur(5px) saturate(160%) !important;
+  backdrop-filter: blur(5px) saturate(160%) !important;
+}
+/* tier1 分类栏无容器 strip（行 padding 是 tier2 专属），只弱化顶栏/浮动/弹窗 */
+html[data-glass-tier="1"] .float-glass-btn {
+  -webkit-backdrop-filter: blur(4px) saturate(155%) !important;
+  backdrop-filter: blur(4px) saturate(155%) !important;
+}
+html[data-glass-tier="1"] .clip-glass-modal,
+html[data-glass-tier="1"] .clip-glass-toast {
+  -webkit-backdrop-filter: blur(8px) saturate(155%);
+  backdrop-filter: blur(8px) saturate(155%);
+}
+/* tier0 省电全关（含本次新增面），近实底规则在前段 */
+html[data-glass-tier="0"] .cat-row::before,
+html[data-glass-tier="0"] .float-glass-btn,
+html[data-glass-tier="0"] header.liquid-glass-strong {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* 红线重申：卡片与分类分段按钮任何档位无 backdrop、无自身胶囊 */
+html[data-glass-tier="2"] .tool-card-link.liquid-glass,
+html[data-glass-tier="1"] .tool-card-link.liquid-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-glass-tier="2"] .cat-row button.liquid-glass-inset,
+html[data-glass-tier="2"] .cat-row button.cat-lens {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+
+/* =============================================================
+   浏览器适配（2027-01-02）：电脑所有浏览器，不只 Edge。
+   真折射只 Chromium 内核（Chrome/Edge/360/QQ/Brave/Opera）；
+   Firefox/Mac Safari/iOS 全系由 JS 标 data-glass-engine="simulated"，
+   走模拟厚玻璃：blur+saturate+边缘高光/色散描边/内阴影（上段已有），
+   桌面大屏再加深一档内部模糊，避免纯透明无玻璃感。
+   -webkit-backdrop-filter 前缀全站成对（旧 Safari）。
+   ============================================================= */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  html[data-glass-engine="simulated"][data-glass-tier="2"] header.liquid-glass-strong {
+    -webkit-backdrop-filter: blur(6px) saturate(180%) !important;
+    backdrop-filter: blur(6px) saturate(180%) !important;
+  }
+  html[data-glass-engine="simulated"][data-glass-tier="2"] .cat-row::before {
+    -webkit-backdrop-filter: blur(7px) saturate(175%) !important;
+    backdrop-filter: blur(7px) saturate(175%) !important;
+  }
+  html[data-glass-engine="simulated"][data-glass-tier="2"] .cat-spring-lens {
+    -webkit-backdrop-filter: blur(6px) saturate(180%);
+    backdrop-filter: blur(6px) saturate(180%);
+  }
+  html[data-glass-engine="simulated"][data-glass-tier="2"] .float-glass-btn {
+    -webkit-backdrop-filter: blur(7px) saturate(175%) !important;
+    backdrop-filter: blur(7px) saturate(175%) !important;
+  }
+  html[data-glass-engine="simulated"][data-glass-tier="1"] header.liquid-glass-strong {
+    -webkit-backdrop-filter: blur(6px) saturate(165%) !important;
+    backdrop-filter: blur(6px) saturate(165%) !important;
+  }
+  html[data-glass-engine="simulated"][data-glass-tier="1"] .float-glass-btn {
+    -webkit-backdrop-filter: blur(5px) saturate(160%) !important;
+    backdrop-filter: blur(5px) saturate(160%) !important;
+  }
+}
+/* 老浏览器连 backdrop-filter 都没有：底色加实，不露底、不纯透 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  header.liquid-glass-strong, .float-glass-btn, .cat-row::before,
+  .clip-glass-modal, .clip-glass-toast, .liquid-glass, .liquid-glass-strong {
+    background-color: rgba(248,250,252,.88) !important;
+  }
+  .dark header.liquid-glass-strong, .dark .float-glass-btn, .dark .cat-row::before,
+  .dark .clip-glass-modal, .dark .clip-glass-toast, .dark .liquid-glass, .dark .liquid-glass-strong {
+    background-color: rgba(15,23,42,.88) !important;
+  }
+}

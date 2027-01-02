@@ -4,12 +4,12 @@
       <BreadcrumbNav label="证件照一键换底" />
       <!-- Header -->
       <div class="text-center mb-8">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white mb-4 shadow-lg shadow-blue-500/20">
+        <div class="clip-btn-primary inline-flex items-center justify-center w-16 h-16 rounded-[1.4rem] text-white mb-4">
           <IconPhotoShield size="32" />
         </div>
         <h1 class="text-3xl font-bold mb-2">证件照换底</h1>
         <p class="text-slate-500 dark:text-slate-400">上传照片，AI 自动去除背景，一键更换底色</p>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-300 text-xs mt-3">
+        <div class="clip-glass-chip clip-tone-amber inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs mt-3">
           需上传服务器 · 不保留任何数据
         </div>
       </div>
@@ -17,8 +17,8 @@
       <!-- Upload Area -->
       <div
         v-if="!originalImage"
-        class="border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-all duration-300 hover:border-blue-400 hover:bg-blue-50/50 dark:hover:border-blue-500 dark:hover:bg-blue-500/5"
-        :class="isDragging ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10' : 'border-slate-300 dark:border-slate-600'"
+        class="clip-glass-panel clip-glass-dashed rounded-3xl p-8 sm:p-12 text-center cursor-pointer"
+        :class="isDragging ? 'clip-dragging' : ''"
         @click="triggerUpload"
         @dragover.prevent="isDragging = true"
         @dragleave="isDragging = false"
@@ -37,13 +37,13 @@
       </div>
 
       <!-- Processing State：上传真实进度 0-40%，AI 处理缓动 40-95% -->
-      <div v-if="processing" class="text-center py-12">
+      <div v-if="processing" class="clip-glass-panel rounded-3xl text-center py-10 px-4">
         <div class="w-full max-w-sm mx-auto px-2">
           <div class="flex items-center justify-between text-sm mb-2">
             <span class="font-medium text-slate-600 dark:text-slate-300">{{ uploadProgress < 40 ? '正在上传图片' : uploadProgress < 95 ? 'AI 智能抠图中' : '正在接收结果' }}</span>
             <span class="font-semibold text-blue-600 dark:text-blue-400 tabular-nums">{{ Math.floor(uploadProgress) }}%</span>
           </div>
-          <div class="h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+          <div class="clip-glass-inset h-2.5 rounded-full overflow-hidden">
             <div
               class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-200 ease-out"
               :style="{ width: uploadProgress + '%' }"
@@ -54,11 +54,11 @@
       </div>
 
       <!-- Error Message（独立于结果视图，失败时始终可见） -->
-      <div v-if="error && !processing" class="rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 flex items-start gap-3">
+      <div v-if="error && !processing" class="clip-glass-banner rounded-3xl p-4 flex items-start gap-3">
         <IconAlertCircle size="20" class="text-red-500 mt-0.5 flex-shrink-0" />
         <div class="flex-1">
           <p class="text-sm font-medium text-red-700 dark:text-red-300">{{ error }}</p>
-          <button @click="resetAll" class="text-sm text-red-600 dark:text-red-400 underline mt-1">重新上传试试</button>
+          <button @click="resetAll" class="clip-glass-btn clip-tone-danger glass-press rounded-full px-3 py-1 text-sm mt-2">重新上传试试</button>
         </div>
       </div>
 
@@ -66,29 +66,29 @@
       <div v-if="transparentImage && !processing" class="space-y-6">
         <!-- 原图 / 抠图对比 -->
         <div class="grid grid-cols-2 gap-4">
-          <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-            <div class="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 flex items-center gap-2">
+          <div class="clip-glass-card rounded-3xl overflow-hidden">
+            <div class="clip-divider border-b px-3 py-2 flex items-center gap-2">
               <IconPhoto size="14" class="text-slate-500" />
               <span class="text-xs font-medium text-slate-600 dark:text-slate-300">原图</span>
             </div>
-            <div class="aspect-[4/3] flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-2">
+            <div class="clip-glass-inset m-2 rounded-2xl aspect-[4/3] flex items-center justify-center p-2">
               <img :src="originalImage" alt="原图" class="max-w-full max-h-full object-contain rounded-lg" />
             </div>
           </div>
-          <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-            <div class="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 flex items-center gap-2">
+          <div class="clip-glass-card rounded-3xl overflow-hidden">
+            <div class="clip-divider border-b px-3 py-2 flex items-center gap-2">
               <IconCheck size="14" class="text-green-500" />
               <span class="text-xs font-medium text-slate-600 dark:text-slate-300">抠图结果</span>
             </div>
-            <div class="aspect-[4/3] flex items-center justify-center p-2" :style="{ backgroundImage: checkerboardPattern }">
+            <div class="m-2 rounded-2xl aspect-[4/3] flex items-center justify-center p-2" :style="{ backgroundImage: checkerboardPattern }">
               <img :src="transparentImage" alt="去背景" class="max-w-full max-h-full object-contain rounded-lg" />
             </div>
           </div>
         </div>
 
         <!-- 实时合成预览（底色 + 尺寸裁剪） -->
-        <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-          <div class="bg-slate-100 dark:bg-slate-800 px-4 py-2 flex items-center justify-between gap-2">
+        <div class="clip-glass-panel rounded-3xl overflow-hidden">
+          <div class="clip-divider border-b px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
               <IconEye size="16" class="text-blue-500" />
               <span class="text-sm font-medium text-slate-600 dark:text-slate-300">成品预览 — {{ selectedColor?.name || '自定义' }} · {{ selectedSize?.label }}</span>
@@ -96,7 +96,7 @@
             <span v-if="previewDims" class="text-xs text-slate-600 dark:text-slate-400">{{ previewDims }}</span>
           </div>
           <p class="px-4 pt-2 text-xs text-slate-500 dark:text-slate-400">可直接拖动预览图调整人像位置，下方滑杆调缩放。</p>
-          <div class="flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-900 min-h-[280px]">
+          <div class="clip-glass-inset m-3 mt-2 rounded-2xl flex items-center justify-center p-4 min-h-[280px]">
             <div
               v-if="compositedPreview"
               class="relative max-w-full shadow-lg rounded-md overflow-hidden cursor-move touch-none select-none"
@@ -115,7 +115,7 @@
         </div>
 
         <!-- Background Color Selector：圆形色板一排 -->
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+        <div class="clip-glass-panel rounded-3xl p-5">
           <h3 class="text-base font-semibold mb-4 flex items-center gap-2">
             <IconPalette size="18" />
             选择底色
@@ -125,14 +125,14 @@
               v-for="c in presetColors"
               :key="c.name"
               @click="selectColor(c)"
-              class="flex flex-col items-center gap-1.5 shrink-0 group"
+              class="glass-press flex flex-col items-center gap-1.5 shrink-0 group rounded-full"
               :title="c.hex"
             >
               <span
                 class="w-10 h-10 rounded-full shadow-inner border border-black/10 transition-colors duration-200"
                 :class="selectedColor?.name === c.name
-                  ? 'ring-2 ring-blue-500 ring-offset-[3px] ring-offset-white dark:ring-offset-slate-900'
-                  : 'group-hover:ring-2 group-hover:ring-slate-300 group-hover:ring-offset-[3px] group-hover:ring-offset-white dark:group-hover:ring-slate-600 dark:group-hover:ring-offset-slate-900'"
+                  ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent'
+                  : 'group-hover:ring-2 group-hover:ring-slate-300/70 dark:group-hover:ring-slate-500/70'"
                 :style="{ backgroundColor: c.hex }"
               />
               <span
@@ -146,8 +146,8 @@
               <span
                 class="relative w-10 h-10 rounded-full shadow-inner border border-black/10 transition-colors duration-200 overflow-hidden"
                 :class="selectedColor?.name === '自定义'
-                  ? 'ring-2 ring-blue-500 ring-offset-[3px] ring-offset-white dark:ring-offset-slate-900'
-                  : 'group-hover:ring-2 group-hover:ring-slate-300 group-hover:ring-offset-[3px] group-hover:ring-offset-white dark:group-hover:ring-slate-600 dark:group-hover:ring-offset-slate-900'"
+                  ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent'
+                  : 'group-hover:ring-2 group-hover:ring-slate-300/70 dark:group-hover:ring-slate-500/70'"
                 :style="{ backgroundColor: customColor }"
               >
                 <IconColorPicker size="14" class="absolute inset-0 m-auto text-white drop-shadow mix-blend-difference" />
@@ -162,7 +162,7 @@
         </div>
 
         <!-- Size Selector：比例示意 + 实际像素 -->
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+        <div class="clip-glass-panel rounded-3xl p-5">
           <div class="flex items-center justify-between gap-2 mb-4">
             <h3 class="text-base font-semibold flex items-center gap-2">
               <IconRuler size="18" />
@@ -175,10 +175,10 @@
               v-for="s in photoSizes"
               :key="s.label"
               @click="selectedSize = s"
-              class="flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border-2 text-center transition-all duration-200"
+              class="glass-press flex flex-col items-center gap-1.5 px-2 py-3 rounded-2xl text-center"
               :class="selectedSize?.label === s.label
-                ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10 shadow-md shadow-blue-500/10'
-                : 'border-slate-200 dark:border-slate-600 hover:border-slate-300 dark:hover:border-slate-500'"
+                ? 'clip-glass-chip text-blue-600 dark:text-blue-400'
+                : 'clip-glass-btn'"
             >
               <!-- 比例示意小矩形：视觉上呈现该尺寸的长宽比 -->
               <span class="flex items-center justify-center h-9">
@@ -195,41 +195,41 @@
         </div>
 
         <!-- 自定义尺寸 / 人像调整 / 输出格式 -->
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4">
+        <div class="clip-glass-panel rounded-3xl p-5 space-y-4">
           <div v-if="selectedSize?.label === '自定义'" class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">自定义尺寸</span>
             <label class="flex items-center gap-1.5">宽
-              <input v-model.number="customW" type="number" min="1" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+              <input v-model.number="customW" type="number" min="1" class="clip-glass-inset w-24 px-3 min-h-[40px] rounded-full" />
             </label>
             <label class="flex items-center gap-1.5">高
-              <input v-model.number="customH" type="number" min="1" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" />
+              <input v-model.number="customH" type="number" min="1" class="clip-glass-inset w-24 px-3 min-h-[40px] rounded-full" />
             </label>
-            <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button type="button" class="px-3 min-h-[40px]" :class="customUnit === 'px' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('px')">px</button>
-              <button type="button" class="px-3 min-h-[40px]" :class="customUnit === 'mm' ? 'bg-blue-500 text-white' : ''" @click="setCustomUnit('mm')">mm</button>
+            <div class="clip-glass-inset flex rounded-full p-1 gap-1">
+              <button type="button" class="glass-press px-3 min-h-[36px] rounded-full" :class="customUnit === 'px' ? 'clip-btn-primary' : ''" @click="setCustomUnit('px')">px</button>
+              <button type="button" class="glass-press px-3 min-h-[36px] rounded-full" :class="customUnit === 'mm' ? 'clip-btn-primary' : ''" @click="setCustomUnit('mm')">mm</button>
             </div>
             <span class="text-xs text-slate-500">报名常用 295×413px；mm 按 300dpi 换算</span>
-            <span v-if="customSizeWarning" class="w-full text-xs text-orange-600 dark:text-orange-300">{{ customSizeWarning }}</span>
+            <span v-if="customSizeWarning" class="clip-glass-banner w-full rounded-2xl px-3 py-2 text-xs text-orange-700 dark:text-orange-300">{{ customSizeWarning }}</span>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">人像缩放</span>
-            <input v-model.number="zoom" type="range" min="0.5" max="2" step="0.01" class="w-48 min-h-[40px] accent-blue-500" />
+            <input v-model.number="zoom" type="range" min="0.5" max="2" step="0.01" class="w-full sm:w-48 min-h-[40px] accent-blue-500" />
             <span class="tabular-nums text-slate-500">{{ Math.round(zoom * 100) }}%</span>
-            <button type="button" class="text-blue-600 dark:text-blue-400 underline text-xs min-h-[40px] px-2" @click="resetTransform">重置位置/缩放</button>
+            <button type="button" class="clip-glass-btn glass-press rounded-full text-blue-600 dark:text-blue-400 text-xs min-h-[40px] px-3" @click="resetTransform">重置位置/缩放</button>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium">输出格式</span>
-            <div class="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button type="button" class="px-3 min-h-[40px]" :class="outFormat === 'jpg' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'jpg'">JPG（报名常用）</button>
-              <button type="button" class="px-3 min-h-[40px]" :class="outFormat === 'png' ? 'bg-blue-500 text-white' : ''" @click="outFormat = 'png'">PNG</button>
+            <div class="clip-glass-inset flex rounded-full p-1 gap-1">
+              <button type="button" class="glass-press px-3 min-h-[36px] rounded-full" :class="outFormat === 'jpg' ? 'clip-btn-primary' : ''" @click="outFormat = 'jpg'">JPG（报名常用）</button>
+              <button type="button" class="glass-press px-3 min-h-[36px] rounded-full" :class="outFormat === 'png' ? 'clip-btn-primary' : ''" @click="outFormat = 'png'">PNG</button>
             </div>
             <label v-if="outFormat === 'jpg'" class="flex items-center gap-1.5">目标大小 ≤
-              <input v-model.number="targetKb" type="number" min="0" placeholder="不限" class="w-24 px-2 min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent" /> KB
+              <input v-model.number="targetKb" type="number" min="0" placeholder="不限" class="clip-glass-inset w-24 px-3 min-h-[40px] rounded-full" /> KB
               <span class="text-xs text-slate-500">填 0 或留空为不限</span>
             </label>
           </div>
-          <p v-if="targetKbWarning" class="text-sm text-orange-600 dark:text-orange-300">{{ targetKbWarning }}</p>
-          <p v-if="downloadNotice" class="text-sm" :class="downloadNoticeOk ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-300'">{{ downloadNotice }}</p>
+          <p v-if="targetKbWarning" class="clip-glass-banner rounded-2xl px-3 py-2 text-sm text-orange-700 dark:text-orange-300">{{ targetKbWarning }}</p>
+          <p v-if="downloadNotice" class="clip-glass-banner rounded-2xl px-3 py-2 text-sm" :class="downloadNoticeOk ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-300'">{{ downloadNotice }}</p>
         </div>
 
         <!-- Action Buttons -->
@@ -237,10 +237,8 @@
           <button
             @click="downloadResult"
             :disabled="downloading || !compositedPreview"
-            class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-white transition-all duration-200 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="downloading
-              ? 'bg-slate-400 cursor-not-allowed'
-              : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 shadow-lg shadow-blue-500/20'"
+            class="clip-btn-primary glass-press inline-flex items-center gap-2 px-6 py-3 rounded-full font-medium text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            :class="downloading ? 'cursor-wait opacity-80' : ''"
           >
             <IconDownload v-if="!downloading" size="20" />
             <div v-else class="w-5 h-5 border-2 border-white/50 border-t-transparent rounded-full animate-spin" />
@@ -248,7 +246,7 @@
           </button>
           <button
             @click="resetAll"
-            class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all duration-200"
+            class="clip-glass-btn glass-press inline-flex items-center gap-2 px-6 py-3 rounded-full font-medium text-slate-600 dark:text-slate-300"
           >
             <IconRefresh size="20" />
             重新上传
@@ -258,17 +256,17 @@
 
       <!-- Info Section -->
       <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 text-center">
+        <div class="clip-glass-card rounded-3xl p-4 text-center">
           <IconSparkles size="24" class="mx-auto mb-2 text-amber-500" />
           <p class="text-sm font-medium">AI 智能抠图</p>
           <p class="text-xs text-slate-500 mt-1">{{ MODEL_LABEL }} 人像模型</p>
         </div>
-        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 text-center">
+        <div class="clip-glass-card rounded-3xl p-4 text-center">
           <IconColorFilter size="24" class="mx-auto mb-2 text-blue-500" />
           <p class="text-sm font-medium">一键换底</p>
           <p class="text-xs text-slate-500 mt-1">蓝/白/红/灰 常用底色</p>
         </div>
-        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 text-center">
+        <div class="clip-glass-card rounded-3xl p-4 text-center">
           <IconShieldCheck size="24" class="mx-auto mb-2 text-green-500" />
           <p class="text-sm font-medium">标准规格</p>
           <p class="text-xs text-slate-500 mt-1">300dpi 冲印级输出</p>
