@@ -2,7 +2,7 @@
   <div class="min-w-0 max-w-full overflow-x-clip px-4 py-8 pb-32 text-slate-900 dark:text-slate-100">
     <div class="mx-auto min-w-0 max-w-7xl space-y-6">
       <BackButton />
-      <div v-if="isRoomDestroyed && !isHost" class="rounded-3xl border border-amber-300/70 bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-rose-600/20 px-5 py-4 text-amber-900 shadow-xl shadow-rose-950/20 dark:text-amber-100">
+      <div v-if="isRoomDestroyed && !isHost" class="clip-glass-banner rounded-3xl px-5 py-4 text-amber-900 dark:text-amber-100">
         <div class="flex items-start gap-3">
           <IconAlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
           <div class="min-w-0">
@@ -12,33 +12,33 @@
         </div>
       </div>
 
-      <section class="mobile-glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl px-4 py-3 shadow-xl">
+      <section class="clip-glass-panel rounded-3xl px-4 py-3">
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="mr-1 text-base font-bold text-slate-900 dark:text-white">极速剪贴板</h1>
-          <button type="button" @click="copyRoomUrl" title="复制房间链接" class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition-colors">
+          <button type="button" @click="copyRoomUrl" title="复制房间链接" class="glass-press clip-glass-btn clip-btn-dark inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
             <IconCopy size="14" /> 房间 {{ displayRoomId }}
           </button>
-          <button type="button" @click="toggleRoomCodeVisibility" :aria-label="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+          <button type="button" @click="toggleRoomCodeVisibility" :aria-label="roomCodeVisible ? '隐藏完整房间号' : '显示完整房间号'" class="glass-press clip-glass-btn inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-600 dark:text-slate-300">
             <component :is="roomCodeVisible ? IconEyeOff : IconEye" size="14" />
           </button>
-          <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold" :class="statusBadgeClass">
+          <span class="clip-glass-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold" :class="statusBadgeClass">
             <component :is="statusIcon" size="14" /> {{ connectionLabel }}
           </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
+          <span class="clip-glass-chip clip-tone-sky inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold">
             <IconClockHour4 size="14" /> {{ remainingText }}
           </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-300">
+          <span class="clip-glass-chip clip-tone-emerald inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold">
             <IconUsers size="14" /> {{ onlineDevices.length }} 台在线
           </span>
           <span v-if="!isHost" class="text-xs text-slate-500 dark:text-slate-400">访客模式</span>
           <div class="ml-auto flex items-center gap-2">
-            <button type="button" @click="settingsOpen = true" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+            <button type="button" @click="settingsOpen = true" class="glass-press clip-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <IconQrcode size="14" /> 二维码{{ isHost ? ' / 设置' : '' }}
             </button>
-            <button type="button" @click="openScanner" class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-300">
+            <button type="button" @click="openScanner" class="glass-press clip-glass-btn clip-tone-emerald inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconScan size="14" /> 扫码加入
             </button>
-            <button type="button" @click="openJoinRoomModal" class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300">
+            <button type="button" @click="openJoinRoomModal" class="glass-press clip-glass-btn clip-tone-sky inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
               <IconDoorEnter size="14" /> 切换/加入
             </button>
           </div>
@@ -49,32 +49,32 @@
 
       <div class="grid min-w-0 max-w-full gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
         <section class="min-w-0 space-y-6">
-          <div class="mobile-glass-card min-w-0 max-w-full rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl p-5 shadow-xl">
+          <div class="clip-glass-panel min-w-0 max-w-full rounded-3xl p-5">
             <div class="flex items-center gap-2 mb-4">
               <IconFileText size="18" class="text-sky-600" />
               <h2 class="text-lg font-bold text-slate-900 dark:text-white">文本同步</h2>
             </div>
 
-            <textarea v-model="textDraft" :disabled="isInputDisabled" @paste="handleTextPaste" @keydown.ctrl.enter.prevent="sendTextNow" @keydown.meta.enter.prevent="sendTextNow" rows="5" placeholder="在这里输入内容，点击“立即同步”或按 Ctrl/Cmd + Enter 发送。" class="mobile-glass-inset block min-w-0 max-w-full box-border w-full overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-sky-500 resize-none disabled:cursor-not-allowed disabled:opacity-50" />
+            <textarea v-model="textDraft" :disabled="isInputDisabled" @paste="handleTextPaste" @keydown.ctrl.enter.prevent="sendTextNow" @keydown.meta.enter.prevent="sendTextNow" rows="5" placeholder="在这里输入内容，点击“立即同步”或按 Ctrl/Cmd + Enter 发送。" class="clip-glass-inset clip-selectable block min-w-0 max-w-full box-border w-full overflow-y-auto rounded-3xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500 resize-none disabled:cursor-not-allowed disabled:opacity-50" />
 
             <div class="mt-3 flex flex-wrap gap-2">
-              <button type="button" :disabled="isInputDisabled" @click="sendTextNow" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" :disabled="isInputDisabled" @click="sendTextNow" class="glass-press clip-glass-btn clip-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
                 <IconSend size="16" />
                 立即同步
               </button>
-              <button type="button" @click="clearTextDraft" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <button type="button" @click="clearTextDraft" class="glass-press clip-glass-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm text-slate-700 dark:text-slate-200">
                 <IconTrash size="16" />
                 清空草稿
               </button>
             </div>
           </div>
 
-          <div class="mobile-glass-card rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-950/50 p-5 transition-colors" :class="dragging ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-900/15' : ''" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="handleDrop">
+          <div class="clip-glass-panel clip-glass-dashed rounded-3xl p-5 transition-colors" :class="dragging ? 'clip-dragging' : ''" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="handleDrop">
             <div class="flex flex-wrap items-center gap-3">
               <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"><IconUpload size="16" class="text-sky-600" /> 图片 / 文件</span>
               <span class="text-xs text-slate-500 dark:text-slate-400">拖拽或粘贴截图到本页也可 · 单文件最大 50MB</span>
               <span class="ml-auto">
-              <button type="button" :disabled="uploading || isInputDisabled" @click="triggerFilePick" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-medium hover:bg-sky-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" :disabled="uploading || isInputDisabled" @click="triggerFilePick" class="glass-press clip-glass-btn clip-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
                 <IconPhoto size="16" />
                 {{ uploading ? '传输中...' : '选择图片/文件' }}
               </button>
@@ -84,32 +84,32 @@
         </section>
 
         <section class="min-w-0 space-y-4">
-          <div class="mobile-glass-card min-w-0 max-w-full rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl p-5 shadow-xl flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div class="clip-glass-panel min-w-0 max-w-full rounded-3xl p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 class="text-lg font-bold text-slate-900 dark:text-white">同步列表</h2>
               <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">共 {{ clips.length }} 条 · 最多保存 {{ maxClips }} 条 · 失活后自动销毁</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span class="clip-glass-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-slate-600 dark:text-slate-300">
                 <IconDeviceMobile size="14" />
                 {{ displayRoomId }}
               </span>
-              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full" :class="statusBadgeClass">
+              <span class="clip-glass-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full" :class="statusBadgeClass">
                 <component :is="statusIcon" size="14" />
                 {{ connectionLabel }}
               </span>
             </div>
           </div>
 
-          <div v-if="!sortedClips.length" class="mobile-glass-card rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-950/50 p-10 text-center text-slate-500 dark:text-slate-400">
-            <template v-if="!roomInitialized"><div class="space-y-3 text-left" aria-label="正在连接"><div class="skeleton-pulse h-4 w-2/3 rounded bg-slate-300/60 dark:bg-zinc-700/60"></div><div class="skeleton-pulse h-4 w-1/2 rounded bg-slate-300/50 dark:bg-zinc-700/50"></div><div class="skeleton-pulse h-20 rounded-2xl bg-slate-300/40 dark:bg-zinc-700/40"></div><p class="text-center text-sm">正在连接并拉取房间内容…</p></div></template>
+          <div v-if="!sortedClips.length" class="clip-glass-panel clip-glass-dashed rounded-3xl p-10 text-center text-slate-600 dark:text-slate-300">
+            <template v-if="!roomInitialized"><div class="space-y-3 text-left" aria-label="正在连接"><div class="skeleton-pulse clip-skeleton h-4 w-2/3 rounded-full"></div><div class="skeleton-pulse clip-skeleton h-4 w-1/2 rounded-full"></div><div class="skeleton-pulse clip-skeleton h-20 rounded-3xl"></div><p class="text-center text-sm">正在连接并拉取房间内容…</p></div></template>
             <template v-else>还没有任何内容。先在左侧输入文本，或者直接粘贴截图/拖拽文件试试。</template>
           </div>
 
           <transition-group name="mobile-card" tag="div" class="space-y-4 clipboard-scroll-list">
-            <article v-for="clip in sortedClips" :key="clip.id" class="mobile-glass-card relative min-w-0 max-w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/70 backdrop-blur-xl p-5 shadow-xl">
+            <article v-for="clip in sortedClips" :key="clip.id" class="clip-glass-card relative min-w-0 max-w-full overflow-hidden rounded-3xl p-5">
               <div v-if="clip.transferStatus === 'uploading' || clip.transferStatus === 'failed'" class="absolute inset-x-0 bottom-0 z-10 bg-slate-950/95 px-3 py-2.5 text-white md:inset-0 md:flex md:items-center md:justify-center md:bg-slate-950/55 md:px-6 md:backdrop-blur-sm">
-                <div class="w-full max-w-sm rounded-xl border border-white/15 bg-slate-950/90 p-3 shadow-xl md:rounded-2xl md:p-4">
+                <div class="clip-transfer-box w-full max-w-sm rounded-3xl p-3 md:p-4">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-2">
                       <IconLoader2 v-if="clip.transferStatus === 'uploading'" class="h-4 w-4 shrink-0 animate-spin text-sky-300" />
@@ -118,7 +118,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                       <span class="text-sm font-bold">{{ clip.transferProgress || 0 }}%</span>
-                      <button v-if="clip.transferStatus === 'uploading'" type="button" @click.stop="cancelUpload(clip.msgId)" aria-label="取消传输" title="取消传输" class="inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white">
+                      <button v-if="clip.transferStatus === 'uploading'" type="button" @click.stop="cancelUpload(clip.msgId)" aria-label="取消传输" title="取消传输" class="glass-press inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white">
                         <IconX size="14" />
                       </button>
                     </div>
@@ -132,32 +132,32 @@
               </div>
               <div class="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between">
                 <div class="flex min-w-0 items-center gap-3">
-                  <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                  <span class="clip-glass-inset inline-flex items-center justify-center w-10 h-10 rounded-2xl text-slate-700 dark:text-slate-200">
                     <component :is="clipIcon(clip)" size="18" />
                   </span>
                   <div class="min-w-0">
                     <div class="flex min-w-0 flex-wrap items-center gap-2">
                       <h3 class="font-semibold text-slate-900 dark:text-white">{{ clipTypeLabel(clip) }}</h3>
-                      <span class="px-2.5 py-1 rounded-full text-xs font-medium" :class="clipBadgeClass(clip)">{{ clipSizeLabel(clip) }}</span>
+                      <span class="clip-glass-chip px-2.5 py-1 rounded-full text-xs font-medium" :class="clipBadgeClass(clip)">{{ clipSizeLabel(clip) }}</span>
                     </div>
                     <p class="text-xs text-slate-500 mt-1">{{ formatTime(clip.createdAt) }}</p>
                   </div>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                  <button v-if="clip.kind === 'text' || isTextFile(clip)" type="button" @click="copyClip(clip)" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  <button v-if="clip.kind === 'text' || isTextFile(clip)" type="button" @click="copyClip(clip)" class="glass-press clip-glass-btn inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm text-slate-700 dark:text-slate-200">
                     <IconCopy size="16" />
                     复制文本
                   </button>
-                  <button v-if="isTextFile(clip)" type="button" @click="previewTextFile(clip)" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-violet-200 text-sm text-violet-700 bg-violet-50 hover:bg-violet-100 dark:border-violet-900/50 dark:bg-violet-900/20 dark:text-violet-300 transition-colors">
+                  <button v-if="isTextFile(clip)" type="button" @click="previewTextFile(clip)" class="glass-press clip-glass-btn clip-tone-violet inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm">
                     <IconFileText size="16" />
                     预览
                   </button>
-                  <button v-if="hasDownload(clip)" type="button" @click="downloadClip(clip)" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-sky-200 text-sm text-sky-700 bg-sky-50 hover:bg-sky-100 dark:border-sky-900/50 dark:bg-sky-900/20 dark:text-sky-300 transition-colors">
+                  <button v-if="hasDownload(clip)" type="button" @click="downloadClip(clip)" class="glass-press clip-glass-btn clip-tone-sky inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm">
                     <IconDownload size="16" />
                     {{ clip.kind === 'image' ? '下载原图' : '下载原文件' }}
                   </button>
-                  <button type="button" @click="deleteClip(clip)" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 text-sm text-rose-700 bg-rose-50 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-900/20 dark:text-rose-300 transition-colors">
+                  <button type="button" @click="deleteClip(clip)" class="glass-press clip-glass-btn clip-tone-danger inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm">
                     <IconTrash size="16" />
                     删除
                   </button>
@@ -165,12 +165,12 @@
               </div>
 
               <div class="mt-4">
-                 <div v-if="clip.kind === 'text'" class="mobile-glass-inset rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4">
-                  <pre class="whitespace-pre-wrap break-words text-sm leading-7 text-slate-900 dark:text-slate-100 font-mono">{{ clip.text }}</pre>
+                 <div v-if="clip.kind === 'text'" class="clip-glass-inset rounded-3xl p-4">
+                  <pre class="clip-selectable whitespace-pre-wrap break-words text-sm leading-7 text-slate-900 dark:text-slate-100 font-mono">{{ clip.text }}</pre>
                 </div>
 
                 <div v-else-if="clip.kind === 'image'" class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)] items-start">
-                   <div class="mobile-glass-inset rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
+                   <div class="clip-glass-inset rounded-3xl overflow-hidden">
                     <img :src="clip.localPreviewUrl || clip.dataUrl || getAbsoluteUrl(clip.previewUrl) || ''" alt="图片预览" class="w-full h-auto object-contain" @error="loadProtectedImagePreview(clip)" />
                   </div>
                   <div class="space-y-3 text-sm text-slate-600 dark:text-slate-400">
@@ -180,8 +180,8 @@
                   </div>
                 </div>
 
-                 <div v-else class="mobile-glass-inset rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 flex items-center gap-4">
-                  <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                 <div v-else class="clip-glass-inset rounded-3xl p-4 flex items-center gap-4">
+                  <div class="clip-btn-dark w-14 h-14 rounded-2xl flex items-center justify-center shrink-0">
                     <IconFile size="22" />
                   </div>
                   <div class="min-w-0 flex-1">
@@ -199,7 +199,7 @@
 
     <div class="fixed right-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-[9999] space-y-2 w-[min(92vw,360px)] pointer-events-none">
       <transition-group name="toast" tag="div" class="space-y-2">
-        <div v-for="toast in toasts" :key="toast.id" class="pointer-events-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-xl px-4 py-3 text-sm flex items-start gap-3">
+        <div v-for="toast in toasts" :key="toast.id" class="clip-glass-toast pointer-events-auto rounded-3xl px-4 py-3 text-sm flex items-start gap-3">
           <span class="mt-0.5" :class="toastToneClass(toast.type)">
             <component :is="toastIcon(toast.type)" size="16" />
           </span>
@@ -212,18 +212,18 @@
     </div>
 
     <div class="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 w-[min(92vw,320px)]">
-      <section v-if="devicesPanelOpen" class="mb-2 rounded-2xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-2xl shadow-slate-900/15 backdrop-blur-md dark:border-slate-700 dark:bg-slate-950/95 dark:text-white" @click.stop>
-        <div class="flex items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-800">
+      <section v-if="devicesPanelOpen" class="clip-glass-modal mb-2 rounded-3xl p-3 text-slate-900 dark:text-white" @click.stop>
+        <div class="clip-divider flex items-center justify-between gap-3 border-b pb-2">
           <div class="flex items-center gap-2">
             <IconUsers class="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
             <h2 class="text-sm font-semibold">在线设备</h2>
           </div>
-          <button type="button" @click="devicesPanelOpen = false" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="收起在线设备面板">
+          <button type="button" @click="devicesPanelOpen = false" class="glass-press clip-glass-btn inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-600 dark:text-slate-300" aria-label="收起在线设备面板">
             <IconX size="16" />
           </button>
         </div>
         <div class="mt-3 space-y-2">
-          <div v-for="device in onlineDevices" :key="device.id" class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/70">
+          <div v-for="device in onlineDevices" :key="device.id" class="clip-glass-inset flex items-center gap-2 rounded-2xl px-3 py-2">
             <component :is="device.deviceType === 'Mobile' ? IconDeviceMobile : IconDeviceDesktop" class="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
@@ -232,21 +232,21 @@
               <p class="mt-0.5 truncate text-[0.625rem] text-slate-500 dark:text-slate-400">服务器观测公网出口 IP · 归属地为近似 GeoIP</p>
               <p v-if="device.isSelf" class="mt-0.5 text-[0.6875rem] text-emerald-700 dark:text-emerald-300">当前设备（本机）</p>
             </div>
-            <button v-if="isHost && !device.isSelf" type="button" @click="kickDevice(device)" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-300 hover:bg-rose-950/60 hover:text-rose-200" aria-label="踢出设备" title="踢出设备">
+            <button v-if="isHost && !device.isSelf" type="button" @click="kickDevice(device)" class="glass-press clip-glass-btn clip-tone-danger inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full" aria-label="踢出设备" title="踢出设备">
               <IconUserMinus size="16" />
             </button>
           </div>
           <p v-if="!onlineDevices.length" class="py-3 text-center text-xs text-slate-500">暂无设备信息</p>
         </div>
       </section>
-      <button type="button" @click="devicesPanelOpen = !devicesPanelOpen" class="ml-auto inline-flex items-center gap-2 rounded-full border border-emerald-300/50 bg-white/90 px-3 py-2 text-xs font-semibold text-emerald-700 shadow-xl shadow-slate-900/10 backdrop-blur-md hover:bg-emerald-50 dark:border-emerald-300/30 dark:bg-slate-950/90 dark:text-emerald-200 dark:hover:bg-slate-900">
+      <button type="button" @click="devicesPanelOpen = !devicesPanelOpen" class="glass-press clip-glass-btn clip-tone-emerald ml-auto inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold">
         <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"></span>
         {{ onlineDevices.length }} 台设备在线
       </button>
     </div>
 
     <div v-if="roomLockOpen" class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="roomLockOpen = false">
-      <section class="w-full max-w-sm rounded-3xl border border-rose-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-rose-400/40 dark:bg-gradient-to-br dark:from-slate-950 dark:via-rose-950/80 dark:to-slate-950 dark:text-white">
+      <section class="clip-glass-modal clip-modal-danger w-full max-w-sm rounded-3xl p-6 text-slate-900 dark:text-white">
         <div class="flex items-start gap-3">
           <IconShieldX class="mt-0.5 h-6 w-6 shrink-0 text-rose-300" />
           <div>
@@ -254,74 +254,74 @@
             <p class="mt-2 text-sm leading-6 text-rose-700/80 dark:text-rose-100/80">原房间连接已断开，{{ roomResetCountdown }} 秒后将自动创建您的独立 Host 房间。</p>
           </div>
         </div>
-        <button type="button" @click="roomLockOpen = false" class="mt-5 w-full rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-300/30 dark:text-rose-100 dark:hover:bg-rose-400/10">知道了</button>
+        <button type="button" @click="roomLockOpen = false" class="glass-press clip-glass-btn clip-tone-danger mt-5 w-full rounded-full px-4 py-2.5 text-sm font-semibold">知道了</button>
       </section>
     </div>
 
     <div v-if="scannerOpen" data-modal-overlay class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" @click.self="closeScanner">
-      <section class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
+      <section class="clip-glass-modal w-full max-w-md rounded-3xl p-5 text-slate-900 dark:text-white">
         <div class="flex items-start justify-between gap-4">
           <div>
             <h2 class="text-lg font-bold">扫码加入房间</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">对准另一台设备上的房间二维码，识别后自动加入</p>
           </div>
-          <button type="button" @click="closeScanner" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label="关闭扫码">
+          <button type="button" @click="closeScanner" class="glass-press clip-glass-btn inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300" aria-label="关闭扫码">
             <IconX size="18" />
           </button>
         </div>
-        <div class="relative mt-4 overflow-hidden rounded-2xl bg-black aspect-[4/3]">
+        <div class="relative mt-4 overflow-hidden rounded-3xl bg-black aspect-[4/3]">
           <video ref="scannerVideoRef" class="h-full w-full object-cover" playsinline muted autoplay></video>
           <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div class="h-44 w-44 rounded-2xl border-2 border-white/80 shadow-[0_0_0_999px_rgba(0,0,0,0.35)]"></div>
           </div>
-          <p v-if="scannerError" class="absolute inset-x-3 bottom-3 rounded-xl bg-rose-600/90 px-3 py-2 text-center text-xs font-medium text-white">{{ scannerError }}</p>
-          <p v-else-if="!scannerReady" class="absolute inset-x-3 bottom-3 rounded-xl bg-black/60 px-3 py-2 text-center text-xs text-white">正在打开相机…如弹出授权请选择允许</p>
+          <p v-if="scannerError" class="absolute inset-x-3 bottom-3 rounded-full bg-rose-600/90 px-3 py-2 text-center text-xs font-medium text-white">{{ scannerError }}</p>
+          <p v-else-if="!scannerReady" class="absolute inset-x-3 bottom-3 rounded-full bg-black/60 px-3 py-2 text-center text-xs text-white">正在打开相机…如弹出授权请选择允许</p>
         </div>
         <p class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">相机画面仅在本机识别，不上传。识别不到时靠近一点、避免反光。</p>
       </section>
     </div>
 
     <div v-if="settingsOpen" data-modal-overlay class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="settingsOpen = false">
-      <section class="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
+      <section class="clip-glass-modal max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl p-5 text-slate-900 dark:text-white">
         <div class="flex items-start justify-between gap-4">
           <div>
             <h2 class="text-lg font-bold">房间二维码{{ isHost ? '与设置' : '' }}</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">手机扫码直接进入同一房间 · 最多保存 {{ maxClips }} 条</p>
           </div>
-          <button type="button" @click="settingsOpen = false" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label="关闭设置">
+          <button type="button" @click="settingsOpen = false" class="glass-press clip-glass-btn inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300" aria-label="关闭设置">
             <IconX size="18" />
           </button>
         </div>
-        <div class="mt-4 rounded-2xl bg-white p-3 flex items-center justify-center border border-slate-200">
+        <div class="clip-qr-box mt-4 rounded-3xl p-3 flex items-center justify-center">
           <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="房间二维码" class="w-48 h-48 object-contain" />
           <div v-else class="w-48 h-48 rounded-2xl flex items-center justify-center text-slate-400 text-sm">生成中...</div>
         </div>
-        <p class="mt-3 break-all text-xs text-slate-500">{{ displayRoomUrl }}</p>
+        <p class="clip-selectable mt-3 break-all text-xs text-slate-600 dark:text-slate-300">{{ displayRoomUrl }}</p>
         <div class="mt-3 flex gap-2">
-          <button type="button" @click="copyRoomUrl" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700"><IconCopy size="16" /> 复制链接</button>
+          <button type="button" @click="copyRoomUrl" class="glass-press clip-glass-btn clip-btn-primary inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><IconCopy size="16" /> 复制链接</button>
         </div>
         <template v-if="isHost">
-          <div class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div class="clip-divider mt-5 border-t pt-4">
             <div class="flex items-center justify-between gap-3">
               <div>
                 <p class="text-sm font-semibold">自动销毁</p>
                 <p class="mt-0.5 text-xs text-slate-500">{{ remainingText }} · 无活动后自动清空</p>
               </div>
-              <select v-model.number="roomTtlMinutes" @change="syncRoomSettings" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500">
+              <select v-model.number="roomTtlMinutes" @change="syncRoomSettings" class="clip-glass-inset clip-selectable rounded-full px-4 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-sky-500">
                 <option v-for="option in ttlOptions" :key="option" :value="option">{{ option === 0 ? '永不销毁' : `${option} 分钟` }}</option>
               </select>
             </div>
             <div v-if="isLocalShareOrigin" class="mt-4">
               <p class="text-sm font-semibold">外部访问地址</p>
               <p class="mt-0.5 break-all text-xs text-slate-500">{{ shareOrigin }}</p>
-              <input v-model="shareOriginDraft" type="text" placeholder="http://192.168.1.10:5173 或 https://your-domain.com" class="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+              <input v-model="shareOriginDraft" type="text" placeholder="http://192.168.1.10:5173 或 https://your-domain.com" class="clip-glass-inset clip-selectable mt-2 w-full rounded-3xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-sky-500" />
               <p class="mt-2 text-xs leading-5" :class="shareOriginHintClass">{{ shareOriginHint }}</p>
-              <button type="button" @click="resetShareOrigin" class="mt-2 text-xs font-medium text-sky-600 hover:text-sky-500">恢复默认地址</button>
+              <button type="button" @click="resetShareOrigin" class="glass-press mt-2 rounded-full px-2 py-1 text-xs font-medium text-sky-700 hover:text-sky-500 dark:text-sky-300">恢复默认地址</button>
             </div>
           </div>
-          <div class="mt-5 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <button type="button" @click="confirmClearRoom" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm text-rose-600 bg-rose-50 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-900/15 dark:text-rose-300"><IconTrash size="16" /> 清空房间内容</button>
-            <button type="button" @click="confirmDestroyRoom" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/30"><IconDoorExit size="16" /> 退出并销毁房间</button>
+          <div class="clip-divider mt-5 space-y-2 border-t pt-4">
+            <button type="button" @click="confirmClearRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm"><IconTrash size="16" /> 清空房间内容</button>
+            <button type="button" @click="confirmDestroyRoom" class="glass-press clip-glass-btn clip-tone-danger w-full inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><IconDoorExit size="16" /> 退出并销毁房间</button>
           </div>
         </template>
         <p v-else class="mt-4 text-xs text-slate-500 dark:text-slate-400">访客模式：可发送/复制内容，房间设置与销毁由房主管理。</p>
@@ -329,24 +329,24 @@
     </div>
 
     <div v-if="joinRoomOpen" data-modal-overlay class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="closeJoinRoomModal">
-      <section class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950/95 dark:text-white">
+      <section class="clip-glass-modal w-full max-w-md rounded-3xl p-5 text-slate-900 dark:text-white">
         <div class="flex items-start justify-between gap-4">
           <div>
             <p class="text-xs uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300">Room switch</p>
             <h2 class="mt-1 text-xl font-bold">切换 / 加入房间</h2>
           </div>
-          <button type="button" @click="closeJoinRoomModal" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="关闭加入房间弹窗">
+          <button type="button" @click="closeJoinRoomModal" class="glass-press clip-glass-btn inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300" aria-label="关闭加入房间弹窗">
             <IconX size="18" />
           </button>
         </div>
-        <p class="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:text-amber-100">切换房间将断开当前连接，当前房间的本地列表也会被清空。</p>
+        <p class="clip-glass-banner mt-4 rounded-3xl px-4 py-2.5 text-sm leading-6 text-amber-900 dark:text-amber-100">切换房间将断开当前连接，当前房间的本地列表也会被清空。</p>
         <label class="mt-4 block text-sm font-medium text-slate-700 dark:text-slate-200">
           房间码
-          <input v-model="joinRoomDraft" @input="joinRoomDraft = normalizeRoomIdInput(joinRoomDraft)" maxlength="24" autocomplete="off" placeholder="输入房间码" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 font-mono text-sm uppercase tracking-[0.18em] text-slate-900 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+          <input v-model="joinRoomDraft" @input="joinRoomDraft = normalizeRoomIdInput(joinRoomDraft)" maxlength="24" autocomplete="off" placeholder="输入房间码" class="clip-glass-inset clip-selectable mt-2 w-full rounded-full px-5 py-3 font-mono text-sm uppercase tracking-[0.18em] text-slate-900 outline-none focus:ring-2 focus:ring-sky-500/50 dark:text-white" />
         </label>
         <div class="mt-5 flex justify-end gap-2">
-          <button type="button" @click="closeJoinRoomModal" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900">取消</button>
-          <button type="button" :disabled="joiningRoom" @click="submitJoinRoom" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" @click="closeJoinRoomModal" class="glass-press clip-glass-btn rounded-full px-5 py-2.5 text-sm text-slate-700 dark:text-slate-200">取消</button>
+          <button type="button" :disabled="joiningRoom" @click="submitJoinRoom" class="glass-press clip-glass-btn clip-btn-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
             <IconLoader2 v-if="joiningRoom" class="h-4 w-4 animate-spin" />
             立即加入
           </button>
@@ -355,20 +355,20 @@
     </div>
 
     <div v-if="textPreview.open" data-modal-overlay class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm dark:bg-slate-950/70" @click.self="closeTextPreview">
-      <section class="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-        <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <section class="clip-glass-modal flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl text-slate-900 dark:text-white">
+        <div class="clip-divider flex items-center justify-between gap-4 border-b px-5 py-4">
           <div class="min-w-0">
             <h2 class="truncate text-base font-bold">{{ textPreview.fileName }}</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">文本文件预览</p>
           </div>
-          <button type="button" @click="closeTextPreview" aria-label="关闭文本预览" title="关闭" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white">
+          <button type="button" @click="closeTextPreview" aria-label="关闭文本预览" title="关闭" class="glass-press clip-glass-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 dark:text-slate-300">
             <IconX size="18" />
           </button>
         </div>
         <div class="min-h-0 overflow-auto p-5">
           <div v-if="textPreview.loading" class="py-12 text-center text-sm text-slate-400">正在读取文件...</div>
-          <div v-else-if="textPreview.error" class="rounded-2xl border border-rose-900/60 bg-rose-950/30 p-4 text-sm text-rose-300">{{ textPreview.error }}</div>
-          <pre v-else class="whitespace-pre-wrap break-words rounded-2xl bg-slate-100 p-4 text-sm leading-7 text-slate-800 dark:bg-slate-900 dark:text-slate-200">{{ textPreview.content }}</pre>
+          <div v-else-if="textPreview.error" class="clip-glass-banner rounded-3xl p-4 text-sm text-rose-700 dark:text-rose-200">{{ textPreview.error }}</div>
+          <pre v-else class="clip-glass-inset clip-selectable whitespace-pre-wrap break-words rounded-3xl p-4 text-sm leading-7 text-slate-900 dark:text-slate-100">{{ textPreview.content }}</pre>
         </div>
       </section>
     </div>

@@ -6,7 +6,7 @@
     <button
       type="button"
       data-refresh-button
-      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200/60 bg-white/80 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 active:scale-95 disabled:opacity-70 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      class="float-glass-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200/60 bg-white/80 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 active:scale-95 disabled:opacity-70 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       :aria-label="lang === 'zh' ? '刷新页面' : 'Refresh page'"
       :title="lang === 'zh' ? '刷新页面' : 'Refresh page'"
       :disabled="refreshing"
@@ -14,9 +14,31 @@
     >
       <IconRefresh class="h-[18px] w-[18px] text-ios-blue" :class="{ 'refresh-spin': refreshing }" />
     </button>
+    <div class="relative">
+      <button
+        type="button"
+        class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+        :aria-expanded="tierOpen"
+        title="液体玻璃性能档位"
+        @click="tierOpen = !tierOpen"
+      >
+        <IconSparkles class="h-4 w-4 text-ios-blue" />
+        <span>玻璃·{{ tierLabel }}</span>
+      </button>
+      <div v-if="tierOpen" class="liquid-glass absolute bottom-full right-0 mb-2 w-44 p-2 flex flex-col gap-1">
+        <button v-for="opt in tierOptions" :key="opt.value" type="button"
+          class="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-left motion-interactive"
+          :class="tierManual === opt.value ? 'bg-ios-blue text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10'"
+          @click="chooseTier(opt.value)">
+          <span>{{ opt.label }}</span>
+          <span v-if="opt.value === 'auto'" class="opacity-70">当前{{ tierNames[tierCurrent] }}</span>
+        </button>
+        <p class="px-3 pb-1 text-[0.625rem] leading-relaxed text-slate-500 dark:text-zinc-400">自动按设备性能选档，滚动掉帧会自动降档</p>
+      </div>
+    </div>
     <button
       type="button"
-      class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       @click="feedbackOpen = true"
     >
       <IconMessageCircle class="h-4 w-4 text-ios-blue" />
@@ -24,7 +46,7 @@
     </button>
     <button
       type="button"
-      class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
+      class="float-glass-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 dark:border-slate-700/60 dark:bg-slate-900/80 dark:text-slate-200 motion-interactive"
       @click="donateOpen = true"
     >
       <IconCoffee class="h-4 w-4 text-orange-500" />
@@ -49,7 +71,8 @@
 
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
-import { IconCheck, IconCoffee, IconMessageCircle, IconRefresh } from '@tabler/icons-vue';
+import { IconCheck, IconCoffee, IconMessageCircle, IconRefresh, IconSparkles } from '@tabler/icons-vue';
+import { getGlassTierState, setManualTier } from '../lib/glassTier';
 import FeedbackModal from './FeedbackModal.vue';
 import DonateModal from './DonateModal.vue';
 import { useHideOnScroll } from '../composables/useHideOnScroll';
@@ -66,6 +89,26 @@ function refreshPage() {
 
 // 任一模态框打开时不隐藏
 const feedbackOpen = ref(false);
+// 液体玻璃档位手动切换：自动/省电/标准/增强，持久化，立即生效
+const tierNames = ['省电', '标准', '增强'];
+const tierOptions = [
+  { value: 'auto', label: '自动' },
+  { value: '0', label: '省电' },
+  { value: '1', label: '标准' },
+  { value: '2', label: '增强' },
+];
+const tierOpen = ref(false);
+const tierManual = ref(getGlassTierState().manual);
+const tierCurrent = ref(getGlassTierState().tier);
+const tierLabel = computed(() => (tierManual.value === 'auto' ? `自动${tierNames[tierCurrent.value]}` : tierNames[tierCurrent.value]));
+function syncTier(e) { tierManual.value = e.detail.manual; tierCurrent.value = e.detail.tier; }
+window.addEventListener('prohub:glass-tier', syncTier);
+onUnmounted(() => window.removeEventListener('prohub:glass-tier', syncTier));
+function chooseTier(value) {
+  const next = setManualTier(value);
+  tierManual.value = next.manual; tierCurrent.value = next.tier;
+  tierOpen.value = false;
+}
 const donateOpen = ref(false);
 const barHidden = computed(() => scrollHidden.value && !feedbackOpen.value && !donateOpen.value);
 

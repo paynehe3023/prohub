@@ -4,7 +4,7 @@
     v-if="canPromptInstall"
     type="button"
     data-pwa-install
-    class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40 active:scale-95"
+    class="glass-press hero-glass-btn inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/25 px-5 sm:px-6 py-3 whitespace-nowrap text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40 active:scale-95"
     @click="onInstall"
   >
     <IconDeviceMobile class="w-4 h-4" /> {{ t('installApp') }}
@@ -14,7 +14,7 @@
     <button
       type="button"
       data-pwa-ios-guide
-      class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40 active:scale-95"
+      class="glass-press hero-glass-btn inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/25 px-5 sm:px-6 py-3 whitespace-nowrap text-sm font-semibold hero-text backdrop-blur-md transition-colors hover:bg-black/40 active:scale-95"
       @click="guideOpen = true"
     >
       <IconDeviceMobile class="w-4 h-4" /> {{ t('installApp') }}

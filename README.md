@@ -129,6 +129,8 @@ docker compose -f docker-compose.dev.yml up -d --build
 - 社交平台解析依赖各平台页面结构，平台改版后可能暂时失效。
 - 涉及文件的工具，处理方式（本地/上传）以各工具页标注为准；标注「需上传服务器」的工具不保留任何数据。
 
+液体玻璃 UI 的折射数学与材质配方灵感来自 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（Apache-2.0），分档兜底架构灵感来自 [0kzh/glisse](https://github.com/0kzh/glisse)（MIT）；实现为本项目原创代码，未复制其源码。
+
 ## License
 
 本项目基于 [MIT License](LICENSE) 开源。

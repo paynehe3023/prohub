@@ -9,6 +9,7 @@ vi.mock('@tabler/icons-vue', () => ({
   IconCheck: defineComponent({ name: 'IconCheck', setup: () => () => h('svg') }),
   IconCoffee: defineComponent({ name: 'IconCoffee', setup: () => () => h('svg') }),
   IconMessageCircle: defineComponent({ name: 'IconMessageCircle', setup: () => () => h('svg') }),
+  IconSparkles: defineComponent({ name: 'IconSparkles', setup: () => () => h('svg') }),
   IconRefresh: defineComponent({ name: 'IconRefresh', setup: () => () => h('svg') }),
   IconX: defineComponent({ name: 'IconX', setup: () => () => h('svg') }),
   IconLoader2: defineComponent({ name: 'IconLoader2', setup: () => () => h('svg') }),
@@ -133,7 +134,7 @@ describe('floating buttons', () => {
     });
 
     const buttons = wrapper.findAll('button');
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(4);
     expect(buttons[0].attributes('data-refresh-button')).toBeDefined();
     expect(buttons[0].classes()).toEqual(expect.arrayContaining([
       'rounded-full',
@@ -152,11 +153,11 @@ describe('floating buttons', () => {
       ]));
     }
 
-    await buttons[1].trigger('click');
+    await buttons[2].trigger('click');
     await nextTick();
     expect(wrapper.find('[data-feedback-modal="open"]').exists()).toBe(true);
 
-    await buttons[2].trigger('click');
+    await buttons[3].trigger('click');
     await nextTick();
     expect(wrapper.find('[data-donate-modal="open"]').exists()).toBe(true);
   });

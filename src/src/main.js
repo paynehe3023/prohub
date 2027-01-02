@@ -5,8 +5,11 @@ import router from './router';
 import './style.css';
 import { initializeTheme } from './composables/useTheme';
 import { initPwa } from './lib/pwa';
+import { initTieredRefraction } from './lib/liquidRefraction';
+import { initGlassTier, getGlassTierState } from './lib/glassTier';
 
 initializeTheme();
+initGlassTier(); // 挂载前定档，避免先闪高档材质再降
 initPwa();
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 if (window.performance?.getEntriesByType('navigation')?.[0]?.type === 'reload') {
@@ -38,6 +41,7 @@ const head = createHead();
 app.use(router);
 app.use(head);
 app.mount('#app');
+initTieredRefraction(() => getGlassTierState().tier);
 import { lang, localizedTitle } from './lib/i18n';
 document.documentElement.lang = lang.value === 'zh' ? 'zh-CN' : 'en';
 const syncTranslation = () => import('./lib/dom-translate').then((m) => m.syncDomTranslation());
